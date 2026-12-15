@@ -124,7 +124,9 @@ extension TransferCurtainViewController {
             snap.appendItems(records.map(\.id), toSection: section)
         }
 
-        dataSource.apply(snap, animatingDifferences: true)
+        dataSource.apply(snap, animatingDifferences: true) { [weak self] in
+            self?.refreshCollapsedDetent()
+        }
         refreshBannerLayoutIfNeeded()
         updateDisabledUI()
     }
