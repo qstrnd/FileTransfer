@@ -22,6 +22,8 @@ struct OnboardingView: View {
     @State private var hasEngaged = false
     /// Drives the one-time attention bounce on the emoji circle.
     @State private var iconBounce = false
+    /// Drives the edit badge's breathing animation while the hint is shown.
+    @State private var badgePulse = false
 
     private var isKeyboardVisible: Bool { isNameFocused || isEmojiPickerActive }
 
@@ -86,13 +88,14 @@ struct OnboardingView: View {
                             .fill(Color.avatarBubbleBackground)
                             .frame(width: 128, height: 128)
                             .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 2)
-                        Text(viewModel.emoji)
-                            .font(.system(size: 64))
+                        EmojiGlyph(emoji: viewModel.emoji, size: 64)
                     }
+                    .overlay(alignment: .bottomTrailing) { editBadge }
                     .scaleEffect(iconBounce ? 1.08 : 1)
                     .matchedGeometryEffect(id: "heroCircle", in: namespace, isSource: true)
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel("Change emoji")
             }
 
             VStack(spacing: 8) {
@@ -129,6 +132,27 @@ struct OnboardingView: View {
                 }
             }
         }
+    }
+
+    /// Pencil badge on the emoji circle: the standard "this is editable"
+    /// affordance. On first launch it pulses until the user engages, so the
+    /// first thing onboarding communicates is that the icon can be tapped.
+    private var editBadge: some View {
+        Image(systemName: "pencil")
+            .font(.system(size: 15, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 34, height: 34)
+            .background(Color.accentColor, in: Circle())
+            .overlay(Circle().stroke(Color(.systemGroupedBackground), lineWidth: 3))
+            .scaleEffect(showsTapHint && badgePulse ? 1.12 : 1)
+            .animation(
+                showsTapHint ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .default,
+                value: badgePulse
+            )
+            .onAppear { if showsTapHint { badgePulse = true } }
+            .onChange(of: showsTapHint) { _, showing in badgePulse = showing }
+            .offset(x: -4, y: -4)
+            .accessibilityHidden(true)
     }
 
     private func tapHint(_ text: String) -> some View {
