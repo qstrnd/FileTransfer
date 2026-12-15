@@ -15,10 +15,6 @@ private final class SpyNearbySessionService: NearbySessionService {
     func connect(to peer: Peer, isReconnect: Bool) {}
     func disconnect(from peer: Peer) {}
     func send(text: String, to peer: Peer) {}
-    @discardableResult
-    func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemSent: @escaping @MainActor () -> Void) -> [Progress] { [] }
-    @discardableResult
-    func sendFiles(_ files: [FileToSend], to peer: Peer, onItemSent: @escaping @MainActor () -> Void) -> [Progress] { [] }
     func sendContact(data: Data, to peer: Peer) { sendContactCalls.append((data, peer)) }
     func sendPing(to peer: Peer) {}
     func sendPong(to peer: Peer) {}

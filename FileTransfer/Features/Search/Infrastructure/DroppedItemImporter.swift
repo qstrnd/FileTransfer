@@ -12,7 +12,6 @@ enum DroppedItemImporter {
     struct Import {
         var media: [MediaItem] = []
         var files: [URL] = []
-        var isEmpty: Bool { media.isEmpty && files.isEmpty }
     }
 
     static func load(_ providers: [NSItemProvider]) async -> Import {

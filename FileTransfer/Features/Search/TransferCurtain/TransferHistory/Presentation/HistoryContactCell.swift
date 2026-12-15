@@ -122,12 +122,8 @@ private final class ContactGradientView: UIView {
 final class HistoryContactCell: HistoryBaseCell {
 
 
-    // Match HistoryMultiItemCell insets exactly.
-    private static let scrollLeftInset:   CGFloat = 72
-    private static let scrollRightInset:  CGFloat = 106
     private static let edgeGradientWidth: CGFloat = 32
     private static let cardWidth:         CGFloat = 60
-    private static let cardSpacing:       CGFloat = 8
     // scroll view height = card width (initials square) + gap + 2-line name label
     private static let scrollHeight:      CGFloat = cardWidth + 4 + 32
 

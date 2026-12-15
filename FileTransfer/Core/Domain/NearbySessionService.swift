@@ -70,7 +70,6 @@ protocol NearbySessionService: AnyObject {
 }
 
 extension NearbySessionService {
-    func connect(to peer: Peer) { connect(to: peer, isReconnect: false) }
     func disconnect(from peer: Peer) {}
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
     func sendFiles(_ files: [FileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
