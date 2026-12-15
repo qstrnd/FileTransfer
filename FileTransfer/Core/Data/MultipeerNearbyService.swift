@@ -35,6 +35,8 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     // PeerRegistry owns the discovery map. Session events must NOT mutate it —
     // only browser events (foundPeer/lostPeer) and stop() do. See PeerRegistry.swift.
     nonisolated(unsafe) private var registry = PeerRegistry()
+    /// Issues/stores the per-session HTTP upload tokens (see `UploadAuthorizing`).
+    nonisolated let uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared
 
     /// MC hands the handler over on its own queue; it is only ever called on
     /// the main actor, once.
@@ -73,6 +75,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         invitationHandlers = [:]
         pendingInviterIDs = [:]
         registry.reset()
+        uploadAuthorizer.revokeAll()
     }
 
     /// Replaces any existing session for `peerID` with a fresh one. A stale
@@ -109,6 +112,14 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     }
 
     func sendPing(to peer: Peer) { sendControlBytes(Self.pingMagic, to: peer) }
+
+    /// Gives the newly connected peer a fresh secret for uploading to this
+    /// device's HTTP server. Sent over the encrypted MPC session only.
+    private func sendUploadToken(to peer: Peer) {
+        guard let deviceID = peer.deviceID else { return }
+        let token = uploadAuthorizer.issueToken(for: deviceID)
+        sendControlBytes(Self.tokenMagic + Array(token.utf8), to: peer)
+    }
     func sendPong(to peer: Peer) { sendControlBytes(Self.pongMagic, to: peer) }
 
     private func sendControlBytes(_ bytes: [UInt8], to peer: Peer) {
@@ -150,6 +161,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     nonisolated private static let contactMagic: [UInt8] = [0xFF, 0x63, 0x74]  // 'c','t'
     nonisolated private static let pingMagic:    [UInt8] = [0xFF, 0x70, 0x69]  // 'p','i'
     nonisolated private static let pongMagic:    [UInt8] = [0xFF, 0x70, 0x6F]  // 'p','o'
+    nonisolated private static let tokenMagic:   [UInt8] = [0xFF, 0x74, 0x6B]  // 't','k'
     // Context byte sent with reconnect invitations so the receiver can auto-accept.
     nonisolated private static let reconnectContext = Data([0xFE, 0x52])        // 0xFE + 'R'
 
@@ -266,9 +278,11 @@ extension MultipeerNearbyService: MCSessionDelegate {
             }
             switch state {
             case .connected:
+                sendUploadToken(to: peer)
                 delegate?.didConnect(peer: peer)
             case .notConnected:
                 sessions.removeValue(forKey: peer.id)
+                if let deviceID = peer.deviceID { uploadAuthorizer.revoke(peerDeviceID: deviceID) }
                 delegate?.didDisconnect(peer: peer)
             default:
                 break
@@ -289,6 +303,12 @@ extension MultipeerNearbyService: MCSessionDelegate {
         if data.count > Self.contactMagic.count && data.prefix(Self.contactMagic.count).elementsEqual(Self.contactMagic) {
             let vCardData = data.dropFirst(Self.contactMagic.count)
             Task { @MainActor [weak self] in self?.delegate?.didReceiveContact(data: Data(vCardData), from: peer) }
+        } else if data.count > Self.tokenMagic.count && data.prefix(Self.tokenMagic.count).elementsEqual(Self.tokenMagic) {
+            // The token this peer requires on our HTTP uploads to it.
+            if let deviceID = peer.deviceID,
+               let token = String(data: data.dropFirst(Self.tokenMagic.count), encoding: .utf8) {
+                uploadAuthorizer.storeOutboundToken(token, for: deviceID)
+            }
         } else if data.elementsEqual(Self.pingMagic) {
             Task { @MainActor [weak self] in self?.delegate?.didReceivePing(from: peer) }
         } else if data.elementsEqual(Self.pongMagic) {

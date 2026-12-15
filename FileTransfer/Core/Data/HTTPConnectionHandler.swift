@@ -57,6 +57,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private let connection: NWConnection
     private let queue: DispatchQueue
     private let ledger: TransferReceptionLedger
+    private let authorizer: any UploadAuthorizing
     private let onFinish: @Sendable (HTTPConnectionHandler, Outcome) -> Void
     /// Fired once, right after the head parses and the item is accepted —
     /// before body bytes stream in — so the server can bump its in-flight
@@ -85,12 +86,14 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         connection: NWConnection,
         queue: DispatchQueue,
         ledger: TransferReceptionLedger,
+        authorizer: any UploadAuthorizing,
         onBodyStart: @escaping @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ firstOfTransfer: Bool) -> Void,
         onFinish: @escaping @Sendable (HTTPConnectionHandler, Outcome) -> Void
     ) {
         self.connection = connection
         self.queue = queue
         self.ledger = ledger
+        self.authorizer = authorizer
         self.onBodyStart = onBodyStart
         self.onFinish = onFinish
     }
@@ -162,8 +165,19 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             finish(.failed("missing/invalid X-FT headers"), response: .badRequest)
             return
         }
+        // Only peers with a live, user-accepted Multipeer session hold a token;
+        // anyone else on the network is refused before a byte is stored.
+        guard authorizer.isAuthorized(token: TransferHTTPHeaders.authToken(in: head.headers),
+                                      from: decoded.sender.deviceID) else {
+            finish(.failed("unauthorized upload from \(decoded.sender.deviceID)"), response: .forbidden)
+            return
+        }
         guard let length = head.contentLength else {
             finish(.failed("missing Content-Length"), response: .lengthRequired)
+            return
+        }
+        guard Self.hasRoom(for: length) else {
+            finish(.failed("not enough free space for \(length) bytes"), response: .payloadTooLarge)
             return
         }
 
@@ -279,7 +293,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         static let ok             = HTTPResponse(status: 200, reason: "OK")
         static let badRequest     = HTTPResponse(status: 400, reason: "Bad Request")
         static let notFound       = HTTPResponse(status: 404, reason: "Not Found")
+        static let forbidden      = HTTPResponse(status: 403, reason: "Forbidden")
         static let conflict       = HTTPResponse(status: 409, reason: "Conflict")
+        static let payloadTooLarge = HTTPResponse(status: 413, reason: "Content Too Large")
         static let lengthRequired = HTTPResponse(status: 411, reason: "Length Required")
         static let unprocessable  = HTTPResponse(status: 422, reason: "Unprocessable Content")
         static let serverError    = HTTPResponse(status: 500, reason: "Internal Server Error")
@@ -306,6 +322,16 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             connection.cancel()
         }
         onFinish(self, outcome)
+    }
+
+    /// Keeps a safety margin so a peer can't fill the disk.
+    private static let freeSpaceReserve: Int64 = 500 * 1024 * 1024
+
+    private static func hasRoom(for length: Int64) -> Bool {
+        let values = try? FileManager.default.temporaryDirectory
+            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        guard let available = values?.volumeAvailableCapacityForImportantUsage else { return true }
+        return length <= available - freeSpaceReserve
     }
 
     private func cleanupPartialFile() {

@@ -1,0 +1,58 @@
+import CryptoKit
+import Foundation
+
+/// In-memory `UploadAuthorizing`. Tokens are 256-bit random values, never
+/// persisted, and compared in constant time. Thread-safe: the HTTP server
+/// validates on connection queues while MPC issues on the main actor.
+nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchecked Sendable {
+    /// One authorizer for the whole transfer stack, so the MPC side that issues
+    /// tokens and the HTTP side that checks them agree.
+    static let shared = UploadTokenAuthorizer()
+
+    private let lock = NSLock()
+    private var inbound: [UUID: String] = [:]
+    private var outbound: [UUID: String] = [:]
+
+    func issueToken(for peerDeviceID: UUID) -> String {
+        let token = SymmetricKey(size: .bits256).withUnsafeBytes { bytes in
+            bytes.map { String(format: "%02x", $0) }.joined()
+        }
+        lock.withLock { inbound[peerDeviceID] = token }
+        return token
+    }
+
+    func storeOutboundToken(_ token: String, for peerDeviceID: UUID) {
+        lock.withLock { outbound[peerDeviceID] = token }
+    }
+
+    func outboundToken(for peerDeviceID: UUID) -> String? {
+        lock.withLock { outbound[peerDeviceID] }
+    }
+
+    func isAuthorized(token: String?, from peerDeviceID: UUID) -> Bool {
+        guard let token, let expected = lock.withLock({ inbound[peerDeviceID] }) else { return false }
+        return Self.constantTimeEquals(token, expected)
+    }
+
+    func revoke(peerDeviceID: UUID) {
+        lock.withLock {
+            inbound.removeValue(forKey: peerDeviceID)
+            outbound.removeValue(forKey: peerDeviceID)
+        }
+    }
+
+    func revokeAll() {
+        lock.withLock {
+            inbound.removeAll()
+            outbound.removeAll()
+        }
+    }
+
+    private static func constantTimeEquals(_ a: String, _ b: String) -> Bool {
+        let x = Array(a.utf8), y = Array(b.utf8)
+        guard x.count == y.count else { return false }
+        var diff: UInt8 = 0
+        for i in x.indices { diff |= x[i] ^ y[i] }
+        return diff == 0
+    }
+}

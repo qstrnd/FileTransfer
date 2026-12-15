@@ -32,11 +32,12 @@ struct FileTransferResource: Sendable {
         let parts = name.components(separatedBy: "_")
         guard parts.count == 5,
               parts[0] == "file",
-              !parts[1].isEmpty,
+              SafeFileName.isSafeIdentifier(parts[1]),
               let idx = Int(parts[2]),
               let ttl = Int(parts[3]),
               !parts[4].isEmpty,
-              let fname = hexDecode(parts[4])
+              // Peer-controlled: reduced to a single safe path component.
+              let fname = hexDecode(parts[4]).flatMap(SafeFileName.sanitize)
         else { return nil }
         transferID = parts[1]
         index = idx

@@ -44,7 +44,8 @@ final class TransferAttachmentCache: AttachmentCacheGate, @unchecked Sendable {
                     desiredName = ext.isEmpty ? stem : "\(stem).\(ext)"
                 }
 
-                var dst = dir.appendingPathComponent(desiredName)
+                // Names can come from peers; never let one leave the record directory.
+                var dst = dir.appendingPathComponent(SafeFileName.sanitize(desiredName) ?? "file")
                 if FileManager.default.fileExists(atPath: dst.path(percentEncoded: false)) {
                     let ext = dst.pathExtension
                     let stem = dst.deletingPathExtension().lastPathComponent

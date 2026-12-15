@@ -6,7 +6,8 @@ import UIKit
 @MainActor
 final class ContactShareService {
     func share(vCardData: Data, senderName: String) {
-        let baseName = senderName.isEmpty ? "contact" : senderName
+        // The sender picks their display name; keep it to one path component.
+        let baseName = SafeFileName.sanitize(senderName) ?? "contact"
         let fileName = "\(baseName).vcf"
         let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
         guard (try? vCardData.write(to: tempURL)) != nil,

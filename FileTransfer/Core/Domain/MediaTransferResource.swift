@@ -77,7 +77,7 @@ struct MediaTransferResource: Sendable {
         // parts: [0]=media [1]=transferID [2]=index [3]=total [4]=ext [5?]=kind
         guard parts.count >= 5,
               parts[0] == "media",
-              !parts[1].isEmpty,
+              SafeFileName.isSafeIdentifier(parts[1]),
               let idx = Int(parts[2]),
               let ttl = Int(parts[3]),
               !parts[4].isEmpty
@@ -86,9 +86,10 @@ struct MediaTransferResource: Sendable {
         transferID = parts[1]
         index = idx
         total = ttl
-        fileExtension = parts[4]
+        fileExtension = SafeFileName.sanitizeExtension(parts[4])
         kind = parts.count >= 6 ? (MediaFileKind(rawValue: parts[5]) ?? .regular) : .regular
-        fileName = hexName.flatMap { hexDecode($0) }
+        // Peer-controlled: reduced to a single safe path component.
+        fileName = hexName.flatMap { hexDecode($0) }.flatMap(SafeFileName.sanitize)
     }
 }
 
