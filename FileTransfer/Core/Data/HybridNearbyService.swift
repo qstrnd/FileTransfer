@@ -27,6 +27,7 @@ final class HybridNearbyService: NearbySessionService {
     /// Nil when `TransferFeatureFlags.backgroundTransferAndLiveActivity` is
     /// off — no activities are requested anywhere in the stack.
     private let activityGate: (any TransferActivityGate)?
+    private let uploadAuthorizer: any UploadAuthorizing
 
     init(
         mpc: MultipeerNearbyService = MultipeerNearbyService(),
@@ -35,8 +36,10 @@ final class HybridNearbyService: NearbySessionService {
         policy: any TransportPolicy = DefaultTransportPolicy(),
         httpSender: (any HTTPTransferSending)? = nil,
         activityGate: (any TransferActivityGate)? =
-            TransferFeatureFlags.backgroundTransferAndLiveActivity ? TransferActivityController() : nil
+            TransferFeatureFlags.backgroundTransferAndLiveActivity ? TransferActivityController() : nil,
+        uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared
     ) {
+        self.uploadAuthorizer = uploadAuthorizer
         self.mpc = mpc
         self.server = server
         self.endpointResolver = endpointResolver
@@ -202,7 +205,12 @@ final class HybridNearbyService: NearbySessionService {
 
     private func dataTransport(for payload: TransferPayloadKind, to peer: Peer, files: [URL]) -> TransferTransport {
         guard TransferFeatureFlags.httpDataPlane else { return .multipeer }
-        let endpoint = peer.deviceID.flatMap { endpointResolver.cachedEndpoint(for: $0) }
+        // HTTP needs the upload token the peer sent over Multipeer; without one
+        // (older peer, or it hasn't arrived yet) the receiver would refuse.
+        guard let deviceID = peer.deviceID, uploadAuthorizer.outboundToken(for: deviceID) != nil else {
+            return .multipeer
+        }
+        let endpoint = endpointResolver.cachedEndpoint(for: deviceID)
         let totalBytes = files.reduce(Int64(0)) { sum, url in
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64
             return sum + (size ?? 0)

@@ -20,6 +20,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private let endpointResolver: any PeerEndpointResolving
     private weak var mpcFallback: (any MPCBatchFallback)?
     private let activityGate: (any TransferActivityGate)?
+    private let authorizer: any UploadAuthorizing
 
     private var localIdentity: TransferHTTPHeaders.Sender?
 
@@ -29,8 +30,10 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         mpcFallback: any MPCBatchFallback,
         checksummer: any Checksumming = StreamingSHA256Hasher(),
         retryPolicy: TransferRetryPolicy = TransferRetryPolicy(),
-        activityGate: (any TransferActivityGate)? = nil
+        activityGate: (any TransferActivityGate)? = nil,
+        authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared
     ) {
+        self.authorizer = authorizer
         self.uploadGate = uploadGate
         self.endpointResolver = endpointResolver
         self.mpcFallback = mpcFallback
@@ -228,7 +231,12 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         // instead of double-counting resent bytes.
         item.progress.completedUnitCount = 0
 
-        let headers = TransferHTTPHeaders.encode(item: item.info, sender: localIdentity, sha256Hex: sha256Hex)
+        var headers = TransferHTTPHeaders.encode(item: item.info, sender: localIdentity, sha256Hex: sha256Hex)
+        // Missing only if the session ended mid-batch; the receiver then
+        // answers 403 and the retry policy falls back to Multipeer.
+        if let deviceID = batch.peer.deviceID, let token = authorizer.outboundToken(for: deviceID) {
+            headers[TransferHTTPHeaders.auth] = token
+        }
         uploadGate.upload(FileUploadRequest(
             endpoint: batch.endpoint,
             fileURL: item.fileURL,

@@ -18,6 +18,15 @@ nonisolated enum TransferHTTPHeaders {
     nonisolated static let sha256        = "X-FT-SHA256"
     nonisolated static let senderID      = "X-FT-Sender-ID"
     nonisolated static let senderNameHex = "X-FT-Sender-Name-Hex"
+    /// Upload token issued by the receiver over Multipeer (see `UploadAuthorizing`).
+    nonisolated static let auth          = "X-FT-Auth"
+    /// Upper bound on items per transfer; anything larger is not a real batch.
+    nonisolated static let maxItemsPerTransfer = 10_000
+
+    /// The `X-FT-Auth` value, looked up case-insensitively.
+    nonisolated static func authToken(in rawHeaders: [String: String]) -> String? {
+        rawHeaders.first { $0.key.caseInsensitiveCompare(auth) == .orderedSame }?.value
+    }
 
     struct Sender: Sendable, Equatable {
         let deviceID: UUID
@@ -58,11 +67,11 @@ nonisolated enum TransferHTTPHeaders {
         func value(_ name: String) -> String? { headers[name.lowercased()] }
 
         guard
-            let id = value(transferID), !id.isEmpty,
+            let id = value(transferID), SafeFileName.isSafeIdentifier(id),
             let payloadRaw = value(payload),
             let payloadKind = IncomingTransferItemInfo.Payload(rawValue: payloadRaw),
             let idx = value(index).flatMap(Int.init), idx >= 0,
-            let ttl = value(total).flatMap(Int.init), ttl > 0,
+            let ttl = value(total).flatMap(Int.init), ttl > 0, ttl <= maxItemsPerTransfer, idx < ttl,
             let fileExt = value(ext), !fileExt.isEmpty,
             let digest = value(sha256), digest.count == 64,
             let senderUUID = value(senderID).flatMap(UUID.init(uuidString:)),
@@ -70,14 +79,15 @@ nonisolated enum TransferHTTPHeaders {
         else { return nil }
 
         let mediaKind = value(kind).flatMap(MediaFileKind.init(rawValue:)) ?? .regular
-        let name = value(nameHex).flatMap(HexCoding.decode)
+        // Peer-controlled: reduced to a single safe path component.
+        let name = value(nameHex).flatMap(HexCoding.decode).flatMap(SafeFileName.sanitize)
         // Files must carry their original name; media names are optional.
         if payloadKind == .file && name == nil { return nil }
 
         let item = IncomingTransferItemInfo(
             transferID: id, index: idx, total: ttl,
             payload: payloadKind, kind: mediaKind,
-            fileName: name, fileExtension: fileExt.lowercased()
+            fileName: name, fileExtension: SafeFileName.sanitizeExtension(fileExt)
         )
         return (item, Sender(deviceID: senderUUID, displayName: senderName), digest.lowercased())
     }

@@ -75,7 +75,9 @@ final class MediaSaveService: MediaSavingGate {
     /// Copies `url` to a temp file named `name` (if non-nil) and returns the new URL.
     /// Returns `url` unchanged if name is nil or the copy fails.
     private func renamed(_ url: URL, to name: String?) -> URL {
-        guard let name else { return url }
+        // The name comes from the sender; a path-like name must not let the
+        // removeItem below reach outside the temp directory.
+        guard let name = name.flatMap(SafeFileName.sanitize) else { return url }
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent(name)
         // Overwrite if a previous rename already placed a file there.
         try? FileManager.default.removeItem(at: dest)

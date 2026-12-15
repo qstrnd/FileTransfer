@@ -24,6 +24,11 @@ final class HTTPFileTransferServer: FileTransferServerGate {
     // state lives on its connection queue.
     private var handlerRefs: [ObjectIdentifier: HTTPConnectionHandler] = [:]
     private let ledger = TransferReceptionLedger()
+    private let authorizer: any UploadAuthorizing
+
+    init(authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared) {
+        self.authorizer = authorizer
+    }
 
     // MARK: - FileTransferServerGate
 
@@ -100,6 +105,7 @@ final class HTTPFileTransferServer: FileTransferServerGate {
             connection: connection,
             queue: queue,
             ledger: ledger,
+            authorizer: authorizer,
             onBodyStart: { [weak self] started, item, sender, firstOfTransfer in
                 Task { @MainActor [weak self] in
                     self?.handlerBodyStarted(started, item: item, sender: sender, firstOfTransfer: firstOfTransfer)
