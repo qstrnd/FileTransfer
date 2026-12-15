@@ -115,8 +115,7 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
     private func header(for transfer: Transfer) -> some View {
         let (emoji, name) = Peer.parseDisplayName(senderName(transfer))
         return VStack(spacing: 6) {
-            Text(emoji)
-                .font(.system(size: isCompactHeight ? 32 : 44))
+            EmojiGlyph(emoji: emoji, size: isCompactHeight ? 32 : 44)
             Text(name)
                 .font(.headline)
                 .foregroundStyle(.primary)
