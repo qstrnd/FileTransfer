@@ -84,6 +84,7 @@ final class SearchViewModel {
     let fileSaveService = FileSaveService()
     private let toastCenter: any ToastPresenting
     private let haptics: any HapticsGate
+    private let diagnosticLogs: any DiagnosticLogGate
 
     /// Tracks peers we invited with isReconnect=true so peerConnected can show the toast.
     private var reconnectingPeers: Set<Peer.ID> = []
@@ -132,8 +133,10 @@ final class SearchViewModel {
         toastCenter: any ToastPresenting = ToastCenter.shared,
         haptics: any HapticsGate = HapticFeedbackService.shared,
         settingsDefaults: UserDefaults = .standard,
+        diagnosticLogs: any DiagnosticLogGate = OSLogDiagnosticLogService.shared,
         onBack: @escaping () -> Void
     ) {
+        self.diagnosticLogs = diagnosticLogs
         self.emoji = emoji
         self.name = name
         self.deviceID = deviceID
@@ -231,6 +234,9 @@ final class SearchViewModel {
     /// connection breaks like a normal background stop.
     func handleBackground() {
         stopKeepalive()
+        // iOS keeps the app's log only for the running process; copy it to
+        // disk while there's still time, so "Send Logs" covers past launches.
+        Task { [diagnosticLogs] in await diagnosticLogs.archiveCurrentSession() }
         // Auto-clean expired history whenever the app leaves the foreground.
         settings.cleanHistory()
         if !TransferFeatureFlags.backgroundTransferAndLiveActivity, hasActiveOutgoingTransfer {
@@ -505,6 +511,25 @@ final class SearchViewModel {
 
     private func addRecord(_ record: TransferRecord) {
         historyStore.add(record)
+    }
+
+    /// Writes the retained diagnostic logs to one file and opens the share
+    /// sheet for it (the ⋯ menu's "Send Logs").
+    func exportLogs() {
+        haptics.light()
+        Task {
+            do {
+                let url = try await diagnosticLogs.exportLogs()
+                ShareSheet.present([url])
+            } catch {
+                log.error("exportLogs failed: \(error.localizedDescription, privacy: .public)")
+                haptics.warning()
+                toastCenter.show(
+                    id: "exportLogsFailed", duration: 3,
+                    content: AnyView(WarningToastCapsule(text: "Couldn’t export logs"))
+                )
+            }
+        }
     }
 
     func deleteHistoryRecord(_ id: UUID) {
