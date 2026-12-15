@@ -129,14 +129,22 @@ struct SearchViewModelTests {
     /// Polls `condition` until it holds or the timeout elapses. Needed because all
     /// @MainActor test bodies share one actor, so a fixed sleep can't reliably
     /// bound when a deferred reconnect Task actually resumes under parallel load.
+    /// Polls `condition` every 20 ms for up to `timeout` worth of polls.
+    ///
+    /// Counts polls rather than reading a clock on purpose: CI sometimes stalls
+    /// the whole test process for 40+ s. A wall-clock deadline expires during
+    /// such a stall, and the first poll after it gives up before the app's own
+    /// queued tasks have run. Counted polls only advance when this task actually
+    /// runs, so a stall pauses the wait instead of using it up.
     private func waitUntil(
         timeout: Duration = .seconds(5),
         _ condition: () -> Bool
     ) async -> Bool {
-        let deadline = ContinuousClock.now.advanced(by: timeout)
-        while ContinuousClock.now < deadline {
+        let interval = Duration.milliseconds(20)
+        let polls = Int(timeout / interval)
+        for _ in 0..<polls {
             if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(20))
+            try? await Task.sleep(for: interval)
         }
         return condition()
     }
@@ -194,9 +202,8 @@ struct SearchViewModelTests {
 
         vm.peerDiscovered(p)
 
-        // The reconnect waits out a 500 ms settle delay on the main actor; on a
-        // loaded CI runner (parallel test clones) that has taken >5 s to run.
-        let reconnected = await waitUntil(timeout: .seconds(15)) {
+        // The reconnect waits out a 500 ms settle delay on the main actor.
+        let reconnected = await waitUntil {
             service.connectCalls.contains { $0.isReconnect }
         }
         #expect(reconnected)

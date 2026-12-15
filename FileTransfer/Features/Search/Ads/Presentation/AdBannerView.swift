@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Banner slot shown above the collapsed transfer curtain.
+/// Banner slot: above the collapsed transfer curtain in portrait, under the
+/// peers in landscape.
 ///
 /// Placeholder only: no ad network is integrated, so the slot shows a neutral
 /// "Ad" card. An ad SDK's banner view would replace `placeholder` and nothing

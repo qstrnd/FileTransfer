@@ -30,4 +30,3 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 - Create the `com.qstrnd.FileTransfer.removeAds` non-consumable in App Store Connect.
 - For local testing, select `FileTransfer.storekit` (repo root) under Edit Scheme → Run → Options → StoreKit Configuration.
 - The banner is a placeholder. Replace `AdBannerView.placeholder` with an ad SDK view if you add one. With an ad network you also need ATT and a privacy manifest.
-- Optionally show the banner in landscape too (it's portrait-only right now).
