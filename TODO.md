@@ -35,4 +35,4 @@ Open items from the December 2026 to-do pass. Done items shipped as PRs #1–#10
 
 ## CI
 
-- `SearchViewModelTests/autoConnectOn_discoveringKnownPeer_autoReconnects` is timing-sensitive on CI runners. It failed twice and passed on re-run. Consider a longer `waitUntil` timeout or an injectable clock.
+- `autoConnectOn_discoveringKnownPeer_autoReconnects` now waits up to 15 s. If it still flakes, inject a clock into `SearchViewModel` instead of real sleeps.

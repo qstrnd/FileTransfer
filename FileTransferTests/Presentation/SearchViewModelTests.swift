@@ -194,7 +194,11 @@ struct SearchViewModelTests {
 
         vm.peerDiscovered(p)
 
-        let reconnected = await waitUntil { service.connectCalls.contains { $0.isReconnect } }
+        // The reconnect waits out a 500 ms settle delay on the main actor; on a
+        // loaded CI runner (parallel test clones) that has taken >5 s to run.
+        let reconnected = await waitUntil(timeout: .seconds(15)) {
+            service.connectCalls.contains { $0.isReconnect }
+        }
         #expect(reconnected)
     }
 
