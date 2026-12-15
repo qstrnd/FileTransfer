@@ -42,3 +42,21 @@ struct DeviceIdentityTests {
         #expect(id1 != id2)
     }
 }
+
+struct MacNameFromHostNameTests {
+    @Test func stripsDomainAndHyphens() {
+        #expect(DeviceInfo.macName(fromHostName: "Andys-MacBook-Pro.local") == "Andys MacBook Pro")
+    }
+
+    @Test func capitalizesLowercaseHostNamesWithProductSpellings() {
+        // What Catalyst actually reports.
+        #expect(DeviceInfo.macName(fromHostName: "andys-virtual-machine.local") == "Andys Virtual Machine")
+        #expect(DeviceInfo.macName(fromHostName: "andys-macbook-pro.local") == "Andys MacBook Pro")
+    }
+
+    @Test func fallsBackToMacForUnusableNames() {
+        #expect(DeviceInfo.macName(fromHostName: "") == "Mac")
+        #expect(DeviceInfo.macName(fromHostName: "localhost") == "Mac")
+        #expect(DeviceInfo.macName(fromHostName: "192.168.1.4") == "Mac")
+    }
+}

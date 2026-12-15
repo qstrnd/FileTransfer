@@ -37,6 +37,14 @@ struct EmojiKeyboard: UIViewRepresentable {
             Task { @MainActor in
                 guard isActive else { return }
                 uiView.becomeFirstResponder()
+                #if targetEnvironment(macCatalyst)
+                // A Mac has no emoji keyboard to bring up, so the field alone
+                // shows nothing. Open the system Emoji & Symbols viewer; its
+                // picks are inserted into the focused field like a keyboard's.
+                UIApplication.shared.sendAction(
+                    Selector(("orderFrontCharacterPalette:")), to: nil, from: uiView, for: nil
+                )
+                #endif
             }
         } else if !isActive, uiView.isFirstResponder {
             uiView.resignFirstResponder()
