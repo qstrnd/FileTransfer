@@ -164,7 +164,7 @@ extension TransferCurtainViewController {
         config.trailingSwipeActionsConfigurationProvider = { [weak self] indexPath in
             guard let self,
                   let id = dataSource?.itemIdentifier(for: indexPath) else { return nil }
-            let action = UIContextualAction(style: .destructive, title: "Delete") { [weak self] _, _, completion in
+            let action = UIContextualAction(style: .destructive, title: String(localized: "Delete")) { [weak self] _, _, completion in
                 self?.confirmDelete(id: id, completion: completion)
             }
             action.image = UIImage(systemName: "trash")
@@ -200,7 +200,7 @@ extension TransferCurtainViewController {
         // connection count — and is omitted entirely when nothing is connected.
         let send = UIDeferredMenuElement.uncached { [weak self] completion in
             guard let self, selectedCount > 0 else { completion([]); return }
-            let title = selectedCount == 1 ? "Send to 1 device" : "Send to \(selectedCount) devices"
+            let title = String(localized: "Send to \(selectedCount) devices")
             let action = UIAction(title: title, image: UIImage(systemName: "paperplane")) { [weak self] _ in
                 self?.onSendToDevices?(record)
             }
@@ -208,7 +208,7 @@ extension TransferCurtainViewController {
         }
         // QuickLook shows all items with a tappable grid/list and swipe navigation
         // when there's more than one; a single item just opens directly.
-        let viewTitle = urls.count > 1 ? "View All Items" : "View"
+        let viewTitle = urls.count > 1 ? String(localized: "View All Items") : String(localized: "View")
         let view = UIAction(title: viewTitle, image: UIImage(systemName: "eye")) { [weak self] _ in
             self?.previewAll(urls)
         }
@@ -239,14 +239,14 @@ extension TransferCurtainViewController {
     /// finishes the delete animation, `false` restores the swiped row.
     private func confirmDelete(id: UUID, completion: @escaping (Bool) -> Void) {
         let alert = UIAlertController(
-            title: "Delete Transfer?",
-            message: "This removes it from your history and can't be undone.",
+            title: String(localized: "Delete Transfer?"),
+            message: String(localized: "This removes it from your history and can't be undone."),
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel) { _ in
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
             completion(false)
         })
-        alert.addAction(UIAlertAction(title: "Delete", style: .destructive) { [weak self] _ in
+        alert.addAction(UIAlertAction(title: String(localized: "Delete"), style: .destructive) { [weak self] _ in
             self?.onDeleteRecord?(id)
             completion(true)
         })
@@ -269,8 +269,8 @@ extension TransferCurtainViewController {
 
     private func sectionTitle(for date: Date) -> String {
         let cal = Calendar.current
-        if cal.isDateInToday(date)     { return "TODAY" }
-        if cal.isDateInYesterday(date) { return "YESTERDAY" }
+        if cal.isDateInToday(date)     { return String(localized: "Today").localizedUppercase }
+        if cal.isDateInYesterday(date) { return String(localized: "Yesterday").localizedUppercase }
         let sevenDaysAgo = cal.date(byAdding: .day, value: -7, to: .now) ?? .now
         if date > sevenDaysAgo {
             return date.formatted(.dateTime.weekday(.wide)).uppercased()

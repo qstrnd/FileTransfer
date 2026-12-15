@@ -155,7 +155,7 @@ struct OnboardingView: View {
             .accessibilityHidden(true)
     }
 
-    private func tapHint(_ text: String) -> some View {
+    private func tapHint(_ text: LocalizedStringKey) -> some View {
         HStack(spacing: 4) {
             Image(systemName: "hand.tap.fill")
             Text(text)

@@ -64,11 +64,11 @@ struct PasteboardShareAlert: View {
     private func subtitle(for content: PasteboardShareContent) -> String {
         switch content {
         case .text:
-            "Text"
+            String(localized: "Text")
         case .images(let urls):
-            urls.count == 1 ? "1 image" : "\(urls.count) images"
+            String(localized: "\(urls.count) images")
         case .files(let files):
-            files.count == 1 ? "1 document" : "\(files.count) documents"
+            String(localized: "\(files.count) documents")
         }
     }
 
@@ -135,8 +135,8 @@ struct PasteboardShareAlert: View {
 
     private var actionButtons: some View {
         HStack(spacing: 10) {
-            button(title: "Cancel", isSecondary: true, action: onCancel)
-            button(title: "Share", isSecondary: false, action: onShare)
+            button(title: String(localized: "Cancel"), isSecondary: true, action: onCancel)
+            button(title: String(localized: "Share"), isSecondary: false, action: onShare)
         }
         .padding(16)
     }

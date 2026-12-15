@@ -44,7 +44,7 @@ final class SendFileUseCase {
 
         let srcURLs = urls
         let totalBytes = attachmentCache.fileBytes(for: srcURLs)
-        let detail = total == 1 ? cleanNames[0] : "\(total) files"
+        let detail = total == 1 ? cleanNames[0] : String(localized: "\(total) files")
         let recordID = UUID()
 
         for peer in peers {

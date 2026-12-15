@@ -29,7 +29,7 @@ final class HistoryStatusBadge: UIView {
         iconView.image = UIImage(systemName: iconName,
                                  withConfiguration: UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold))
         iconView.tintColor = tint
-        textLabel.text = received ? "Received" : "Sent"
+        textLabel.text = received ? String(localized: "Received") : String(localized: "Sent")
         textLabel.textColor = tint
         invalidateIntrinsicContentSize()
     }

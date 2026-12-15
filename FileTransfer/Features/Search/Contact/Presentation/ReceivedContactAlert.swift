@@ -15,18 +15,18 @@ struct ReceivedContactAlert: View {
         ReceivedTransferAlert(
             transfer: transfer,
             senderName: { $0.senderName },
-            subtitle: { $0.contacts.count == 1 ? "sent you a contact" : "sent you \($0.contacts.count) contacts" },
+            subtitle: { String(localized: "sent you \($0.contacts.count) contacts") },
             content: { contactSection(for: $0.contacts) },
             actionRows: { transfer in
                 [
                     [
-                        ReceivedAlertAction(title: "Share") {
+                        ReceivedAlertAction(title: String(localized: "Share")) {
                             onShare(transfer.vCardData)
                             onDismiss()
                         },
                     ],
                     [
-                        ReceivedAlertAction(title: "Close") {
+                        ReceivedAlertAction(title: String(localized: "Close")) {
                             onDismiss()
                         },
                     ],

@@ -21,7 +21,7 @@ final class HistoryDisabledBannerPill: UIView {
         icon.setContentCompressionResistancePriority(.required, for: .horizontal)
 
         let label = UILabel()
-        label.text = "Transfer history is off. Turn it back on from the ⋯ menu to save new transfers."
+        label.text = String(localized: "Transfer history is off. Turn it back on from the ⋯ menu to save new transfers.")
         label.font = .systemFont(ofSize: 13)
         label.textColor = .secondaryLabel
         label.numberOfLines = 0

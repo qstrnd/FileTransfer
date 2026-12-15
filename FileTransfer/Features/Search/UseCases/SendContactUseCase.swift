@@ -24,15 +24,15 @@ final class SendContactUseCase {
 
         let displayName: String
         if contacts.count == 1 {
-            displayName = CNContactFormatter.string(from: contacts[0], style: .fullName) ?? "Contact"
+            displayName = CNContactFormatter.string(from: contacts[0], style: .fullName) ?? String(localized: "Contact")
         } else {
-            displayName = "\(contacts.count) contacts"
+            displayName = String(localized: "\(contacts.count) contacts")
         }
 
         outgoingTransfer = OutgoingContactTransfer(totalItems: contacts.count, peerCount: peers.count)
 
         let contactInfos = zip(contacts, photos).map { contact, photo in
-            let name = CNContactFormatter.string(from: contact, style: .fullName) ?? "Contact"
+            let name = CNContactFormatter.string(from: contact, style: .fullName) ?? String(localized: "Contact")
             return ContactInfo(name: name, phone: contact.phoneNumbers.first?.value.stringValue, photoData: photo)
         }
 

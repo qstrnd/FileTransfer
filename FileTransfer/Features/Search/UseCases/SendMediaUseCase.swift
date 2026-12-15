@@ -65,8 +65,8 @@ final class SendMediaUseCase {
         let srcURLs = items.map(\.fileURL)
         let totalBytes = attachmentCache.fileBytes(for: srcURLs)
         let detail = items.count == 1
-            ? (items[0].fileName ?? "1 photo")
-            : "\(items.count) photos"
+            ? (items[0].fileName ?? String(localized: "\(1) photos"))
+            : String(localized: "\(items.count) photos")
         let recordID = UUID()
 
         for peer in peers {

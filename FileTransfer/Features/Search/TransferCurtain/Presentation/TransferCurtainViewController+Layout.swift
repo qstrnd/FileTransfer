@@ -187,7 +187,7 @@ extension TransferCurtainViewController {
         countLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         countLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        clearButton.setTitle("Disconnect All", for: .normal)
+        clearButton.setTitle(String(localized: "Disconnect All"), for: .normal)
         clearButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
         clearButton.translatesAutoresizingMaskIntoConstraints = false
         clearButton.addTarget(self, action: #selector(clearTapped), for: .touchUpInside)
@@ -230,13 +230,13 @@ extension TransferCurtainViewController {
         sheetView.addSubview(historyHeaderView)
 
         let historyTitle = UILabel()
-        historyTitle.text = "RECENT TRANSFERS"
+        historyTitle.text = String(localized: "Recent Transfers").localizedUppercase
         historyTitle.font = .systemFont(ofSize: 12, weight: .semibold)
         historyTitle.textColor = .secondaryLabel
         historyTitle.translatesAutoresizingMaskIntoConstraints = false
         historyHeaderView.addSubview(historyTitle)
 
-        hintLabel.text = "Drag up for full history"
+        hintLabel.text = String(localized: "Drag up for full history")
         hintLabel.font = .systemFont(ofSize: 12)
         hintLabel.textColor = .secondaryLabel
         hintLabel.textAlignment = .right
