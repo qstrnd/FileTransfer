@@ -31,7 +31,3 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 - For local testing, select `FileTransfer.storekit` (repo root) under Edit Scheme → Run → Options → StoreKit Configuration.
 - The banner is a placeholder. Replace `AdBannerView.placeholder` with an ad SDK view if you add one. With an ad network you also need ATT and a privacy manifest.
 - Optionally show the banner in landscape too (it's portrait-only right now).
-
-## Follow-ups from dead-code removal (#7)
-
-- `PinnedWindow.windowLevel`, `MediaItem.isVideo` and `FilePreviewStrip.gate` are set but never read. They were kept for now because removing them changes initializers.

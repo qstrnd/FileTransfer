@@ -62,7 +62,6 @@ struct SendMediaUseCaseTests {
     private func mediaItem(_ name: String) -> MediaItem {
         MediaItem(
             fileURL: URL(fileURLWithPath: "/tmp/\(name)"),
-            isVideo: false,
             livePhotoVideoURL: nil,
             fileName: name
         )

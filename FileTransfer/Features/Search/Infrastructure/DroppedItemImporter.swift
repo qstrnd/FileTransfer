@@ -21,11 +21,11 @@ enum DroppedItemImporter {
             if provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
                 let typeID = MediaItemLoader.preferredImageTypeIdentifier(among: provider.registeredTypeIdentifiers)
                 if let url = await copyFile(from: provider, typeIdentifier: typeID, suggestedName: name, preserveName: false) {
-                    result.media.append(MediaItem(fileURL: url, isVideo: false, livePhotoVideoURL: nil, fileName: name))
+                    result.media.append(MediaItem(fileURL: url, livePhotoVideoURL: nil, fileName: name))
                 }
             } else if provider.hasItemConformingToTypeIdentifier(UTType.movie.identifier) {
                 if let url = await copyFile(from: provider, typeIdentifier: UTType.movie.identifier, suggestedName: name, preserveName: false) {
-                    result.media.append(MediaItem(fileURL: url, isVideo: true, livePhotoVideoURL: nil, fileName: name))
+                    result.media.append(MediaItem(fileURL: url, livePhotoVideoURL: nil, fileName: name))
                 }
             } else if let typeID = provider.registeredTypeIdentifiers.first {
                 if let url = await copyFile(from: provider, typeIdentifier: typeID, suggestedName: name, preserveName: true) {

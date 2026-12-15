@@ -47,11 +47,11 @@ enum MediaItemLoader {
             return await loadLivePhoto(from: provider, suggestedName: suggestedName)
         } else if hasMovieType {
             guard let url = await loadFile(from: provider, typeIdentifier: UTType.movie.identifier) else { return nil }
-            return MediaItem(fileURL: url, isVideo: true, livePhotoVideoURL: nil, fileName: suggestedName)
+            return MediaItem(fileURL: url, livePhotoVideoURL: nil, fileName: suggestedName)
         } else {
             let typeID = preferredImageTypeIdentifier(among: registered)
             guard let url = await loadFile(from: provider, typeIdentifier: typeID) else { return nil }
-            return MediaItem(fileURL: url, isVideo: false, livePhotoVideoURL: nil, fileName: suggestedName)
+            return MediaItem(fileURL: url, livePhotoVideoURL: nil, fileName: suggestedName)
         }
     }
 
@@ -86,17 +86,17 @@ enum MediaItemLoader {
                 } else {
                     log.debug("LP path B companion failed too. Downgrading to standard still image.")
                     // Downgrade to standard image if the companion is entirely unrecoverable
-                    return MediaItem(fileURL: still, isVideo: false, livePhotoVideoURL: nil, fileName: suggestedName)
+                    return MediaItem(fileURL: still, livePhotoVideoURL: nil, fileName: suggestedName)
                 }
             }
             
             // 3. Deep Validation: Ensure the files form a recognized Live Photo pair
             let validVideo = videoURL!
             if await isValidLivePhotoPair(stillURL: still, videoURL: validVideo) {
-                return MediaItem(fileURL: still, isVideo: false, livePhotoVideoURL: validVideo, fileName: suggestedName)
+                return MediaItem(fileURL: still, livePhotoVideoURL: validVideo, fileName: suggestedName)
             } else {
                 log.debug("Files exist but do not form a valid Live Photo pair. Downgrading to still image.")
-                return MediaItem(fileURL: still, isVideo: false, livePhotoVideoURL: nil, fileName: suggestedName)
+                return MediaItem(fileURL: still, livePhotoVideoURL: nil, fileName: suggestedName)
             }
         }
 
@@ -176,7 +176,7 @@ enum MediaItemLoader {
             else { log.debug("LP path B — companion write failed") }
         }
 
-        return MediaItem(fileURL: stillDest, isVideo: false, livePhotoVideoURL: videoDest, fileName: suggestedName)
+        return MediaItem(fileURL: stillDest, livePhotoVideoURL: videoDest, fileName: suggestedName)
     }
 
     /// Extracts just the LP companion video via PHAssetResourceManager.
