@@ -356,12 +356,21 @@ struct SearchView: View {
                     if viewModel.discoveredPeers.isEmpty {
                         emptyStateContent()
                     } else {
-                        SearchPeerGrid(viewModel: viewModel, bottomInset: 40)
+                        SearchPeerGrid(viewModel: viewModel, bottomInset: adBanner == nil ? 40 : 16)
                             .transition(.opacity)
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
+
+                // The curtain owns the right column in landscape, so the
+                // banner sits under the peers, where nothing ever covers it.
+                if let adBanner {
+                    AdBannerView(viewModel: adBanner)
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, 20)
+                        .padding(.bottom, 12)
+                }
             }
             .frame(width: leftWidth)
         }
