@@ -7,6 +7,8 @@ import SwiftUI
 @Observable
 final class AppCoordinator {
     private(set) var searchViewModel: SearchViewModel?
+    /// App-scoped: the ad-free entitlement outlives any one Search screen.
+    let adBanner = AdBannerViewModel(gate: StoreKitAdRemovalService())
 
     private let service: any NearbySessionService
     private let identityStore: any DeviceIdentityStore

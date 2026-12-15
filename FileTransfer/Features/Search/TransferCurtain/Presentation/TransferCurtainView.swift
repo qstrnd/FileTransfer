@@ -21,6 +21,10 @@ struct TransferCurtainView: UIViewControllerRepresentable {
     var onShareFile:       () -> Void
     var onShareContact:    () -> Void
     var onSharePasteboard: () -> Void
+    /// Content pinned just above the sheet's top edge (the ad banner slot).
+    var topAccessory: AnyView? = nil
+    /// Reports how much of the bottom edge the collapsed curtain covers.
+    var onCoveredHeightChange: ((CGFloat) -> Void)? = nil
 
     func makeUIViewController(context: Context) -> TransferCurtainViewController {
         let vc = TransferCurtainViewController()
@@ -46,5 +50,7 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.thumbnailGate   = viewModel.historyThumbnailGate
         uiViewController.onDeleteRecord  = { viewModel.deleteHistoryRecord($0) }
         uiViewController.onSendToDevices = { viewModel.resendFromHistory($0) }
+        uiViewController.onCoveredHeightChange = onCoveredHeightChange
+        uiViewController.setTopAccessory(topAccessory)
     }
 }

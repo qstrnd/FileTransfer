@@ -9,6 +9,8 @@ struct SettingsMenu: View {
     @Bindable var viewModel: SettingsMenuViewModel
     var onUpdateProfile: () -> Void
     var onSendLogs: () -> Void = {}
+    /// Shown as "Restore Purchases" when set.
+    var onRestorePurchases: (() -> Void)? = nil
 
     var body: some View {
         Menu {
@@ -27,6 +29,9 @@ struct SettingsMenu: View {
                         }
                     }
                 }
+            }
+            if let onRestorePurchases {
+                Button("Restore Purchases") { onRestorePurchases() }
             }
         } label: {
             Image(systemName: "ellipsis")

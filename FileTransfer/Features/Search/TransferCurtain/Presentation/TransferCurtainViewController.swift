@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 // Passes touches through to underlying views when they land on the
@@ -50,6 +51,12 @@ final class TransferCurtainViewController: UIViewController {
     }
     var expandedOffset: CGFloat = 0
     var currentOffset: CGFloat = 0
+
+    /// Optional SwiftUI content pinned above the sheet (see `setTopAccessory`).
+    var topAccessoryHost: UIHostingController<AnyView>?
+    /// Called with the height the collapsed curtain covers (see `reportCoveredHeight`).
+    var onCoveredHeightChange: ((CGFloat) -> Void)?
+    var lastReportedCoveredHeight: CGFloat = 0
 
     // MARK: - Views
 

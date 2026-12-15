@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct SearchView: View {
     var viewModel: SearchViewModel
     var namespace: Namespace.ID
+    /// Banner slot above the curtain in portrait; nil hides it entirely.
+    var adBanner: AdBannerViewModel? = nil
 
     @State private var showRings = false
     @State private var showText = false
@@ -13,6 +15,9 @@ struct SearchView: View {
     @State private var showContactPicker = false
     @State private var didBackground = false
     @State private var isDropTargeted = false
+    /// Height of screen bottom the collapsed portrait curtain covers, ad banner
+    /// included; the peer area keeps clear of it.
+    @State private var portraitCurtainCover: CGFloat = 224
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -262,7 +267,8 @@ struct SearchView: View {
         SettingsMenu(
             viewModel: viewModel.settings,
             onUpdateProfile: { viewModel.goBack() },
-            onSendLogs: { viewModel.exportLogs() }
+            onSendLogs: { viewModel.exportLogs() },
+            onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } }
         )
     }
 
@@ -307,8 +313,9 @@ struct SearchView: View {
                 ZStack {
                     if viewModel.discoveredPeers.isEmpty {
                         emptyStateContent()
+                            .padding(.bottom, portraitCurtainCover)
                     } else {
-                        SearchPeerGrid(viewModel: viewModel)
+                        SearchPeerGrid(viewModel: viewModel, bottomInset: portraitCurtainCover + 16)
                             .transition(.opacity)
                     }
                 }
@@ -399,7 +406,9 @@ struct SearchView: View {
             onSharePhoto:      tapShare { showMediaPicker = true },
             onShareFile:       tapShare { showFilePicker = true },
             onShareContact:    tapShare { showContactPicker = true },
-            onSharePasteboard: tapShare { viewModel.beginPasteboardShare() }
+            onSharePasteboard: tapShare { viewModel.beginPasteboardShare() },
+            topAccessory: adBanner.map { AnyView(AdBannerView(viewModel: $0)) },
+            onCoveredHeightChange: { portraitCurtainCover = $0 }
         )
     }
 
