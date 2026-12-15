@@ -303,3 +303,13 @@ When a flag is off, keep its code paths intact (so it can be revived) but inert.
 ## Git
 
 Commit after each self-contained, green-building change. Never commit a broken build. Commit messages state *why*, not *what*.
+
+## Tests & CI
+
+- **Run `scripts/test.sh` before opening or updating a pull request**, and only push when it ends with `TEST SUCCEEDED`. It runs `FileTransferTests` on a local iPhone simulator (about a minute), the same target CI runs. The full log is in `build/test.log`. Say in the PR that the local run passed.
+- **CI (`.github/workflows/tests.yml`) must be green before merging.** Check the result (`gh pr checks <n>` says `pass`). A PR is never merged on a pending or failed check.
+- **Tell infrastructure failures from test failures** before acting on a red check:
+  - *No runner* (annotation "The job was not acquired by Runner…", about 15 min, no test output): GitHub's macOS runners were out of capacity. Re-run it (`gh run rerun <id>`). If the re-run also gets no runner, the PR may be merged on the local green run; state that in a PR comment.
+  - *A test failed*: find the cause, never just re-run. A test that fails on CI but not locally is a timing bug in the test or app, not bad luck: CI simulators are slower and run test suites in parallel.
+- **Write tests that don't depend on wall-clock speed.** Prefer awaiting the event over `Task.sleep` plus polling. If a deadline is unavoidable, make it a safety net (seconds) rather than the expected wait. The test host app stays idle under XCTest (`FileTransferApp.isHostingUnitTests`); keep it that way, so tests get the main actor to themselves.
+- If CI keeps failing for reasons that can't be fixed in the repo, the local run becomes the gate. Then update this section rather than merging on red silently.
