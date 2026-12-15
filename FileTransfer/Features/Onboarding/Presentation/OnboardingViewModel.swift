@@ -73,8 +73,29 @@ final class OnboardingViewModel {
 
     // Called via a custom Binding — bypasses programmatic changes.
     func nameEditedByUser(to value: String) {
-        name = value
+        name = Self.capitalizingWords(value)
         source = .custom
+    }
+
+    /// Uppercases the first letter of every word and leaves the rest as typed,
+    /// so "john mcClane" becomes "John McClane". The keyboard's own `.words`
+    /// auto-capitalization doesn't kick in when the field is focused right
+    /// after the emoji picker, or on a hardware keyboard — this does.
+    nonisolated static func capitalizingWords(_ value: String) -> String {
+        var result = ""
+        var atWordStart = true
+        for character in value {
+            if character.isWhitespace {
+                atWordStart = true
+                result.append(character)
+            } else if atWordStart {
+                result += character.uppercased()
+                atWordStart = false
+            } else {
+                result.append(character)
+            }
+        }
+        return result
     }
 
     // Called via a custom Binding from the emoji picker.

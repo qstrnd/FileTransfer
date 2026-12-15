@@ -28,8 +28,7 @@ struct PeerCell: View {
                         .frame(width: size, height: size)
                         .shadow(color: .black.opacity(0.07), radius: 10, x: 0, y: 2)
 
-                    Text(peer.emojiComponent)
-                        .font(.system(size: emojiSize))
+                    EmojiGlyph(emoji: peer.emojiComponent, size: emojiSize)
 
                     // Lock icon — always in the hierarchy so opacity can animate
                     // freely; only visible when lockOpacity > 0.
