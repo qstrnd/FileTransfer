@@ -5,9 +5,19 @@ struct FileTransferApp: App {
     // Background URLSession wake events arrive only via a UIApplicationDelegate.
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    /// Unit tests run inside this app as their host. Booting the real UI and
+    /// transfer stack there (Multipeer, the HTTP server, StoreKit) competes
+    /// with the tests for the main actor and made timing-based tests flaky.
+    private static let isHostingUnitTests =
+        ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
     var body: some Scene {
         WindowGroup {
-            RootView()
+            if Self.isHostingUnitTests {
+                Color.clear
+            } else {
+                RootView()
+            }
         }
     }
 }
