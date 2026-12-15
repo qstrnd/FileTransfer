@@ -260,7 +260,8 @@ struct SearchView: View {
     private var menuButton: some View {
         SettingsMenu(
             viewModel: viewModel.settings,
-            onUpdateProfile: { viewModel.goBack() }
+            onUpdateProfile: { viewModel.goBack() },
+            onSendLogs: { viewModel.exportLogs() }
         )
     }
 

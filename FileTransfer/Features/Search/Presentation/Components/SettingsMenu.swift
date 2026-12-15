@@ -8,11 +8,13 @@ import SwiftUI
 struct SettingsMenu: View {
     @Bindable var viewModel: SettingsMenuViewModel
     var onUpdateProfile: () -> Void
+    var onSendLogs: () -> Void = {}
 
     var body: some View {
         Menu {
             Button("Update Profile") { onUpdateProfile() }
             Toggle("Auto-connect On Startup", isOn: $viewModel.autoConnectOnStartup)
+            Button("Send Logs…", systemImage: "doc.text.magnifyingglass") { onSendLogs() }
             Section("Keep Transfer History") {
                 ForEach(HistoryRetention.allCases) { retention in
                     Button {
