@@ -33,6 +33,7 @@ extension TransferCurtainViewController: UIGestureRecognizerDelegate {
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
         guard gestureRecognizer is UIPanGestureRecognizer else { return true }
+        guard !isPinnedExpanded else { return false }
         // Only begin pan when the touch originates in the grab pill / header area.
         let point = gestureRecognizer.location(in: sheetView)
         return point.y <= headerView.frame.maxY + 10
