@@ -41,15 +41,27 @@ struct EmojiKeyboard: UIViewRepresentable {
                 // A Mac has no emoji keyboard to bring up, so the field alone
                 // shows nothing. Open the system Emoji & Symbols viewer; its
                 // picks are inserted into the focused field like a keyboard's.
-                UIApplication.shared.sendAction(
-                    Selector(("orderFrontCharacterPalette:")), to: nil, from: uiView, for: nil
-                )
+                Self.openCharacterPalette()
                 #endif
             }
         } else if !isActive, uiView.isFirstResponder {
             uiView.resignFirstResponder()
         }
     }
+
+    #if targetEnvironment(macCatalyst)
+    /// `orderFrontCharacterPalette:` is an AppKit action (what Edit → Emoji &
+    /// Symbols sends). UIKit's responder chain never reaches AppKit, so
+    /// `UIApplication.sendAction(_:to: nil, …)` silently did nothing; send it
+    /// to `NSApplication` directly instead.
+    private static func openCharacterPalette() {
+        let selector = Selector(("orderFrontCharacterPalette:"))
+        guard let appClass = NSClassFromString("NSApplication") as? NSObject.Type,
+              let nsApp = appClass.value(forKey: "sharedApplication") as? NSObject,
+              nsApp.responds(to: selector) else { return }
+        nsApp.perform(selector, with: nil)
+    }
+    #endif
 
     @MainActor
     final class Coordinator: NSObject, UITextFieldDelegate {

@@ -20,10 +20,9 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 - **Connect speed**: per-peer sessions (#1) should be faster than the old mesh. Measure it.
 - **Mac ↔ iOS transfer**: file transfer from the Mac failed and the connection broke repeatedly. #1 added explicit certificate acceptance, which may fix it. Re-test both directions.
 
-## Needs a visual check
+## Needs a signed build
 
-- **iPad and Mac landscape** (#9): hero on the left, curtain pinned open on the right. Only iPhone landscape was checked.
-- **Mac emoji picker** (#5): the character palette opens when you tap the emoji.
+- **Ad banner on Mac**: in an ad-hoc build StoreKit never answers, so the banner stays hidden by design. Check it shows in a TestFlight build. iPhone and iPad already show it.
 
 ## Ads / purchase (#10)
 
