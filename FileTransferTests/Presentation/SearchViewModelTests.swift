@@ -22,8 +22,8 @@ private final class SpyNearbyService: NearbySessionService {
     func stop() { stopCallCount += 1 }
     func connect(to peer: Peer, isReconnect: Bool) { connectCalls.append((peer, isReconnect)) }
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
-    func acceptInvitation() { acceptCallCount += 1 }
-    func declineInvitation() { declineCallCount += 1 }
+    func acceptInvitation(from peer: Peer) { acceptCallCount += 1 }
+    func declineInvitation(from peer: Peer) { declineCallCount += 1 }
     func sendPing(to peer: Peer) { pingCalls.append(peer) }
     func disconnect(from peer: Peer) { disconnectCalls.append(peer) }
 }

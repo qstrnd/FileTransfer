@@ -22,8 +22,8 @@ private final class SpyNearbySessionService: NearbySessionService {
     func sendContact(data: Data, to peer: Peer) { sendContactCalls.append((data, peer)) }
     func sendPing(to peer: Peer) {}
     func sendPong(to peer: Peer) {}
-    func acceptInvitation() {}
-    func declineInvitation() {}
+    func acceptInvitation(from peer: Peer) {}
+    func declineInvitation(from peer: Peer) {}
 }
 
 private final class SpyHistoryGate: TransferHistoryGate, @unchecked Sendable {

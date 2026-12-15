@@ -65,8 +65,8 @@ protocol NearbySessionService: AnyObject {
     func sendContact(data: Data, to peer: Peer)
     func sendPing(to peer: Peer)
     func sendPong(to peer: Peer)
-    func acceptInvitation()
-    func declineInvitation()
+    func acceptInvitation(from peer: Peer)
+    func declineInvitation(from peer: Peer)
 }
 
 extension NearbySessionService {

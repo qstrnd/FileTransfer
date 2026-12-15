@@ -614,14 +614,14 @@ final class SearchViewModel {
         // The receiving side never went through .connecting (they didn't initiate),
         // so the state machine doesn't apply here — set .connected directly.
         withAnimation { peerStates[peer] = .connected }
-        service.acceptInvitation()
+        service.acceptInvitation(from: peer)
         pendingInvitationFrom = nil
     }
 
     func declineInvitation() {
         log.info("declineInvitation — from=\(self.pendingInvitationFrom?.displayName ?? "nil", privacy: .public)")
+        if let peer = pendingInvitationFrom { service.declineInvitation(from: peer) }
         haptics.light()
-        service.declineInvitation()
         pendingInvitationFrom = nil
     }
 }
@@ -787,7 +787,7 @@ extension SearchViewModel: PeerSessionEvents {
         let inviteState = peerStates[peer] ?? .idle
         guard inviteState == .idle else {
             log.info("didReceiveInvitation — declining; already \(String(describing: inviteState), privacy: .public) for \(peer.displayName, privacy: .public)")
-            service.declineInvitation()
+            service.declineInvitation(from: peer)
             return
         }
         pendingInvitationFrom = peer
@@ -813,7 +813,7 @@ extension SearchViewModel: PeerSessionEvents {
         let reconnectState = peerStates[peer] ?? .idle
         guard reconnectState == .idle else {
             log.info("reconnectInvitationReceived — declining; already \(String(describing: reconnectState), privacy: .public) for \(peer.displayName, privacy: .public)")
-            service.declineInvitation()
+            service.declineInvitation(from: peer)
             return
         }
         // With auto-connect off, don't silently accept — let the user decide via
@@ -839,7 +839,7 @@ extension SearchViewModel: PeerSessionEvents {
         }
         log.info("reconnectInvitationReceived — auto-accepting for \(peer.displayName, privacy: .public)")
         withAnimation { peerStates[peer] = .connected }
-        service.acceptInvitation()
+        service.acceptInvitation(from: peer)
         if isRecentlyLaunched {
             showConnectionsRestoredToast()
         } else {
