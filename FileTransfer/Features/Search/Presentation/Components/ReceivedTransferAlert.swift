@@ -29,6 +29,11 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
     let actionRows: (Transfer) -> [[ReceivedAlertAction]]
 
     @AppStorage("ft.historyRetentionDays") private var retentionDays = HistoryRetention.month.rawValue
+    /// Compact height = phone landscape. The stacked card is taller than the
+    /// screen there, so the card splits into two scrollable columns.
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+    private var isCompactHeight: Bool { verticalSizeClass == .compact }
 
     private let cardCornerRadius: CGFloat = 20
 
@@ -52,39 +57,88 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
 
     // MARK: - Card
 
+    @ViewBuilder
     private func card(for transfer: Transfer) -> some View {
-        let (emoji, name) = Peer.parseDisplayName(senderName(transfer))
-
-        return VStack(spacing: 0) {
-            VStack(spacing: 6) {
-                Text(emoji)
-                    .font(.system(size: 44))
-                Text(name)
-                    .font(.headline)
-                    .foregroundStyle(.primary)
-                Text(subtitle(transfer))
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+        Group {
+            if isCompactHeight {
+                landscapeCard(for: transfer)
+            } else {
+                portraitCard(for: transfer)
             }
-            .padding(.top, 24)
-            .padding(.horizontal, 20)
-            .padding(.bottom, 16)
-
-            Divider()
-
-            content(transfer)
-
-            Divider()
-
-            retentionNotice
-
-            Divider()
-
-            actionButtons(for: transfer)
         }
         .glassEffect(in: RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
-        .frame(maxWidth: 400)
+        .frame(maxWidth: isCompactHeight ? 720 : 400)
         .padding(.horizontal, 24)
+        .padding(.vertical, isCompactHeight ? 8 : 24)
+    }
+
+    private func portraitCard(for transfer: Transfer) -> some View {
+        VStack(spacing: 0) {
+            header(for: transfer)
+            Divider()
+            // Scrolls only when the content doesn't fit, so long text or a
+            // large preview can never push the action buttons off screen.
+            scrollingIfNeeded { content(transfer) }
+            Divider()
+            retentionNotice
+            Divider()
+            actionButtons(for: transfer)
+        }
+    }
+
+    /// Phone landscape: sender + preview on the left, notice + actions on the
+    /// right, each column scrolling on its own when it doesn't fit.
+    private func landscapeCard(for transfer: Transfer) -> some View {
+        HStack(spacing: 0) {
+            scrollingIfNeeded {
+                VStack(spacing: 0) {
+                    header(for: transfer)
+                    Divider()
+                    content(transfer)
+                }
+            }
+            .frame(maxWidth: .infinity)
+
+            Divider()
+
+            scrollingIfNeeded {
+                VStack(spacing: 0) {
+                    retentionNotice
+                    Divider()
+                    actionButtons(for: transfer)
+                }
+            }
+            .frame(width: 300)
+        }
+    }
+
+    private func header(for transfer: Transfer) -> some View {
+        let (emoji, name) = Peer.parseDisplayName(senderName(transfer))
+        return VStack(spacing: 6) {
+            Text(emoji)
+                .font(.system(size: isCompactHeight ? 32 : 44))
+            Text(name)
+                .font(.headline)
+                .foregroundStyle(.primary)
+            Text(subtitle(transfer))
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, isCompactHeight ? 14 : 24)
+        .padding(.horizontal, 20)
+        .padding(.bottom, isCompactHeight ? 10 : 16)
+    }
+
+    /// The content as is when it fits the offered height, otherwise wrapped
+    /// in a vertical scroll view.
+    private func scrollingIfNeeded<V: View>(@ViewBuilder _ content: () -> V) -> some View {
+        let body = content()
+        return ViewThatFits(in: .vertical) {
+            body
+            ScrollView(.vertical) { body }
+                .scrollBounceBehavior(.basedOnSize)
+        }
     }
 
     // MARK: - History-retention notice

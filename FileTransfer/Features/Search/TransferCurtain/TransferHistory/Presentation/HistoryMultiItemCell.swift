@@ -39,7 +39,10 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     enum ContentKind { case photo, document }
 
     private static let fixedItemSize: CGFloat = 120
-    private static let maxItems = 10
+    /// Thumbnails built per row. Rows are reused while scrolling, so building
+    /// every item of a 200-photo transfer would stall the list; the rest are
+    /// one tap away behind the trailing "show all" tile.
+    static let maxItems = 10
     // Must match the scrollView.contentInset values below.
     private static let scrollLeftInset:  CGFloat = 72
     private static let scrollRightInset: CGFloat = 106
@@ -108,9 +111,11 @@ final class HistoryMultiItemCell: HistoryBaseCell {
 
         contentKind = record.type == .file ? .document : .photo
 
-        let urls = Array(record.attachmentURLs.prefix(Self.maxItems))
+        let allURLs = record.attachmentURLs
+        let urls = Array(allURLs.prefix(Self.maxItems))
         currentURLs = urls
-        metaLabel.text = metaText(for: record, count: urls.count)
+        // The real total, not the number of thumbnails shown.
+        metaLabel.text = metaText(for: record, count: allURLs.count)
 
         let twoItems = urls.count == 2
 
@@ -153,6 +158,57 @@ final class HistoryMultiItemCell: HistoryBaseCell {
             thumbsStack.addArrangedSubview(itemView)
             widthConstraint.isActive = true
         }
+
+        let hiddenCount = allURLs.count - urls.count
+        if hiddenCount > 0 {
+            let tile = makeShowAllTile(hiddenCount: hiddenCount, firstHiddenIndex: urls.count)
+            thumbsStack.addArrangedSubview(tile)
+            tile.widthAnchor.constraint(equalToConstant: Self.fixedItemSize).isActive = true
+        }
+    }
+
+    /// Trailing tile for transfers with more items than `maxItems`: "+N" over a
+    /// grid glyph. Opens the preview at the first item not shown in the strip;
+    /// QuickLook's own grid then gives access to all of them.
+    private func makeShowAllTile(hiddenCount: Int, firstHiddenIndex: Int) -> UIView {
+        let tile = UIControl()
+        tile.backgroundColor = .secondarySystemFill
+        tile.layer.cornerRadius = 6
+        tile.tag = firstHiddenIndex
+        tile.translatesAutoresizingMaskIntoConstraints = false
+        tile.accessibilityLabel = "Show all, \(hiddenCount) more"
+        tile.accessibilityTraits = .button
+        tile.isAccessibilityElement = true
+
+        let icon = UIImageView(image: UIImage(systemName: "square.grid.2x2.fill"))
+        icon.tintColor = .secondaryLabel
+        icon.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 22, weight: .semibold)
+        let count = UILabel()
+        count.text = "+\(hiddenCount)"
+        count.font = .systemFont(ofSize: 17, weight: .semibold)
+        count.textColor = .label
+        let caption = UILabel()
+        caption.text = "Show all"
+        caption.font = .systemFont(ofSize: 12)
+        caption.textColor = .secondaryLabel
+
+        let stack = UIStackView(arrangedSubviews: [icon, count, caption])
+        stack.axis = .vertical
+        stack.alignment = .center
+        stack.spacing = 4
+        stack.isUserInteractionEnabled = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        tile.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.centerXAnchor.constraint(equalTo: tile.centerXAnchor),
+            stack.centerYAnchor.constraint(equalTo: tile.centerYAnchor),
+        ])
+        tile.addTarget(self, action: #selector(didTapShowAll(_:)), for: .touchUpInside)
+        return tile
+    }
+
+    @objc private func didTapShowAll(_ sender: UIControl) {
+        onItemTap?(sender.tag)
     }
 
     override func prepareForReuse() {
