@@ -158,10 +158,10 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
 
     private var retentionNoticeText: String {
         switch retention {
-        case .week:     "This transfer will be kept in Transfer History for 1 week."
-        case .month:    "This transfer will be kept in Transfer History for 1 month."
-        case .forever:  "This transfer will be kept in Transfer History."
-        case .disabled: "This transfer won’t be saved to Transfer History."
+        case .week:     String(localized: "This transfer will be kept in Transfer History for 1 week.")
+        case .month:    String(localized: "This transfer will be kept in Transfer History for 1 month.")
+        case .forever:  String(localized: "This transfer will be kept in Transfer History.")
+        case .disabled: String(localized: "This transfer won’t be saved to Transfer History.")
         }
     }
 

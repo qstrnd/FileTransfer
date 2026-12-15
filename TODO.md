@@ -4,12 +4,12 @@ Open items from the December 2026 to-do pass. Done items shipped as PRs #1–#10
 
 ## Not started
 
-- **Localization**: add a String Catalog (`Localizable.xcstrings`) and decide which languages to support.
-  - SwiftUI `Text`/`Button` literals are already localizable keys.
-  - UIKit strings need `String(localized:)`. These include the curtain buttons, history cells and the "Drag up for full history" hint.
-  - `xcodebuild -exportLocalizations` gives the full list of extracted strings.
-  - Adding languages also updates `knownRegions` in the project (do this through Xcode).
 - **Security review**: the transfer path (MPC + HTTP), the certificate handling in `MultipeerNearbyService` (it currently accepts any certificate), and data at rest (`Application Support/TransferAttachments`, logs).
+
+## Localization follow-ups
+
+- Generated device names (`NameGenerator`, e.g. "Cunning Giraffe") stay English. Adjective–noun agreement differs per language, so translating them needs per-language word lists.
+- Arabic (RTL) isn't included. Adding it needs a right-to-left layout pass of the curtain and history cells.
 
 ## Needs real devices
 

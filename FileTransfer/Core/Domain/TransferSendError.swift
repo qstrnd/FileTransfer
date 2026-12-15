@@ -24,14 +24,14 @@ enum TransferSendError: Error, Sendable, Equatable {
 extension TransferSendError: LocalizedError {
     var errorDescription: String? {
         switch self {
-        case .peerUnreachable:            "Device is unreachable"
-        case .connectionFailed:           "Connection to the device failed"
-        case .serverRejected(let status): "Device rejected the transfer (\(status))"
-        case .checksumMismatch:           "Transfer arrived corrupted"
-        case .timedOut:                   "Transfer timed out"
-        case .cancelled:                  "Transfer cancelled"
-        case .multipeerFailed:            "Nearby connection failed"
-        case .sourceFileMissing:          "File is no longer available"
+        case .peerUnreachable:            String(localized: "Device is unreachable")
+        case .connectionFailed:           String(localized: "Connection to the device failed")
+        case .serverRejected(let status): String(localized: "Device rejected the transfer (\(status))")
+        case .checksumMismatch:           String(localized: "Transfer arrived corrupted")
+        case .timedOut:                   String(localized: "Transfer timed out")
+        case .cancelled:                  String(localized: "Transfer cancelled")
+        case .multipeerFailed:            String(localized: "Nearby connection failed")
+        case .sourceFileMissing:          String(localized: "File is no longer available")
         }
     }
 }

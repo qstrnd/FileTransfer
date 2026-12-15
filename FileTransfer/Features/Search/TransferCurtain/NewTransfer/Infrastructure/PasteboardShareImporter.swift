@@ -61,7 +61,7 @@ enum PasteboardShareImporter {
         pb.items.enumerated().compactMap { index, item in
             guard let (type, data) = bestRepresentation(of: item) else { return nil }
             let ext = type?.preferredFilenameExtension ?? "dat"
-            let fileName = "Item \(index + 1).\(ext)"
+            let fileName = String(localized: "Item \(index + 1)", comment: "Base name of a file pasted without a name") + ".\(ext)"
             let url = dir.appendingPathComponent("item-\(index + 1).\(ext)")
             do {
                 try data.write(to: url)

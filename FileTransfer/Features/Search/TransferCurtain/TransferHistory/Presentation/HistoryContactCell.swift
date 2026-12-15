@@ -221,7 +221,7 @@ final class HistoryContactCell: HistoryBaseCell {
         cardStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
         let contacts = record.contacts.isEmpty
-            ? [ContactInfo(name: record.detail ?? "Contact", phone: nil)]
+            ? [ContactInfo(name: record.detail ?? String(localized: "Contact"), phone: nil)]
             : record.contacts
 
         if contacts.count == 1 {
@@ -399,13 +399,13 @@ final class HistoryContactCell: HistoryBaseCell {
             .foregroundColor: UIColor.secondaryLabel,
         ]
         let result = NSMutableAttributedString(
-            string: "\(count) \(count == 1 ? "contact" : "contacts")", attributes: bold)
+            string: String(localized: "\(count) contacts"), attributes: bold)
         let nameList: String
         if count <= 2 {
             nameList = contacts.map(\.name).joined(separator: ", ")
         } else {
             let others = count - 2
-            nameList = "\(contacts[0].name), \(contacts[1].name) & \(others) \(others == 1 ? "other" : "others")"
+            nameList = String(localized: "\(contacts[0].name), \(contacts[1].name) & \(others) others")
         }
         result.append(NSAttributedString(string: " · \(nameList)", attributes: secondary))
         return result

@@ -18,7 +18,7 @@ struct ReceivedTextAlert: View {
         ReceivedTransferAlert(
             transfer: message,
             senderName: { $0.senderName },
-            subtitle: { _ in "sent you a message" },
+            subtitle: { _ in String(localized: "sent you a message") },
             content: { message in
                 // UITextView-backed view for reliable text selection.
                 // isScrollEnabled=false lets UITextView report true content height
@@ -31,8 +31,8 @@ struct ReceivedTextAlert: View {
             },
             actionRows: { message in
                 [
-                    [ReceivedAlertAction(title: "Copy") { copyAndDismiss(message.text) }],
-                    [ReceivedAlertAction(title: "Close") { onDismiss() }],
+                    [ReceivedAlertAction(title: String(localized: "Copy")) { copyAndDismiss(message.text) }],
+                    [ReceivedAlertAction(title: String(localized: "Close")) { onDismiss() }],
                 ]
             }
         )

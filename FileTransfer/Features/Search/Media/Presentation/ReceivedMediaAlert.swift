@@ -26,27 +26,27 @@ struct ReceivedMediaAlert: View {
             ReceivedTransferAlert(
                 transfer: transfer,
                 senderName: { $0.senderName },
-                subtitle: { _ in "sent you media" },
+                subtitle: { _ in String(localized: "sent you media") },
                 content: { mediaSection(for: $0.items) },
                 actionRows: { transfer in
                     [
                         [
-                            ReceivedAlertAction(title: "Save to Gallery") {
+                            ReceivedAlertAction(title: String(localized: "Save to Gallery")) {
                                 saveToGallery(transfer.items)
                             },
-                            ReceivedAlertAction(title: "Save to Files") {
+                            ReceivedAlertAction(title: String(localized: "Save to Files")) {
                                 onSaveToFiles(transfer.items)
                                 onDismiss()
                             },
                         ],
                         [
-                            ReceivedAlertAction(title: "Share") {
+                            ReceivedAlertAction(title: String(localized: "Share")) {
                                 onShare(transfer.items)
                                 onDismiss()
                             },
                         ],
                         [
-                            ReceivedAlertAction(title: "Close") {
+                            ReceivedAlertAction(title: String(localized: "Close")) {
                                 onDismiss()
                             },
                         ],

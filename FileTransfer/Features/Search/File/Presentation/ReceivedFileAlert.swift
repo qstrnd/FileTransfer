@@ -11,7 +11,7 @@ struct ReceivedFileAlert: View {
         ReceivedTransferAlert(
             transfer: transfer,
             senderName: { $0.senderName },
-            subtitle: { $0.files.count == 1 ? "sent you a file" : "sent you \($0.files.count) files" },
+            subtitle: { String(localized: "sent you \($0.files.count) files") },
             content: { transfer in
                 FilePreviewStrip(files: transfer.files, gate: thumbnailGate)
                     .frame(height: FilePreviewStrip.height(for: transfer.files.count))
@@ -19,19 +19,19 @@ struct ReceivedFileAlert: View {
             actionRows: { transfer in
                 [
                     [
-                        ReceivedAlertAction(title: "Save to Files") {
+                        ReceivedAlertAction(title: String(localized: "Save to Files")) {
                             onSaveToFiles(transfer.files)
                             onDismiss()
                         },
                     ],
                     [
-                        ReceivedAlertAction(title: "Share") {
+                        ReceivedAlertAction(title: String(localized: "Share")) {
                             onShare(transfer.files)
                             onDismiss()
                         },
                     ],
                     [
-                        ReceivedAlertAction(title: "Close") {
+                        ReceivedAlertAction(title: String(localized: "Close")) {
                             onDismiss()
                         },
                     ],

@@ -35,7 +35,7 @@ struct AdBannerView: View {
                 if viewModel.isPurchasing {
                     ProgressView().controlSize(.small)
                 } else {
-                    Text(viewModel.price.map { "Remove Ads · \($0)" } ?? "Remove Ads")
+                    Text(viewModel.price.map { String(localized: "Remove Ads · \($0)") } ?? String(localized: "Remove Ads"))
                         .font(.footnote.weight(.semibold))
                 }
             }

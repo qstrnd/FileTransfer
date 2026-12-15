@@ -154,7 +154,7 @@ final class DocumentCardView: UIView {
 
     private func applyBadge() {
         let ext = url.pathExtension.uppercased()
-        badge.text = "  \(ext.isEmpty ? "FILE" : ext)  "
+        badge.text = "  \(ext.isEmpty ? String(localized: "FILE", comment: "Badge on a file without an extension") : ext)  "
         let color = Self.badgeColor(for: ext)
         badge.backgroundColor = color
         placeholderIcon.image = UIImage(systemName: Self.symbolName(forExtension: ext))

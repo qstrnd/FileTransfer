@@ -84,9 +84,9 @@ struct SendingTransferAlert: View {
     private func sendingContent(for transfer: SendingTransferStatus) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
-                Text("Sending \(transfer.totalItems) item\(transfer.totalItems == 1 ? "" : "s")")
+                Text("Sending \(transfer.totalItems) items")
                     .font(.title3.weight(.semibold))
-                Text("to \(transfer.peerCount) device\(transfer.peerCount == 1 ? "" : "s")")
+                Text("to \(transfer.peerCount) devices")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 ProgressView(value: transfer.progress)
@@ -141,7 +141,7 @@ struct SendingTransferAlert: View {
             Image(systemName: "xmark.circle.fill")
                 .foregroundStyle(.red)
                 .font(.system(size: 64))
-            Text("Failed to send \(failedItems) item\(failedItems == 1 ? "" : "s")")
+            Text("Failed to send \(failedItems) items")
                 .font(.title3.weight(.semibold))
                 .multilineTextAlignment(.center)
         }

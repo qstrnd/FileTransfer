@@ -443,7 +443,7 @@ final class SearchViewModel {
             haptics.warning()
             toastCenter.show(
                 id: "resendNoPeers", duration: 3,
-                content: AnyView(WarningToastCapsule(text: "Select a device to share with first"))
+                content: AnyView(WarningToastCapsule(text: String(localized: "Select a device to share with first")))
             )
             return
         }
@@ -472,7 +472,7 @@ final class SearchViewModel {
             haptics.warning()
             toastCenter.show(
                 id: "pasteboardEmpty", duration: 3,
-                content: AnyView(WarningToastCapsule(text: "Nothing on the pasteboard to share"))
+                content: AnyView(WarningToastCapsule(text: String(localized: "Nothing on the pasteboard to share")))
             )
             return
         }
@@ -525,7 +525,7 @@ final class SearchViewModel {
                 haptics.warning()
                 toastCenter.show(
                     id: "exportLogsFailed", duration: 3,
-                    content: AnyView(WarningToastCapsule(text: "Couldn’t export logs"))
+                    content: AnyView(WarningToastCapsule(text: String(localized: "Couldn’t export logs")))
                 )
             }
         }
@@ -606,14 +606,14 @@ final class SearchViewModel {
     /// Shows the per-peer "NAME is connected" toast — for the receiving side of a reconnect.
     private func showReconnectedPeerToast(for peer: Peer) {
         toastCenter.show(id: "reconnectedPeer", duration: 3) {
-            PeerToastCapsule(peer: peer, message: "is connected")
+            PeerToastCapsule(peer: peer, message: String(localized: "is connected", comment: "Follows a device name in a toast"))
         }
     }
 
     /// Shows the generic "Connections are restored" toast — for the initiating side.
     private func showConnectionsRestoredToast() {
         toastCenter.show(id: "connectionsRestored", duration: 3) {
-            TextToastCapsule(text: "Connections are restored")
+            TextToastCapsule(text: String(localized: "Connections are restored"))
         }
     }
 
@@ -783,7 +783,7 @@ extension SearchViewModel: PeerSessionEvents {
         // time this delegate fires current is already the post-transition value.
         if current == .connected {
             toastCenter.show(id: "disconnectedPeer", duration: 3) {
-                PeerToastCapsule(peer: peer, message: "disconnected")
+                PeerToastCapsule(peer: peer, message: String(localized: "disconnected", comment: "Follows a device name in a toast"))
             }
         }
 
@@ -904,7 +904,7 @@ extension SearchViewModel: PeerSessionEvents {
         guard let rawContacts = try? CNContactVCardSerialization.contacts(with: data) else { return }
 
         let contactItems = rawContacts.map { contact in
-            let displayName = CNContactFormatter.string(from: contact, style: .fullName) ?? "Unknown"
+            let displayName = CNContactFormatter.string(from: contact, style: .fullName) ?? String(localized: "Unknown")
             let phones = contact.phoneNumbers.map { $0.value.stringValue }
             let emails = contact.emailAddresses.map { $0.value as String }
             let photo = contact.isKeyAvailable(CNContactImageDataKey) ? contact.imageData : nil
@@ -912,7 +912,7 @@ extension SearchViewModel: PeerSessionEvents {
         }
 
         let (emoji, name) = Peer.parseDisplayName(peer.displayName)
-        let detail = contactItems.count == 1 ? contactItems[0].displayName : "\(contactItems.count) contacts"
+        let detail = contactItems.count == 1 ? contactItems[0].displayName : String(localized: "\(contactItems.count) contacts")
         let contactInfos = contactItems.map {
             ContactInfo(name: $0.displayName, phone: $0.phoneNumbers.first, photoData: $0.photoData)
         }
@@ -950,8 +950,8 @@ extension SearchViewModel: PeerSessionEvents {
         let items = transfer.buildItems(transferID: transferID)
         let (emoji, name) = Peer.parseDisplayName(peer.displayName)
         let detail = items.count == 1
-            ? (items[0].fileName ?? "1 photo")
-            : "\(items.count) photos"
+            ? (items[0].fileName ?? String(localized: "\(1) photos"))
+            : String(localized: "\(items.count) photos")
         let recordID = UUID()
         let srcURLs = items.map(\.fileURL)
         let totalBytes = attachmentCache.fileBytes(for: srcURLs)
@@ -1005,7 +1005,7 @@ extension SearchViewModel: PeerSessionEvents {
         let senderName = transfer.senderName
         let files = transfer.orderedFiles
         let (emoji, peerName) = Peer.parseDisplayName(peer.displayName)
-        let detail = files.count == 1 ? files[0].name : "\(files.count) files"
+        let detail = files.count == 1 ? files[0].name : String(localized: "\(files.count) files")
         let recordID = UUID()
         let srcURLs = files.map(\.url)
         let totalBytes = attachmentCache.fileBytes(for: srcURLs)

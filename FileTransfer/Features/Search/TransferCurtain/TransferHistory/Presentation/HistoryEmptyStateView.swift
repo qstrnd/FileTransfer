@@ -24,12 +24,12 @@ final class HistoryEmptyStateView: UIView {
         iconView.contentMode = .scaleAspectFit
         iconView.translatesAutoresizingMaskIntoConstraints = false
 
-        titleLabel.text = "No transfers yet"
+        titleLabel.text = String(localized: "No transfers yet")
         titleLabel.font = .systemFont(ofSize: 16, weight: .semibold)
         titleLabel.textColor = .label
         titleLabel.textAlignment = .center
 
-        subtitleLabel.text = "Connect to a peer and send something"
+        subtitleLabel.text = String(localized: "Connect to a peer and send something")
         subtitleLabel.font = .systemFont(ofSize: 14)
         subtitleLabel.textColor = .secondaryLabel
         subtitleLabel.textAlignment = .center

@@ -13,10 +13,10 @@ enum HistoryRetention: Int, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .disabled: "Off"
-        case .week:     "1 Week"
-        case .month:    "1 Month"
-        case .forever:  "Forever"
+        case .disabled: String(localized: "Off")
+        case .week:     String(localized: "1 Week")
+        case .month:    String(localized: "1 Month")
+        case .forever:  String(localized: "Forever")
         }
     }
 

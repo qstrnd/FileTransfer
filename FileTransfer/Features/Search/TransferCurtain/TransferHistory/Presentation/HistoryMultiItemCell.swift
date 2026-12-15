@@ -176,7 +176,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
         tile.layer.cornerRadius = 6
         tile.tag = firstHiddenIndex
         tile.translatesAutoresizingMaskIntoConstraints = false
-        tile.accessibilityLabel = "Show all, \(hiddenCount) more"
+        tile.accessibilityLabel = String(localized: "Show all, \(hiddenCount) more")
         tile.accessibilityTraits = .button
         tile.isAccessibilityElement = true
 
@@ -188,7 +188,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
         count.font = .systemFont(ofSize: 17, weight: .semibold)
         count.textColor = .label
         let caption = UILabel()
-        caption.text = "Show all"
+        caption.text = String(localized: "Show all")
         caption.font = .systemFont(ofSize: 12)
         caption.textColor = .secondaryLabel
 
@@ -329,12 +329,10 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     }
 
     private func metaText(for record: TransferRecord, count: Int) -> String {
-        let noun: String
-        switch contentKind {
-        case .photo:     noun = count == 1 ? "photo"    : "photos"
-        case .document:  noun = count == 1 ? "file"     : "files"
+        let countStr = switch contentKind {
+        case .photo:    String(localized: "\(count) photos")
+        case .document: String(localized: "\(count) files")
         }
-        let countStr = "\(count) \(noun)"
         guard let bytes = record.fileBytes else { return countStr }
         return "\(countStr) · \(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))"
     }

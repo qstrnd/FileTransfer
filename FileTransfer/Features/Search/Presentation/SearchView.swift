@@ -250,7 +250,7 @@ struct SearchView: View {
         guard !viewModel.connectedPeers.isEmpty else {
             HapticFeedbackService.shared.warning()
             ToastCenter.shared.show(id: "dropNoPeers", duration: 3) {
-                WarningToastCapsule(text: "Select a device to share with first")
+                WarningToastCapsule(text: String(localized: "Select a device to share with first"))
             }
             return
         }

@@ -76,7 +76,7 @@ private struct LockScreenTransferView: View {
             if isRunning(context.state.phase) {
                 ProgressView(value: context.state.progress)
                     .tint(.blue)
-                Text("\(Int(context.state.progress * 100))% · \(context.state.completedItems)/\(context.attributes.totalItems) item\(context.attributes.totalItems == 1 ? "" : "s")")
+                Text("\(Int(context.state.progress * 100))% · \(context.state.completedItems)/\(context.attributes.totalItems)")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
@@ -92,10 +92,10 @@ private func isRunning(_ phase: TransferActivityAttributes.ContentState.Phase) -
 
 private func phaseTitle(for context: ActivityViewContext<TransferActivityAttributes>) -> String {
     switch context.state.phase {
-    case .sending:   "Sending \(context.attributes.totalItems) item\(context.attributes.totalItems == 1 ? "" : "s")"
-    case .receiving: "Receiving \(context.attributes.totalItems) item\(context.attributes.totalItems == 1 ? "" : "s")"
-    case .success:   context.attributes.direction == .send ? "Sent!" : "Received!"
-    case .failure:   "Transfer failed"
+    case .sending:   String(localized: "Sending \(context.attributes.totalItems) items")
+    case .receiving: String(localized: "Receiving \(context.attributes.totalItems) items")
+    case .success:   context.attributes.direction == .send ? String(localized: "Sent!") : String(localized: "Received!")
+    case .failure:   String(localized: "Transfer failed")
     }
 }
 

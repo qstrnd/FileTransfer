@@ -43,15 +43,15 @@ final class AdBannerViewModel {
         if await gate.restore() {
             showsBanner = false
         } else {
-            errorMessage = "No previous purchase was found for this Apple Account."
+            errorMessage = String(localized: "No previous purchase was found for this Apple Account.")
         }
     }
 
     nonisolated static func message(for error: AdRemovalError) -> String {
         switch error {
-        case .productUnavailable: "The App Store isn't reachable right now. Try again later."
-        case .purchaseFailed:     "The purchase didn't go through. You haven't been charged."
-        case .verificationFailed: "The App Store couldn't verify the purchase."
+        case .productUnavailable: String(localized: "The App Store isn't reachable right now. Try again later.")
+        case .purchaseFailed:     String(localized: "The purchase didn't go through. You haven't been charged.")
+        case .verificationFailed: String(localized: "The App Store couldn't verify the purchase.")
         }
     }
 }

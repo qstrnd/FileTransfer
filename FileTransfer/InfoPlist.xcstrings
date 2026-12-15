@@ -1,0 +1,138 @@
+{
+  "sourceLanguage": "en",
+  "version": "1.0",
+  "strings": {
+    "NSLocalNetworkUsageDescription": {
+      "comment": "Info.plist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer discovers nearby devices and transfers your texts, photos, and files to them directly over the local network."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer findet Geräte in der Nähe und überträgt deine Texte, Fotos und Dateien direkt über das lokale Netzwerk."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer encuentra dispositivos cercanos y les transfiere tus textos, fotos y archivos directamente por la red local."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer détecte les appareils à proximité et leur transfère vos textes, photos et fichiers directement via le réseau local."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer trova i dispositivi vicini e trasferisce testi, foto e file direttamente tramite la rete locale."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FileTransfer encontra dispositivos próximos e transfere seus textos, fotos e arquivos diretamente pela rede local."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer находит устройства поблизости и передаёт на них тексты, фото и файлы напрямую через локальную сеть."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransferは近くのデバイスを検出し、テキスト、写真、ファイルをローカルネットワーク経由で直接転送します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer는 근처 기기를 찾아 로컬 네트워크를 통해 텍스트, 사진, 파일을 직접 전송합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer 会发现附近的设备，并通过本地网络直接向它们传输你的文本、照片和文件。"
+          }
+        }
+      }
+    },
+    "NSPhotoLibraryAddUsageDescription": {
+      "comment": "Info.plist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer saves received photos and videos to your library."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer sichert empfangene Fotos und Videos in deiner Mediathek."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer guarda en tu fototeca las fotos y los vídeos recibidos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer enregistre les photos et vidéos reçues dans votre photothèque."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer salva le foto e i video ricevuti nella tua libreria."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FileTransfer salva as fotos e os vídeos recebidos na sua fototeca."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer сохраняет полученные фото и видео в медиатеку."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransferは受信した写真やビデオをライブラリに保存します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer는 받은 사진과 비디오를 보관함에 저장합니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer 会将收到的照片和视频存储到你的图库。"
+          }
+        }
+      }
+    }
+  }
+}

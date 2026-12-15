@@ -66,27 +66,27 @@ final class TransferCurtainViewController: UIViewController {
     let countLabel = UILabel()
     let clearButton = UIButton(type: .system)
     let textButton = TransferActionButton(
-        icon: TransferType.text.systemImage, title: "Text",
+        icon: TransferType.text.systemImage, title: String(localized: "Text"),
         normalBG: TransferType.text.normalBG, pressedBG: TransferType.text.pressedBG,
         iconTint: TransferType.text.tintColor
     )
     let photoButton = TransferActionButton(
-        icon: TransferType.photo.systemImage, title: "Gallery",
+        icon: TransferType.photo.systemImage, title: String(localized: "Gallery"),
         normalBG: TransferType.photo.normalBG, pressedBG: TransferType.photo.pressedBG,
         iconTint: TransferType.photo.tintColor
     )
     let fileButton = TransferActionButton(
-        icon: TransferType.file.systemImage, title: "Files",
+        icon: TransferType.file.systemImage, title: String(localized: "Files"),
         normalBG: TransferType.file.normalBG, pressedBG: TransferType.file.pressedBG,
         iconTint: TransferType.file.tintColor
     )
     let contactButton = TransferActionButton(
-        icon: TransferType.contact.systemImage, title: "Contact",
+        icon: TransferType.contact.systemImage, title: String(localized: "Contact"),
         normalBG: TransferType.contact.normalBG, pressedBG: TransferType.contact.pressedBG,
         iconTint: TransferType.contact.tintColor
     )
     let pasteboardButton = TransferActionButton(
-        icon: "document.on.clipboard.fill", title: "Pasteboard",
+        icon: "document.on.clipboard.fill", title: String(localized: "Pasteboard"),
         normalBG: .pasteboardNormalBG, pressedBG: .pasteboardPressedBG,
         iconTint: .systemIndigo
     )
@@ -244,10 +244,10 @@ final class TransferCurtainViewController: UIViewController {
 
     func updateSelectionUI() {
         if selectedCount == 0 {
-            countLabel.text = "Select a device"
+            countLabel.text = String(localized: "Select a device")
             countLabel.textColor = .secondaryLabel
         } else {
-            countLabel.text = selectedCount == 1 ? "1 device connected" : "\(selectedCount) devices connected"
+            countLabel.text = String(localized: "\(selectedCount) devices connected")
             countLabel.textColor = .label
         }
         let enabled = selectedCount > 0
