@@ -1,4 +1,5 @@
 import UIKit
+import UniformTypeIdentifiers
 
 /// Reusable document-preview tile used by HistoryDocumentCell, HistoryMultiItemCell,
 /// and the received-file alert. Shows an async thumbnail (via HistoryThumbnailGate)
@@ -17,6 +18,17 @@ final class DocumentCardView: UIView {
         let iv = UIImageView()
         iv.contentMode = .scaleAspectFill
         iv.clipsToBounds = true
+        iv.translatesAutoresizingMaskIntoConstraints = false
+        return iv
+    }()
+
+    /// Large file-type glyph shown until (or instead of) a real thumbnail —
+    /// files with nothing to render (archives, binaries, unknown data) get a
+    /// recognisable icon on a tint of their badge colour, not a blank tile.
+    private let placeholderIcon: UIImageView = {
+        let iv = UIImageView()
+        iv.contentMode = .scaleAspectFit
+        iv.preferredSymbolConfiguration = UIImage.SymbolConfiguration(pointSize: 30, weight: .regular)
         iv.translatesAutoresizingMaskIntoConstraints = false
         return iv
     }()
@@ -69,6 +81,7 @@ final class DocumentCardView: UIView {
         imageView.image = nil
         url = newURL
         applyBadge()
+        placeholderIcon.isHidden = false
     }
 
     // MARK: - Thumbnail loading
@@ -81,7 +94,10 @@ final class DocumentCardView: UIView {
                   let img = UIImage(data: data) else { return }
             guard let self, self.url == target else { return }
             UIView.transition(with: self.imageView, duration: 0.2,
-                              options: .transitionCrossDissolve) { self.imageView.image = img }
+                              options: .transitionCrossDissolve) {
+                self.imageView.image = img
+                self.placeholderIcon.isHidden = true
+            }
         }
     }
 
@@ -102,10 +118,15 @@ final class DocumentCardView: UIView {
         isUserInteractionEnabled = true
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(handleTap)))
 
+        addSubview(placeholderIcon)
         addSubview(imageView)
         addSubview(veil)
         addSubview(badge)
         NSLayoutConstraint.activate([
+            placeholderIcon.centerXAnchor.constraint(equalTo: centerXAnchor),
+            placeholderIcon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 4),
+            placeholderIcon.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5),
+            placeholderIcon.heightAnchor.constraint(lessThanOrEqualTo: heightAnchor, multiplier: 0.5),
             imageView.topAnchor.constraint(equalTo: topAnchor),
             imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
@@ -134,7 +155,51 @@ final class DocumentCardView: UIView {
     private func applyBadge() {
         let ext = url.pathExtension.uppercased()
         badge.text = "  \(ext.isEmpty ? "FILE" : ext)  "
-        badge.backgroundColor = Self.badgeColor(for: ext)
+        let color = Self.badgeColor(for: ext)
+        badge.backgroundColor = color
+        placeholderIcon.image = UIImage(systemName: Self.symbolName(forExtension: ext))
+        placeholderIcon.tintColor = color
+        backgroundColor = Self.placeholderBackground(tint: color)
+    }
+
+    /// A soft wash of the badge colour, deeper in dark mode, so the glyph
+    /// reads as a typed document rather than a loading grey box.
+    private static func placeholderBackground(tint: UIColor) -> UIColor {
+        UIColor { traits in
+            tint.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.22 : 0.12)
+        }
+    }
+
+    /// SF Symbol for a file extension, by what the file *is* (archive,
+    /// audio, code, …) rather than by name, so unfamiliar extensions of a
+    /// known kind still get a fitting icon. Unknown data falls back to a
+    /// generic document.
+    nonisolated static func symbolName(forExtension ext: String) -> String {
+        let lower = ext.lowercased()
+        guard !lower.isEmpty, let type = UTType(filenameExtension: lower) else { return "doc" }
+        let rules: [(UTType, String)] = [
+            (.pdf, "doc.richtext"),
+            (.archive, "doc.zipper"),
+            (.diskImage, "externaldrive"),
+            (.audio, "waveform"),
+            (.movie, "film"),
+            (.image, "photo"),
+            (.sourceCode, "chevron.left.forwardslash.chevron.right"),
+            (.json, "curlybraces"),
+            (.xml, "chevron.left.forwardslash.chevron.right"),
+            (.spreadsheet, "tablecells"),
+            (.presentation, "rectangle.on.rectangle"),
+            (.database, "cylinder.split.1x2"),
+            (.font, "textformat"),
+            (.calendarEvent, "calendar"),
+            (.vCard, "person.crop.rectangle"),
+            (.threeDContent, "cube"),
+            (.executable, "terminal"),
+            (.application, "app.dashed"),
+            (.text, "doc.text"),
+            (.data, "doc"),
+        ]
+        return rules.first { type.conforms(to: $0.0) }?.1 ?? "doc"
     }
 
     @objc private func handleTap() { onTap?(index) }
@@ -154,7 +219,20 @@ final class DocumentCardView: UIView {
         case "XLS", "XLSX":    return UIColor(red: 0.13, green: 0.60, blue: 0.35, alpha: 1)
         case "PPT", "PPTX":    return UIColor(red: 0.91, green: 0.38, blue: 0.17, alpha: 1)
         case "ZIP", "RAR":     return UIColor(red: 0.55, green: 0.40, blue: 0.80, alpha: 1)
-        default:               return UIColor(red: 0.40, green: 0.40, blue: 0.44, alpha: 1)
+        default:               return kindColor(for: ext)
         }
+    }
+
+    /// Colour by what the file is, for extensions without a brand colour.
+    private static func kindColor(for ext: String) -> UIColor {
+        let neutral = UIColor(red: 0.40, green: 0.40, blue: 0.44, alpha: 1)
+        guard let type = UTType(filenameExtension: ext.lowercased()) else { return neutral }
+        if type.conforms(to: .archive) { return UIColor(red: 0.55, green: 0.40, blue: 0.80, alpha: 1) }
+        if type.conforms(to: .audio)   { return UIColor(red: 0.90, green: 0.30, blue: 0.50, alpha: 1) }
+        if type.conforms(to: .movie)   { return UIColor(red: 0.35, green: 0.35, blue: 0.85, alpha: 1) }
+        if type.conforms(to: .sourceCode) || type.conforms(to: .json) || type.conforms(to: .xml) {
+            return UIColor(red: 0.10, green: 0.55, blue: 0.60, alpha: 1)
+        }
+        return neutral
     }
 }
