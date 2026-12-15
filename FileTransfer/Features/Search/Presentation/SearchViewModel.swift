@@ -55,7 +55,6 @@ final class SearchViewModel {
     var pendingPasteboardShare: PasteboardShareContent?
 
     var connectedPeers: [Peer] { peerStates.filter { $0.value == .connected }.map(\.key) }
-    var hasConnectedPeers: Bool { !connectedPeers.isEmpty }
 
     /// nil while the self-discovery probe is checking, true once it confirms
     /// local network access, false if it couldn't within the timeout (Local
@@ -928,8 +927,7 @@ extension SearchViewModel: PeerSessionEvents {
         receivedContact = ReceivedContactTransfer(
             senderName: peer.displayName,
             contacts: contactItems,
-            vCardData: data,
-            recordID: record.id
+            vCardData: data
         )
     }
 
@@ -968,7 +966,7 @@ extension SearchViewModel: PeerSessionEvents {
             receivingMediaTransfer = nil
             flushPendingDisconnects()
             haptics.success()
-            receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items, recordID: recordID)
+            receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items)
             addRecord(TransferRecord(
                 id: recordID,
                 peerEmoji: emoji,
@@ -1021,7 +1019,7 @@ extension SearchViewModel: PeerSessionEvents {
             receivingFileTransfer = nil
             flushPendingDisconnects()
             haptics.success()
-            receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files, recordID: recordID)
+            receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files)
             addRecord(TransferRecord(
                 id: recordID,
                 peerEmoji: emoji,
@@ -1032,16 +1030,6 @@ extension SearchViewModel: PeerSessionEvents {
                 attachmentURLs: await cachedURLs,
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             ))
-        }
-    }
-}
-
-// MARK: - View helpers
-
-extension SearchViewModel {
-    var peerRows: [[Peer]] {
-        stride(from: 0, to: discoveredPeers.count, by: 2).map { i in
-            Array(discoveredPeers[i..<min(i + 2, discoveredPeers.count)])
         }
     }
 }

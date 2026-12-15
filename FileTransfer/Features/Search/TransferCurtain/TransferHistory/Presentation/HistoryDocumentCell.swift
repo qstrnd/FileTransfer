@@ -3,7 +3,6 @@ import UIKit
 final class HistoryDocumentCell: HistoryBaseCell {
 
     private var cardView: DocumentCardView?
-    private var currentURL: URL?
 
     private let metaLabel: UILabel = {
         let l = UILabel()
@@ -30,7 +29,6 @@ final class HistoryDocumentCell: HistoryBaseCell {
         super.configure(with: record)
 
         let url = record.attachmentURLs.first
-        currentURL = url
         metaLabel.text = metaText(for: record)
 
         if let url {
@@ -44,7 +42,6 @@ final class HistoryDocumentCell: HistoryBaseCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         cardView?.cancelLoad()
-        currentURL = nil
         metaLabel.text = nil
     }
 

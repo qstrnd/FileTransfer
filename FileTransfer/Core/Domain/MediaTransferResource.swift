@@ -34,19 +34,6 @@ struct MediaTransferResource: Sendable {
         return base
     }
 
-    // MARK: - Init from a file-to-send
-
-    nonisolated init(from file: MediaFileToSend) {
-        self.transferID = UUID().uuidString.replacingOccurrences(of: "-", with: "")
-        self.index = file.logicalIndex
-        self.total = file.logicalTotal
-        self.fileExtension = file.url.pathExtension.isEmpty
-            ? (file.kind == .livePhotoVideo ? "mov" : "jpg")
-            : file.url.pathExtension.lowercased()
-        self.kind = file.kind
-        self.fileName = file.suggestedName
-    }
-
     // MARK: - Init with explicit transferID (used by MultipeerNearbyService)
 
     nonisolated init(

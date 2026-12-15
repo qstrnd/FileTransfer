@@ -2,7 +2,6 @@ import UIKit
 
 final class HistoryMediaCell: HistoryBaseCell {
 
-    var thumbnailGate: (any HistoryThumbnailGate)?
 
     private var loadTask: Task<Void, Never>?
     private var currentURL: URL?
@@ -50,7 +49,6 @@ final class HistoryMediaCell: HistoryBaseCell {
 
     func configure(with record: TransferRecord, gate: any HistoryThumbnailGate) {
         super.configure(with: record)
-        thumbnailGate = gate
         thumbnailView.image = nil
 
         let url = record.attachmentURLs.first
@@ -78,7 +76,6 @@ final class HistoryMediaCell: HistoryBaseCell {
         currentURL = nil
         thumbnailView.image = nil
         metaLabel.text = nil
-        thumbnailGate = nil
     }
 
     // MARK: - Private

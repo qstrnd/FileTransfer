@@ -16,16 +16,6 @@ enum TransferType: Sendable {
         case .file:     "doc.fill"
         }
     }
-
-    var defaultDetail: String {
-        switch self {
-        case .text:     "Text message"
-        case .photo:    "Photo"
-        case .document: "Document"
-        case .contact:  "Contact"
-        case .file:     "File"
-        }
-    }
 }
 
 struct TransferRecord: Identifiable, Hashable, Sendable {
@@ -98,21 +88,3 @@ struct TransferRecord: Identifiable, Hashable, Sendable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
-#if DEBUG
-extension TransferRecord {
-    static let previews: [TransferRecord] = [
-        TransferRecord(peerEmoji: "🦒", peerName: "Cunning Giraffe",
-                       date: .now.addingTimeInterval(-120),
-                       direction: .received, type: .photo, detail: "IMG_4821.HEIC",
-                       fileBytes: 4_400_000),
-        TransferRecord(peerEmoji: "🐱", peerName: "Sly Cat",
-                       date: .now.addingTimeInterval(-3_600),
-                       direction: .sent, type: .file, detail: "portfolio.pdf",
-                       fileBytes: 1_800_000),
-        TransferRecord(peerEmoji: "🐺", peerName: "Puffy Wolf",
-                       date: .now.addingTimeInterval(-10_800),
-                       direction: .sent, type: .text,
-                       detail: "Hey — address for tomorrow: Hammer Steindamm 122, 2nd floor, call me when you arrive"),
-    ]
-}
-#endif

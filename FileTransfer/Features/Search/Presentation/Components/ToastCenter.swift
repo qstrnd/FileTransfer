@@ -23,8 +23,6 @@ extension ToastPresenting {
     func show(id: AnyHashable = UUID(), duration: TimeInterval? = 2, @ViewBuilder content: () -> some View) {
         show(id: id, duration: duration, content: AnyView(content()))
     }
-
-    func hide() { hide(id: nil) }
 }
 
 /// Concrete toast store. Owns only the current toast's state and auto-hide

@@ -104,14 +104,6 @@ struct ReceivedContactAlert: View {
 // MARK: - Previews
 
 #if DEBUG
-private func previewPhoto(_ color: UIColor) -> Data {
-    let renderer = UIGraphicsImageRenderer(size: CGSize(width: 120, height: 120))
-    return renderer.jpegData(withCompressionQuality: 0.9) { ctx in
-        color.setFill()
-        ctx.fill(CGRect(x: 0, y: 0, width: 120, height: 120))
-    }
-}
-
 #Preview("Received — single contact") {
     let transfer = ReceivedContactTransfer(
         senderName: "🦒 Cunning Giraffe",
