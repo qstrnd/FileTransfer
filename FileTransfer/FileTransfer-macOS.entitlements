@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Mac App Store builds must be sandboxed. -->
+	<key>com.apple.security.app-sandbox</key>
+	<true/>
+	<!-- Multipeer browsing and HTTP uploads to peers. -->
+	<key>com.apple.security.network.client</key>
+	<true/>
+	<!-- Multipeer advertising and the local HTTP receive server. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
+	<!-- Files the user picks to send, and where they save received files. -->
+	<key>com.apple.security.files.user-selected.read-write</key>
+	<true/>
+	<!-- Saving received photos and videos to Photos. -->
+	<key>com.apple.security.personal-information.photos-library</key>
+	<true/>
+</dict>
+</plist>
