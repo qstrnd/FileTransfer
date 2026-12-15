@@ -6,6 +6,11 @@ extension TransferCurtainViewController {
 
     func computeDetents() {
         guard sheetView.bounds.height > 0 else { return }
+        if isPinnedExpanded {
+            expandedOffset = 0
+            collapsedOffset = 0
+            return
+        }
         // Fixed layout constants avoid reading subview frames that may be 0
         // in early layout passes before Auto Layout resolves the full tree.
         //   grab area:        8 (top pad) + 5 (pill) + 8 (bottom pad) = 21
@@ -73,7 +78,7 @@ extension TransferCurtainViewController {
             scrimView.alpha = scrimAlpha
         }
 
-        hintLabel.isHidden = progress > 0.5
+        hintLabel.isHidden = isPinnedExpanded || progress > 0.5
     }
 
     func snapToDetent(velocity: CGFloat) {
@@ -109,7 +114,6 @@ extension TransferCurtainViewController {
         view.addSubview(sheetView)
 
         // Grab pill
-        let grabPill = UIView()
         grabPill.backgroundColor = .systemFill
         grabPill.layer.cornerRadius = 2.5
         grabPill.translatesAutoresizingMaskIntoConstraints = false

@@ -37,12 +37,24 @@ final class TransferCurtainViewController: UIViewController {
     // MARK: - Detent state
 
     var collapsedOffset: CGFloat = 0
+    /// Wide layouts (iPad / Mac landscape) give the curtain its own full-height
+    /// column: it stays fully open and can't be dragged, so the grab pill and
+    /// the "drag up" hint are hidden.
+    var isPinnedExpanded = false {
+        didSet {
+            guard isPinnedExpanded != oldValue else { return }
+            grabPill.isHidden = isPinnedExpanded
+            computeDetents()
+            setOffset(isPinnedExpanded ? expandedOffset : collapsedOffset, animated: false)
+        }
+    }
     var expandedOffset: CGFloat = 0
     var currentOffset: CGFloat = 0
 
     // MARK: - Views
 
     let scrimView = UIView()
+    let grabPill = UIView()
     let sheetView = UIView()
     let countLabel = UILabel()
     let clearButton = UIButton(type: .system)

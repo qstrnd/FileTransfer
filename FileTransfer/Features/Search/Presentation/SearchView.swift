@@ -35,7 +35,8 @@ struct SearchView: View {
             if isLandscape {
                 landscapeLayout(leftWidth: leftWidth,
                                 curtainPanelWidth: curtainPanelWidth,
-                                curtainRightMargin: curtainRightMargin)
+                                curtainRightMargin: curtainRightMargin,
+                                heroOnLeft: isIPad)
             } else {
                 portraitLayout(maxSheetWidth: portraitMaxSheetWidth)
             }
@@ -321,46 +322,66 @@ struct SearchView: View {
         }
     }
 
+    /// Landscape: peers on the left, curtain in a column on the right.
+    ///
+    /// - iPhone (`heroOnLeft == false`): the hero sits above the curtain's
+    ///   collapsed peek in the right column, as before.
+    /// - iPad / Mac (`heroOnLeft == true`): there's room for the hero at the
+    ///   top of the left column, so the curtain gets the whole right column and
+    ///   stays fully open.
+    ///
+    /// Either way the ⋯ menu sits at the top-trailing corner of the left
+    /// column: free space the curtain can never cover, even when expanded.
     private func landscapeLayout(leftWidth: CGFloat,
                                  curtainPanelWidth: CGFloat,
-                                 curtainRightMargin: CGFloat) -> some View {
-        // Left: portrait-equivalent peer area bounded to leftWidth.
-        // Right: hero centred in the clear space above the curtain peek, curtain behind it.
+                                 curtainRightMargin: CGFloat,
+                                 heroOnLeft: Bool) -> some View {
         ZStack(alignment: .leading) {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
-            // Left column — same layout as portrait, no curtain-clearance bottom inset.
-            ZStack {
-                if viewModel.discoveredPeers.isEmpty {
-                    emptyStateContent()
-                } else {
-                    SearchPeerGrid(viewModel: viewModel, bottomInset: 40)
-                        .transition(.opacity)
+            VStack(spacing: 0) {
+                if heroOnLeft {
+                    SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
+                        .padding(.top, 48)
+                        .zIndex(1)
                 }
+                ZStack {
+                    if viewModel.discoveredPeers.isEmpty {
+                        emptyStateContent()
+                    } else {
+                        SearchPeerGrid(viewModel: viewModel, bottomInset: 40)
+                            .transition(.opacity)
+                    }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
             }
             .frame(width: leftWidth)
-            .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
         }
         .overlay(alignment: .trailing) {
             ZStack {
-                // Hero centred vertically between the top edge and the curtain peek.
-                // VStack distributes space: Spacer / hero / Spacer / 208pt peek reserve.
-                // Result: hero sits at the midpoint of (columnHeight - 208).
-                VStack(spacing: 0) {
-                    Spacer()
-                    SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
-                    Spacer()
-                    Color.clear.frame(height: 208)
+                if !heroOnLeft {
+                    // Hero centred vertically between the top edge and the curtain peek.
+                    // VStack distributes space: Spacer / hero / Spacer / 208pt peek reserve.
+                    VStack(spacing: 0) {
+                        Spacer()
+                        SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
+                        Spacer()
+                        Color.clear.frame(height: 208)
+                    }
                 }
-                .overlay(alignment: .topTrailing) { menuButton }
 
                 // Curtain fills the panel. PassthroughView passes touches
                 // through the transparent area so the hero above remains tappable.
-                landscapeCurtainView
+                landscapeCurtainView(pinnedExpanded: heroOnLeft)
                     .ignoresSafeArea()
             }
             .frame(width: curtainPanelWidth)
             .padding(.trailing, curtainRightMargin)
+        }
+        .overlay(alignment: .topLeading) {
+            menuButton
+                .frame(width: leftWidth, alignment: .trailing)
         }
     }
 
@@ -384,10 +405,11 @@ struct SearchView: View {
 
     /// Landscape variant: scrim suppressed so the dark backdrop doesn't appear
     /// over the hero when the curtain expands. Shadow is unchanged from portrait.
-    private var landscapeCurtainView: some View {
+    private func landscapeCurtainView(pinnedExpanded: Bool) -> some View {
         TransferCurtainView(
             viewModel: viewModel,
             disableScrim: true,
+            pinnedExpanded: pinnedExpanded,
             onShareText:       tapShare { showTextShare = true },
             onSharePhoto:      tapShare { showMediaPicker = true },
             onShareFile:       tapShare { showFilePicker = true },

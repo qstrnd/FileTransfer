@@ -12,6 +12,8 @@ struct TransferCurtainView: UIViewControllerRepresentable {
     /// Portrait-only: when set the sheet is centred at this fixed width (iPad).
     /// Nil keeps the default full-width behaviour (iPhone).
     var maxSheetWidth: CGFloat? = nil
+    /// Keeps the sheet fully open and non-draggable (wide landscape layouts).
+    var pinnedExpanded: Bool = false
 
     // Called when the user taps a share action button.
     var onShareText:       () -> Void
@@ -31,6 +33,7 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.update(historyDisabled: !viewModel.isHistoryEnabled)
         uiViewController.update(history: viewModel.transferHistory)
         uiViewController.setScrimEnabled(!disableScrim)
+        uiViewController.isPinnedExpanded = pinnedExpanded
 
         // Refresh callbacks on every SwiftUI update so closures that capture
         // @State variables (like showFilePicker) always stay current.
