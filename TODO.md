@@ -2,9 +2,12 @@
 
 Open items from the December 2026 to-do pass. Done items shipped as PRs #1–#10.
 
-## Not started
+## Security follow-ups
 
-- **Security review**: the transfer path (MPC + HTTP), the certificate handling in `MultipeerNearbyService` (it currently accepts any certificate), and data at rest (`Application Support/TransferAttachments`, logs).
+Uploads need a per-session token and peer file names are sanitized (see the security PR). Left as is, on purpose:
+
+- **Multipeer identity**: sessions use `securityIdentity: nil` and accept any certificate. Traffic is encrypted, but a peer's name and emoji aren't proven. The user's accept tap is the trust decision. Real identity would need per-device certificates and pairing (e.g. a short code).
+- **Data at rest**: received files and attachments use iOS's default protection (`completeUntilFirstUserAuthentication`). Stricter `.complete` would break receiving while the phone is locked.
 
 ## Localization follow-ups
 
