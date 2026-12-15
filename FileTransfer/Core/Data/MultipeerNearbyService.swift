@@ -14,16 +14,33 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     weak var delegate: (any NearbySessionServiceDelegate)?
 
     private var myPeerID: MCPeerID?
-    private var session: MCSession?
+    /// One `MCSession` per remote peer, keyed by `Peer.id` (display name).
+    ///
+    /// A single shared session is a mesh: every member must link to every
+    /// other member, so a third peer joining slows the whole group down, and
+    /// `MCSession.disconnect()` — the only way to leave — drops *everyone*.
+    /// Per-peer sessions make each link independent: adding or removing one
+    /// peer never touches the others.
+    private var sessions: [String: MCSession] = [:]
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
 
-    // nonisolated(unsafe): written from nonisolated MC callbacks, read on @MainActor.
-    // Safety: writes happen-before the @MainActor Task that reads them.
-    nonisolated(unsafe) private var invitationHandler: ((Bool, MCSession?) -> Void)?
+    /// Pending invitation handlers keyed by inviter display name, so two
+    /// overlapping invitations can't clobber each other's handler.
+    private var invitationHandlers: [String: InvitationHandler] = [:]
+    /// `MCPeerID`s of pending inviters — the advertiser can hear an invite
+    /// before the browser has reported the inviter, so the registry may not
+    /// know them yet.
+    private var pendingInviterIDs: [String: MCPeerID] = [:]
     // PeerRegistry owns the discovery map. Session events must NOT mutate it —
     // only browser events (foundPeer/lostPeer) and stop() do. See PeerRegistry.swift.
     nonisolated(unsafe) private var registry = PeerRegistry()
+
+    /// MC hands the handler over on its own queue; it is only ever called on
+    /// the main actor, once.
+    nonisolated private struct InvitationHandler: @unchecked Sendable {
+        let respond: (Bool, MCSession?) -> Void
+    }
 
     // MARK: - NearbySessionService
 
@@ -31,10 +48,6 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         MultipeerNearbyService.log.info("start displayName=\(displayName, privacy: .public) deviceID=\(deviceID, privacy: .public)")
         let peerID = MCPeerID(displayName: displayName)
         myPeerID = peerID
-
-        let newSession = MCSession(peer: peerID, securityIdentity: nil, encryptionPreference: .required)
-        newSession.delegate = self
-        session = newSession
 
         let info = [Self.discoveryKey: deviceID.uuidString]
         let newAdvertiser = MCNearbyServiceAdvertiser(peer: peerID, discoveryInfo: info, serviceType: Self.serviceType)
@@ -53,14 +66,40 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         MultipeerNearbyService.log.info("stop")
         advertiser?.stopAdvertisingPeer()
         browser?.stopBrowsingForPeers()
-        session?.disconnect()
-        advertiser = nil; browser = nil; session = nil; myPeerID = nil
-        invitationHandler = nil
+        sessions.values.forEach { $0.disconnect() }
+        sessions = [:]
+        advertiser = nil; browser = nil; myPeerID = nil
+        invitationHandlers.values.forEach { $0.respond(false, nil) }
+        invitationHandlers = [:]
+        pendingInviterIDs = [:]
         registry.reset()
     }
 
+    /// Replaces any existing session for `peerID` with a fresh one. A stale
+    /// session's late `.notConnected` is filtered out by identity in the
+    /// state callback, so the replacement can't be torn down by it.
+    private func makeSession(for peerID: MCPeerID) -> MCSession? {
+        guard let myPeerID else { return nil }
+        sessions[peerID.displayName]?.disconnect()
+        let session = MCSession(peer: myPeerID, securityIdentity: nil, encryptionPreference: .required)
+        session.delegate = self
+        sessions[peerID.displayName] = session
+        return session
+    }
+
+    /// The live session for `peer` plus the `MCPeerID` it is linked to, or nil
+    /// if there is no session. The session's own connected peer wins over the
+    /// registry: after a same-name relaunch the registry may already hold the
+    /// new `MCPeerID` while this session still talks to the old one.
+    private func link(to peer: Peer) -> (session: MCSession, peerID: MCPeerID)? {
+        guard let session = sessions[peer.id],
+              let peerID = session.connectedPeers.first(where: { $0.displayName == peer.id })
+                ?? registry.mcPeerID(for: peer.id) else { return nil }
+        return (session, peerID)
+    }
+
     func connect(to peer: Peer, isReconnect: Bool) {
-        guard let browser, let session, let peerID = registry.mcPeerID(for: peer.id) else {
+        guard let browser, let peerID = registry.mcPeerID(for: peer.id), let session = makeSession(for: peerID) else {
             MultipeerNearbyService.log.warning("connect — peerID not found for \(peer.displayName, privacy: .public)")
             return
         }
@@ -73,20 +112,22 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     func sendPong(to peer: Peer) { sendControlBytes(Self.pongMagic, to: peer) }
 
     private func sendControlBytes(_ bytes: [UInt8], to peer: Peer) {
-        guard let session, let peerID = registry.mcPeerID(for: peer.id) else { return }
-        try? session.send(Data(bytes), toPeers: [peerID], with: .reliable)
+        guard let link = link(to: peer) else { return }
+        try? link.session.send(Data(bytes), toPeers: [link.peerID], with: .reliable)
     }
 
     func disconnect(from peer: Peer) {
-        MultipeerNearbyService.log.info("disconnect — severing session for \(peer.displayName, privacy: .public) (MCSession has no per-peer API)")
-        // session.disconnect() severs all active peers and fires .notConnected
-        // on both sides, but does NOT modify the registry — peer remains
-        // available for re-invitation without needing rediscovery.
-        session?.disconnect()
+        MultipeerNearbyService.log.info("disconnect — severing session for \(peer.displayName, privacy: .public)")
+        // Only this peer's session is torn down; other peers keep theirs.
+        // The registry is NOT modified — the peer remains available for
+        // re-invitation without needing rediscovery. The session stays in
+        // `sessions` until its own `.notConnected` arrives, so the delegate
+        // still hears about the disconnect.
+        sessions[peer.id]?.disconnect()
     }
 
     func send(text: String, to peer: Peer) {
-        guard let session, let peerID = registry.mcPeerID(for: peer.id), let data = text.data(using: .utf8) else {
+        guard case let (session, peerID)? = link(to: peer), let data = text.data(using: .utf8) else {
             MultipeerNearbyService.log.warning("send — prerequisites missing for \(peer.displayName, privacy: .public)")
             return
         }
@@ -95,7 +136,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     }
 
     func sendContact(data vCardData: Data, to peer: Peer) {
-        guard let session, let peerID = registry.mcPeerID(for: peer.id) else {
+        guard case let (session, peerID)? = link(to: peer) else {
             MultipeerNearbyService.log.warning("sendContact — prerequisites missing for \(peer.displayName, privacy: .public)")
             return
         }
@@ -123,7 +164,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     /// fall back to MPC mid-batch while the receiver keeps accumulating items
     /// under the transferID the HTTP-delivered items already used.
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
-        guard let session, let peerID = registry.mcPeerID(for: peer.id) else { return [] }
+        guard case let (session, peerID)? = link(to: peer) else { return [] }
         var progresses: [Progress] = []
         for file in files {
             let resource = MediaTransferResource(transferID: transferID, from: file)
@@ -152,7 +193,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
 
     /// Internal overload with an explicit transferID — see `sendMedia(_:to:transferID:onItemCompleted:)`.
     func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
-        guard let session, let peerID = registry.mcPeerID(for: peer.id) else { return [] }
+        guard case let (session, peerID)? = link(to: peer) else { return [] }
         var progresses: [Progress] = []
         for file in files {
             let resource = FileTransferResource(
@@ -175,16 +216,23 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         return progresses
     }
 
-    func acceptInvitation() {
-        MultipeerNearbyService.log.info("acceptInvitation")
-        invitationHandler?(true, session)
-        invitationHandler = nil
+    func acceptInvitation(from peer: Peer) {
+        MultipeerNearbyService.log.info("acceptInvitation from \(peer.displayName, privacy: .public)")
+        guard let handler = invitationHandlers.removeValue(forKey: peer.id) else { return }
+        // The MCPeerID that sent the invitation is the one to link to; the
+        // registry is only a fallback.
+        guard let peerID = pendingInviterIDs.removeValue(forKey: peer.id) ?? registry.mcPeerID(for: peer.id),
+              let session = makeSession(for: peerID) else {
+            handler.respond(false, nil)
+            return
+        }
+        handler.respond(true, session)
     }
 
-    func declineInvitation() {
-        MultipeerNearbyService.log.info("declineInvitation")
-        invitationHandler?(false, nil)
-        invitationHandler = nil
+    func declineInvitation(from peer: Peer) {
+        MultipeerNearbyService.log.info("declineInvitation from \(peer.displayName, privacy: .public)")
+        pendingInviterIDs.removeValue(forKey: peer.id)
+        invitationHandlers.removeValue(forKey: peer.id)?.respond(false, nil)
     }
 }
 
@@ -207,13 +255,32 @@ extension MultipeerNearbyService: MCSessionDelegate {
         }
         MultipeerNearbyService.log.info("session didChange peer=\(peerID.displayName, privacy: .public) → \(label, privacy: .public)")
         // Registry is NOT modified here. See PeerRegistry for the ownership rule.
+        let sessionID = ObjectIdentifier(session)
         Task { @MainActor [weak self] in
+            guard let self else { return }
+            // Ignore events from a session that was already replaced (e.g. a
+            // late .notConnected from the previous link after a reconnect).
+            guard let current = sessions[peer.id], ObjectIdentifier(current) == sessionID else {
+                MultipeerNearbyService.log.info("session didChange — stale session ignored for \(peer.displayName, privacy: .public)")
+                return
+            }
             switch state {
-            case .connected:    self?.delegate?.didConnect(peer: peer)
-            case .notConnected: self?.delegate?.didDisconnect(peer: peer)
-            default:            break
+            case .connected:
+                delegate?.didConnect(peer: peer)
+            case .notConnected:
+                sessions.removeValue(forKey: peer.id)
+                delegate?.didDisconnect(peer: peer)
+            default:
+                break
             }
         }
+    }
+
+    /// Accept the peer's certificate explicitly. Leaving this unimplemented
+    /// is a long-standing cause of slow and dropped MPC handshakes —
+    /// especially between macOS and iOS.
+    nonisolated func session(_ session: MCSession, didReceiveCertificate certificate: [Any]?, fromPeer peerID: MCPeerID, certificateHandler: @escaping (Bool) -> Void) {
+        certificateHandler(true)
     }
 
     nonisolated func session(_ session: MCSession, didReceive data: Data, fromPeer peerID: MCPeerID) {
@@ -300,12 +367,17 @@ extension MultipeerNearbyService: MCNearbyServiceAdvertiserDelegate {
         let peer = registry.peer(for: peerID)
         let isReconnect = context == Self.reconnectContext
         MultipeerNearbyService.log.info("didReceiveInvitation from \(peerID.displayName, privacy: .public) isReconnect=\(isReconnect)")
-        self.invitationHandler = invitationHandler
+        let handler = InvitationHandler(respond: invitationHandler)
+        nonisolated(unsafe) let inviterID = peerID
         Task { @MainActor [weak self] in
+            guard let self else { return handler.respond(false, nil) }
+            // A newer invite from the same peer supersedes the old one.
+            invitationHandlers.updateValue(handler, forKey: peer.id)?.respond(false, nil)
+            pendingInviterIDs[peer.id] = inviterID
             if isReconnect {
-                self?.delegate?.didReceiveReconnectInvitation(from: peer)
+                delegate?.didReceiveReconnectInvitation(from: peer)
             } else {
-                self?.delegate?.didReceiveInvitation(from: peer)
+                delegate?.didReceiveInvitation(from: peer)
             }
         }
     }

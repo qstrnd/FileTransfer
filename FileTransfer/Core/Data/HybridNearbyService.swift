@@ -173,8 +173,8 @@ final class HybridNearbyService: NearbySessionService {
     func sendContact(data: Data, to peer: Peer)    { mpc.sendContact(data: data, to: peer) }
     func sendPing(to peer: Peer)                   { mpc.sendPing(to: peer) }
     func sendPong(to peer: Peer)                   { mpc.sendPong(to: peer) }
-    func acceptInvitation()                        { mpc.acceptInvitation() }
-    func declineInvitation()                       { mpc.declineInvitation() }
+    func acceptInvitation(from peer: Peer)         { mpc.acceptInvitation(from: peer) }
+    func declineInvitation(from peer: Peer)        { mpc.declineInvitation(from: peer) }
 
     // MARK: - Data plane (media/files — HTTP with MPC fallback)
 

@@ -407,8 +407,8 @@ private final class PreviewNearbyService: NearbySessionService {
     func stop() {}
     func connect(to peer: Peer, isReconnect: Bool) {}
     func send(text: String, to peer: Peer) {}
-    func acceptInvitation() {}
-    func declineInvitation() {}
+    func acceptInvitation(from peer: Peer) {}
+    func declineInvitation(from peer: Peer) {}
 }
 
 @MainActor
