@@ -1,3 +1,4 @@
+import SwiftUI
 import UIKit
 
 extension TransferCurtainViewController {
@@ -26,6 +27,23 @@ extension TransferCurtainViewController {
         }
         expandedOffset = 0
         collapsedOffset = max(0, sheetView.bounds.height - peek)
+        reportCoveredHeight(peek: peek)
+    }
+
+    /// Tells SwiftUI how much of the screen bottom the collapsed curtain (and
+    /// its top accessory) covers, so content above can stay clear of it.
+    private func reportCoveredHeight(peek: CGFloat) {
+        var covered = peek
+        if let accessory = topAccessoryHost?.view {
+            let height = accessory.systemLayoutSizeFitting(
+                CGSize(width: max(0, sheetView.bounds.width - 32), height: UIView.layoutFittingCompressedSize.height)
+            ).height
+            if height > 1 { covered += height + 10 }
+        }
+        guard abs(covered - lastReportedCoveredHeight) >= 1 else { return }
+        lastReportedCoveredHeight = covered
+        // Deferred: this runs inside layout, which may be inside a SwiftUI update.
+        Task { @MainActor [weak self] in self?.onCoveredHeightChange?(covered) }
     }
 
     /// The collapsed sheet never covers more than this share of its height,
@@ -71,14 +89,56 @@ extension TransferCurtainViewController {
             anim.addAnimations {
                 self.sheetView.transform = ty
                 self.scrimView.alpha = scrimAlpha
+                self.applyTopAccessory(transform: ty, progress: progress)
             }
             anim.startAnimation()
         } else {
             sheetView.transform = ty
             scrimView.alpha = scrimAlpha
+            applyTopAccessory(transform: ty, progress: progress)
         }
 
         hintLabel.isHidden = isPinnedExpanded || progress > 0.5
+    }
+
+    /// The accessory rides on top of the sheet and fades out as the sheet
+    /// expands (it would leave the screen anyway).
+    private func applyTopAccessory(transform: CGAffineTransform, progress: CGFloat) {
+        guard let accessory = topAccessoryHost?.view else { return }
+        accessory.transform = transform
+        accessory.alpha = max(0, 1 - progress * 2)
+    }
+
+    // MARK: - Top accessory
+
+    /// Hosts SwiftUI content just above the sheet's top edge (the ad banner).
+    /// Pass nil to remove it.
+    func setTopAccessory(_ content: AnyView?) {
+        guard let content else {
+            topAccessoryHost?.willMove(toParent: nil)
+            topAccessoryHost?.view.removeFromSuperview()
+            topAccessoryHost?.removeFromParent()
+            topAccessoryHost = nil
+            return
+        }
+        if let host = topAccessoryHost {
+            host.rootView = content
+            return
+        }
+        let host = UIHostingController(rootView: content)
+        host.sizingOptions = .intrinsicContentSize
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addChild(host)
+        view.insertSubview(host.view, belowSubview: sheetView)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: sheetView.leadingAnchor, constant: 16),
+            host.view.trailingAnchor.constraint(equalTo: sheetView.trailingAnchor, constant: -16),
+            host.view.bottomAnchor.constraint(equalTo: sheetView.topAnchor, constant: -10),
+        ])
+        host.didMove(toParent: self)
+        topAccessoryHost = host
+        setOffset(currentOffset, animated: false)
     }
 
     func snapToDetent(velocity: CGFloat) {
