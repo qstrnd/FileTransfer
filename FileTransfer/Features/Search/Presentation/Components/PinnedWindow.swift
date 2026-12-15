@@ -27,7 +27,6 @@ struct PinnedWindow<Content: View>: UIViewRepresentable {
     let content: Content
     /// When true, create and show the window; when false, schedule a hide.
     let isVisible: Bool
-    var windowLevel: UIWindow.Level = .alert - 1
     var isInteractive: Bool = true
     /// Seconds to wait before hiding the UIWindow after `isVisible` → false.
     /// Set to the longest exit animation duration of the hosted `Content`.

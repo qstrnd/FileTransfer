@@ -4,7 +4,6 @@ import Observation
 import OSLog
 import SwiftUI
 import UIKit
-import UniformTypeIdentifiers
 
 private let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Search")
 
@@ -451,16 +450,12 @@ final class SearchViewModel {
         guard !urls.isEmpty else { return }
         if record.type == .photo {
             sendMedia(urls.map {
-                MediaItem(fileURL: $0, isVideo: Self.isVideo($0), livePhotoVideoURL: nil,
+                MediaItem(fileURL: $0, livePhotoVideoURL: nil,
                           fileName: $0.deletingPathExtension().lastPathComponent)
             })
         } else {
             sendFiles(urls)
         }
-    }
-
-    private static func isVideo(_ url: URL) -> Bool {
-        UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) ?? false
     }
 
     // MARK: - Pasteboard sharing
@@ -488,7 +483,7 @@ final class SearchViewModel {
         case .text(let text):
             sendText(text)
         case .images(let urls):
-            let items = urls.map { MediaItem(fileURL: $0, isVideo: false, livePhotoVideoURL: nil, fileName: nil) }
+            let items = urls.map { MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: nil) }
             sendMedia(items)
         case .files(let files):
             sendFiles(files.map(\.url))
