@@ -35,7 +35,3 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 ## Follow-ups from dead-code removal (#7)
 
 - `PinnedWindow.windowLevel`, `MediaItem.isVideo` and `FilePreviewStrip.gate` are set but never read. They were kept for now because removing them changes initializers.
-
-## CI
-
-- `autoConnectOn_discoveringKnownPeer_autoReconnects` now waits up to 15 s. If it still flakes, inject a clock into `SearchViewModel` instead of real sleeps.
