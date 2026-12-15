@@ -12,9 +12,43 @@ extension TransferCurtainViewController {
         //   selection row:   36 + 12 (gap below)                      = 48
         //   actions row:     80 + 14 (gap) + 1 (divider)              = 95
         //   history header:  historyHeaderHeight (44)
-        let peek: CGFloat = 21 + 48 + 95 + historyHeaderHeight   // = 208
+        var peek: CGFloat = 21 + 48 + 95 + historyHeaderHeight   // = 208
+        // In portrait there is room below the peer list, so the collapsed
+        // sheet also reveals the most recent transfer instead of only the
+        // "Recent transfers" header — the list reads as content, not chrome.
+        if isPortrait, let firstItemBottom = firstHistoryItemBottom() {
+            peek = min(peek + firstItemBottom + 8, sheetView.bounds.height * Self.maxCollapsedFraction)
+        }
         expandedOffset = 0
         collapsedOffset = max(0, sheetView.bounds.height - peek)
+    }
+
+    /// The collapsed sheet never covers more than this share of its height,
+    /// so a tall first row (a media grid) can't push the peers out of view.
+    static let maxCollapsedFraction: CGFloat = 0.45
+
+    var isPortrait: Bool { view.bounds.height > view.bounds.width }
+
+    /// Bottom edge of the first history row (including its section header),
+    /// in the collection view's content coordinates, or nil when there is
+    /// no history to show.
+    func firstHistoryItemBottom() -> CGFloat? {
+        guard !history.isEmpty, collectionView.numberOfSections > 0,
+              collectionView.numberOfItems(inSection: 0) > 0,
+              let attributes = collectionView.collectionViewLayout
+                .layoutAttributesForItem(at: IndexPath(item: 0, section: 0)),
+              attributes.frame.height > 0 else { return nil }
+        return attributes.frame.maxY
+    }
+
+    /// Recomputes the detents after the history changed and keeps a collapsed
+    /// sheet collapsed at the new height.
+    func refreshCollapsedDetent(animated: Bool = true) {
+        let wasCollapsed = abs(currentOffset - collapsedOffset) < 1
+        let previous = collapsedOffset
+        computeDetents()
+        guard wasCollapsed, hasSnappedInitially, abs(collapsedOffset - previous) >= 1 else { return }
+        setOffset(collapsedOffset, animated: animated)
     }
 
     func setOffset(_ offset: CGFloat, animated: Bool) {

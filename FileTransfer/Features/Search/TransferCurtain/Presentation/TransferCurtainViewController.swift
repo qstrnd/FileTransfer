@@ -144,7 +144,7 @@ final class TransferCurtainViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        computeDetents()
+        refreshCollapsedDetent(animated: false)
         guard !hasSnappedInitially, collapsedOffset > 0 else { return }
         hasSnappedInitially = true
         // Defer one run loop so SwiftUI finishes all pending layout passes before
