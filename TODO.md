@@ -16,7 +16,7 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 
 ## Needs real devices
 
-- **Three-peer disconnect** (#1): connect to 2 peers, connect a third, then disconnect one of the first two. The others should stay connected.
+- **Three-peer disconnect** (#1): connect to 2 peers, connect a third, then disconnect one of the first two. The others should stay connected. Passed on four simulators (2026-12-16): after the disconnect both remaining peers stayed connected on both ends and received a text. Simulators share the Mac's network, so confirm once on real devices.
 - **Connect speed**: per-peer sessions (#1) should be faster than the old mesh. Measure it.
 - **Mac ↔ iOS transfer**: file transfer from the Mac failed and the connection broke repeatedly. #1 added explicit certificate acceptance, which may fix it. Re-test both directions.
 
