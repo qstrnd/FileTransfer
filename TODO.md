@@ -11,12 +11,12 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 
 ## Localization follow-ups
 
-- Generated device names (`NameGenerator`, e.g. "Cunning Giraffe") stay English. Adjective–noun agreement differs per language, so translating them needs per-language word lists.
-- Arabic (RTL) isn't included. Adding it needs a right-to-left layout pass of the curtain and history cells.
+- Arabic translations were written without a native-speaker review. Have one check `scripts/l10n/translations_ar.py` and the Arabic names in `NameGenerator+Localized.swift`. The other languages' generated names need the same check.
+- The contact history cell's strip isn't mirrored for right-to-left. Contact sharing is suspended, so it was left as is; mirror it like `HistoryMultiItemCell` if contacts come back.
 
 ## Needs real devices
 
-- **Three-peer disconnect** (#1): connect to 2 peers, connect a third, then disconnect one of the first two. The others should stay connected.
+- **Three-peer disconnect** (#1): connect to 2 peers, connect a third, then disconnect one of the first two. The others should stay connected. Passed on four simulators (2026-12-16): after the disconnect both remaining peers stayed connected on both ends and received a text. Simulators share the Mac's network, so confirm once on real devices.
 - **Connect speed**: per-peer sessions (#1) should be faster than the old mesh. Measure it.
 - **Mac ↔ iOS transfer**: file transfer from the Mac failed and the connection broke repeatedly. #1 added explicit certificate acceptance, which may fix it. Re-test both directions.
 

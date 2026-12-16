@@ -59,6 +59,12 @@
             "state": "translated",
             "value": "已接收！"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الاستلام!"
+          }
         }
       }
     },
@@ -233,6 +239,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "正在接收 %lld 个项目"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ استلام 0 عنصر"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ استلام عنصر واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ استلام عنصرين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ استلام %lld عناصر"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ استلام %lld عنصرًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ استلام %lld عنصر"
                 }
               }
             }
@@ -415,6 +463,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال 0 عنصر"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال عنصر واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال عنصرين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال %lld عناصر"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال %lld عنصرًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال %lld عنصر"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -473,6 +563,12 @@
             "state": "translated",
             "value": "已发送！"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الإرسال!"
+          }
         }
       }
     },
@@ -530,6 +626,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "传输失败"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل النقل"
           }
         }
       }

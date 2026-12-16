@@ -1,16 +1,17 @@
 import UIKit
 
 // Horizontal gradient that fades from the curtain background (opaque) on one edge to clear.
+// The opaque side is the cell's outer edge: left/right swap in right-to-left languages.
 private final class EdgeGradientView: UIView {
     override class var layerClass: AnyClass { CAGradientLayer.self }
     private var gradientLayer: CAGradientLayer { layer as! CAGradientLayer }
+    private let isLeading: Bool
 
     init(isLeading: Bool) {
+        self.isLeading = isLeading
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         isUserInteractionEnabled = false
-        gradientLayer.startPoint = isLeading ? CGPoint(x: 0, y: 0.5) : CGPoint(x: 1, y: 0.5)
-        gradientLayer.endPoint   = isLeading ? CGPoint(x: 1, y: 0.5) : CGPoint(x: 0, y: 0.5)
         gradientLayer.locations  = [0, 1]
         NotificationCenter.default.addObserver(self,
             selector: #selector(appWillEnterForeground),
@@ -30,6 +31,13 @@ private final class EdgeGradientView: UIView {
         CATransaction.commit()
     }
 
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        let opaqueOnLeft = isLeading == (effectiveUserInterfaceLayoutDirection == .leftToRight)
+        gradientLayer.startPoint = CGPoint(x: opaqueOnLeft ? 0 : 1, y: 0.5)
+        gradientLayer.endPoint   = CGPoint(x: opaqueOnLeft ? 1 : 0, y: 0.5)
+    }
+
     @objc private func appWillEnterForeground() { updateColors(for: traitCollection) }
 }
 
@@ -43,9 +51,11 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     /// every item of a 200-photo transfer would stall the list; the rest are
     /// one tap away behind the trailing "show all" tile.
     static let maxItems = 10
-    // Must match the scrollView.contentInset values below.
-    private static let scrollLeftInset:  CGFloat = 72
-    private static let scrollRightInset: CGFloat = 106
+    // Insets of the strip from the cell's edges, applied in `layoutSubviews`.
+    // leading:  16 (cell leading) + 44 (avatar) + 12 (gap)  = 72 pt
+    // trailing: 16 (cell trailing) + 90 (badge/time column) = 106 pt
+    private static let scrollLeadingInset:  CGFloat = 72
+    private static let scrollTrailingInset: CGFloat = 106
     private static let itemSpacing:      CGFloat = 4
     private static let edgeGradientWidth: CGFloat = 32
 
@@ -67,9 +77,6 @@ final class HistoryMultiItemCell: HistoryBaseCell {
         sv.showsVerticalScrollIndicator = false
         sv.clipsToBounds = true
         sv.alwaysBounceHorizontal = true
-        // left:  16 (cell leading) + 44 (avatar) + 12 (gap)  = 72 pt
-        // right: 16 (cell trailing) + 90 (badge/time column)  = 106 pt
-        sv.contentInset = UIEdgeInsets(top: 0, left: 72, bottom: 0, right: 106)
         sv.translatesAutoresizingMaskIntoConstraints = false
         return sv
     }()
@@ -145,7 +152,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
             // For exactly 2 items, size each so both fit the visible strip without scrolling.
             let widthConstraint: NSLayoutConstraint
             if twoItems {
-                let c = -(Self.scrollLeftInset + Self.scrollRightInset + Self.itemSpacing) / 2
+                let c = -(Self.scrollLeadingInset + Self.scrollTrailingInset + Self.itemSpacing) / 2
                 widthConstraint = NSLayoutConstraint(
                     item: itemView, attribute: .width,
                     relatedBy: .equal,
@@ -211,8 +218,51 @@ final class HistoryMultiItemCell: HistoryBaseCell {
         onItemTap?(sender.tag)
     }
 
+    /// Set when the strip shows new items, so the next layout scrolls it to
+    /// its first item instead of keeping the previous row's offset.
+    private var needsScrollToFirstItem = true
+
+    // UIScrollView isn't mirrored for right-to-left languages: its insets are
+    // left/right and its offset starts at the left end. The items run from the
+    // leading edge, so in RTL both insets swap and the strip starts scrolled
+    // to its right end, where the first item is. Because the offset counts
+    // from the left, a width change (rotation, window resize) in RTL must
+    // keep the strip's distance from its right end, not its left offset.
+    override func layoutSubviews() {
+        let oldBoundsWidth = scrollView.bounds.width
+        let oldContentWidth = scrollView.contentSize.width
+        super.layoutSubviews()
+        let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+        let left = rtl ? Self.scrollTrailingInset : Self.scrollLeadingInset
+        let right = rtl ? Self.scrollLeadingInset : Self.scrollTrailingInset
+        if scrollView.contentInset.left != left || scrollView.contentInset.right != right {
+            scrollView.contentInset = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
+            needsScrollToFirstItem = true
+        }
+        scrollView.layoutIfNeeded()
+        guard scrollView.contentSize.width > 0 else { return }
+        let rightEndX = Self.rightEndOffset(content: scrollView.contentSize.width,
+                                            bounds: scrollView.bounds.width, left: left, right: right)
+        if needsScrollToFirstItem {
+            needsScrollToFirstItem = false
+            scrollView.contentOffset = CGPoint(x: rtl ? rightEndX : -left, y: 0)
+        } else if rtl, oldContentWidth > 0,
+                  oldBoundsWidth != scrollView.bounds.width || oldContentWidth != scrollView.contentSize.width {
+            let oldRightEndX = Self.rightEndOffset(content: oldContentWidth, bounds: oldBoundsWidth,
+                                                   left: left, right: right)
+            let distanceFromRightEnd = oldRightEndX - scrollView.contentOffset.x
+            scrollView.contentOffset = CGPoint(x: max(-left, rightEndX - distanceFromRightEnd), y: 0)
+        }
+    }
+
+    /// The offset that shows the strip's right end.
+    private static func rightEndOffset(content: CGFloat, bounds: CGFloat, left: CGFloat, right: CGFloat) -> CGFloat {
+        max(-left, content - bounds + right)
+    }
+
     override func prepareForReuse() {
         super.prepareForReuse()
+        needsScrollToFirstItem = true
         cancelLoad()
         clearItems()
         currentURLs = []

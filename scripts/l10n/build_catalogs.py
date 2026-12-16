@@ -14,6 +14,7 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 from translations import (LANGS, T, P, SUBST, DO_NOT_TRANSLATE, WIDGET_T, WIDGET_P,
                           WIDGET_DNT, INFOPLIST)
+from translations_ar import AR_T, AR_P, AR_SUBST, AR_WIDGET_T, AR_INFOPLIST
 
 # Plural keys used only by the Live Activity widget.
 WIDGET_ONLY = {"Receiving %lld items"}
@@ -29,16 +30,22 @@ def plural(forms):
     return {"variations": {"plural": {cat: unit(v) for cat, v in forms.items()}}}
 
 
-def catalog(strings, plurals, substs, dnt):
+def catalog(strings, plurals, substs, dnt, ar_strings, ar_plurals, ar_substs):
     out = {}
     for key, values in strings.items():
         if values is None:
             continue
         assert len(values) == len(LANGS), key
+        assert key in ar_strings, f"no Arabic for {key!r} in translations_ar.py"
         out[key] = {"localizations": {lang: unit(v) for lang, v in zip(LANGS, values)}}
+        out[key]["localizations"]["ar"] = unit(ar_strings[key])
     for key, langs in plurals.items():
+        assert key in ar_plurals, f"no Arabic plural for {key!r} in translations_ar.py"
+        langs = {**langs, "ar": ar_plurals[key]}
         out[key] = {"localizations": {lang: plural(forms) for lang, forms in langs.items()}}
     for key, (name, arg_num, langs) in substs.items():
+        assert key in ar_substs, f"no Arabic for {key!r} in translations_ar.py"
+        langs = {**langs, "ar": ar_substs[key]}
         locs = {}
         for lang, (pattern, forms) in langs.items():
             locs[lang] = {
@@ -63,11 +70,12 @@ def write(path, data):
 
 def main():
     app_plurals = {k: v for k, v in P.items() if k not in WIDGET_ONLY}
-    app = catalog(T, app_plurals, SUBST, DO_NOT_TRANSLATE)
-    widget = catalog(WIDGET_T, WIDGET_P, {}, WIDGET_DNT)
+    app = catalog(T, app_plurals, SUBST, DO_NOT_TRANSLATE, AR_T, AR_P, AR_SUBST)
+    widget = catalog(WIDGET_T, WIDGET_P, {}, WIDGET_DNT, AR_WIDGET_T, AR_P, {})
     info = {"sourceLanguage": "en", "version": "1.0", "strings": {
         key: {"comment": "Info.plist", "extractionState": "manual",
-              "localizations": {"en": unit(src), **{l: unit(v) for l, v in zip(LANGS, values)}}}
+              "localizations": {"en": unit(src), **{l: unit(v) for l, v in zip(LANGS, values)},
+                                "ar": unit(AR_INFOPLIST[key])}}
         for key, (src, values) in INFOPLIST.items()}}
 
     if "--check" in sys.argv:
@@ -87,7 +95,7 @@ def main():
     write("FileTransfer/InfoPlist.xcstrings", info)
     write("TransferWidget/Localizable.xcstrings", widget)
     print(f"wrote {len(app['strings'])} app, {len(widget['strings'])} widget, "
-          f"{len(info['strings'])} Info.plist strings × {len(LANGS)} languages")
+          f"{len(info['strings'])} Info.plist strings × {len(LANGS) + 1} languages")
 
 
 if __name__ == "__main__":
