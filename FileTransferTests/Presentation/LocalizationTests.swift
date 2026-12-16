@@ -5,7 +5,7 @@ import Testing
 /// Guards the compiled String Catalog: every shipped language is bundled, and
 /// plural rules resolve per language (Russian one/few/many, no plurals in CJK).
 struct LocalizationTests {
-    static let languages = ["en", "de", "es", "fr", "it", "pt-BR", "ru", "ja", "ko", "zh-Hans"]
+    static let languages = ["en", "de", "es", "fr", "it", "pt-BR", "ru", "ja", "ko", "zh-Hans", "ar"]
 
     private func bundle(_ language: String) throws -> Bundle {
         let path = try #require(Bundle.main.path(forResource: language, ofType: "lproj"),
@@ -39,6 +39,14 @@ struct LocalizationTests {
         #expect(try format("%lld photos", 2, in: "en") == "2 photos")
         #expect(try format("%lld devices connected", 1, in: "de") == "1 Gerät verbunden")
         #expect(try format("%lld devices connected", 4, in: "de") == "4 Geräte verbunden")
+    }
+
+    @Test func arabicPluralCategories() throws {
+        #expect(try format("%lld files", 1, in: "ar") == "ملف واحد")
+        #expect(try format("%lld files", 2, in: "ar") == "ملفان")
+        #expect(try format("%lld files", 5, in: "ar") == "5 ملفات")
+        #expect(try format("%lld files", 11, in: "ar") == "11 ملفًا")
+        #expect(try format("%lld files", 100, in: "ar") == "100 ملف")
     }
 
     @Test func japaneseHasNoPluralForms() throws {

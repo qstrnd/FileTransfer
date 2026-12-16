@@ -59,6 +59,12 @@
             "state": "translated",
             "value": "%@ 想要连接"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يريد %@ الاتصال"
+          }
         }
       }
     },
@@ -116,6 +122,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · 第 %2$lld/%3$lld 项"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld من %3$lld"
           }
         }
       }
@@ -395,6 +407,58 @@
               }
             }
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ و%2$@ و%#@others@"
+          },
+          "substitutions": {
+            "others": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "zero": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg آخرين"
+                    }
+                  },
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "شخص آخر"
+                    }
+                  },
+                  "two": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "شخصين آخرين"
+                    }
+                  },
+                  "few": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg آخرين"
+                    }
+                  },
+                  "many": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg آخرين"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg آخرين"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -569,6 +633,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld 个联系人"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا جهات اتصال"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جهة اتصال واحدة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جهتا اتصال"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld جهات اتصال"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld جهة اتصال"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld جهة اتصال"
                 }
               }
             }
@@ -751,6 +857,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا أجهزة متصلة"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جهاز واحد متصل"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جهازان متصلان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld أجهزة متصلة"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld جهازًا متصلًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld جهاز متصل"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -925,6 +1073,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld 个文稿"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا مستندات"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "مستند واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "مستندان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld مستندات"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld مستندًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld مستند"
                 }
               }
             }
@@ -1107,6 +1297,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا ملفات"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ملف واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ملفان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ملفات"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ملفًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ملف"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1281,6 +1513,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%lld 张图像"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا صور"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورة واحدة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورتان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صور"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة"
                 }
               }
             }
@@ -1463,6 +1737,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا عناصر"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عنصر واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عنصران"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld عناصر"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld عنصرًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld عنصر"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1641,6 +1957,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا صور"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورة واحدة"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "صورتان"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صور"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld صورة"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -1702,6 +2060,12 @@
             "state": "translated",
             "value": "1 个月"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شهر واحد"
+          }
         }
       }
     },
@@ -1759,6 +2123,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 周"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أسبوع واحد"
           }
         }
       }
@@ -1818,6 +2188,12 @@
             "state": "translated",
             "value": "广告"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعلان"
+          }
         }
       }
     },
@@ -1875,6 +2251,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "接受"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قبول"
           }
         }
       }
@@ -1934,6 +2316,12 @@
             "state": "translated",
             "value": "广告"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إعلان"
+          }
         }
       }
     },
@@ -1991,6 +2379,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "启动时自动连接"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاتصال التلقائي عند البدء"
           }
         }
       }
@@ -2050,6 +2444,12 @@
             "state": "translated",
             "value": "无法连接\n其他设备"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتعذر الوصول\nإلى الأجهزة الأخرى"
+          }
         }
       }
     },
@@ -2107,6 +2507,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إلغاء"
           }
         }
       }
@@ -2166,6 +2572,12 @@
             "state": "translated",
             "value": "更改表情"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير الرمز التعبيري"
+          }
         }
       }
     },
@@ -2223,6 +2635,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择此设备\n在他人面前的显示方式"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر كيف يظهر\nهذا الجهاز للآخرين"
           }
         }
       }
@@ -2282,6 +2700,12 @@
             "state": "translated",
             "value": "清除"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مسح"
+          }
         }
       }
     },
@@ -2339,6 +2763,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إغلاق"
           }
         }
       }
@@ -2398,6 +2828,12 @@
             "state": "translated",
             "value": "连接设备并发送内容"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اتصل بجهاز وأرسل شيئًا"
+          }
         }
       }
     },
@@ -2455,6 +2891,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接请求"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "طلب اتصال"
           }
         }
       }
@@ -2514,6 +2956,12 @@
             "state": "translated",
             "value": "无法连接到设备"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل الاتصال بالجهاز"
+          }
         }
       }
     },
@@ -2571,6 +3019,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接已恢复"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تمت استعادة الاتصالات"
           }
         }
       }
@@ -2633,6 +3087,12 @@
             "state": "translated",
             "value": "联系人"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جهة اتصال"
+          }
         }
       }
     },
@@ -2690,6 +3150,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "已拷贝到剪贴板"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم النسخ إلى الحافظة"
           }
         }
       }
@@ -2749,6 +3215,12 @@
             "state": "translated",
             "value": "拷贝"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ"
+          }
         }
       }
     },
@@ -2806,6 +3278,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法导出日志"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر تصدير السجلات"
           }
         }
       }
@@ -2865,6 +3343,12 @@
             "state": "translated",
             "value": "拒绝"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رفض"
+          }
         }
       }
     },
@@ -2922,6 +3406,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف"
           }
         }
       }
@@ -2981,6 +3471,12 @@
             "state": "translated",
             "value": "删除传输？"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حذف النقل؟"
+          }
         }
       }
     },
@@ -3038,6 +3534,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "设备信息"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "معلومات الجهاز"
           }
         }
       }
@@ -3097,6 +3599,12 @@
             "state": "translated",
             "value": "无法访问设备"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتعذر الوصول إلى الجهاز"
+          }
         }
       }
     },
@@ -3154,6 +3662,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "设备拒绝了传输（%lld）"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "رفض الجهاز النقل (%lld)"
           }
         }
       }
@@ -3213,6 +3727,12 @@
             "state": "translated",
             "value": "全部断开"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قطع اتصال الكل"
+          }
         }
       }
     },
@@ -3270,6 +3790,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示名称"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسم العرض"
           }
         }
       }
@@ -3329,6 +3855,12 @@
             "state": "translated",
             "value": "完成"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم"
+          }
         }
       }
     },
@@ -3387,6 +3919,12 @@
             "state": "translated",
             "value": "向上拖移查看完整记录"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسحب لأعلى لعرض السجل كاملًا"
+          }
         }
       }
     },
@@ -3444,6 +3982,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ملف"
           }
         }
       }
@@ -3623,6 +4167,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم يفشل إرسال أي عنصر"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "فشل إرسال عنصر واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "فشل إرسال عنصرين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "فشل إرسال %lld عناصر"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "فشل إرسال %lld عنصرًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "فشل إرسال %lld عنصر"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -3680,6 +4266,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件已不可用"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يعد الملف متاحًا"
           }
         }
       }
@@ -3742,6 +4334,12 @@
             "state": "translated",
             "value": "文件"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الملفات"
+          }
         }
       }
     },
@@ -3799,6 +4397,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "永久"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "دائمًا"
           }
         }
       }
@@ -3858,6 +4462,12 @@
             "state": "translated",
             "value": "相册"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "المعرض"
+          }
         }
       }
     },
@@ -3915,6 +4525,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "项目 %lld"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "العنصر %lld"
           }
         }
       }
@@ -3974,6 +4590,12 @@
             "state": "translated",
             "value": "保留传输记录"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الاحتفاظ بسجل النقل"
+          }
         }
       }
     },
@@ -4031,6 +4653,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "请保持 App 打开"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبقِ التطبيق مفتوحًا"
           }
         }
       }
@@ -4090,6 +4718,12 @@
             "state": "translated",
             "value": "完成前请保持 App 打开"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أبقِ التطبيق مفتوحًا حتى الانتهاء"
+          }
         }
       }
     },
@@ -4147,6 +4781,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "实况"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مباشر"
           }
         }
       }
@@ -4206,6 +4846,12 @@
             "state": "translated",
             "value": "附近连接失败"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فشل الاتصال القريب"
+          }
         }
       }
     },
@@ -4263,6 +4909,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "未找到此 Apple 账户的过往购买项目。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يتم العثور على عملية شراء سابقة لحساب Apple هذا."
           }
         }
       }
@@ -4322,6 +4974,12 @@
             "state": "translated",
             "value": "暂无传输"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا توجد عمليات نقل بعد"
+          }
         }
       }
     },
@@ -4379,6 +5037,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "剪贴板中没有可共享的内容"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لا يوجد شيء في الحافظة للمشاركة"
           }
         }
       }
@@ -4438,6 +5102,12 @@
             "state": "translated",
             "value": "好"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حسنًا"
+          }
         }
       }
     },
@@ -4495,6 +5165,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إيقاف"
           }
         }
       }
@@ -4554,6 +5230,12 @@
             "state": "translated",
             "value": "在“设置”中打开 FileTransfer"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "فتح FileTransfer في الإعدادات"
+          }
         }
       }
     },
@@ -4612,6 +5294,12 @@
             "state": "translated",
             "value": "同一网络中使用此 App 的其他设备将能发现你。"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستعثر عليك الأجهزة الأخرى التي تستخدم هذا التطبيق على الشبكة نفسها."
+          }
         }
       }
     },
@@ -4669,6 +5357,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "剪贴板"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الحافظة"
           }
         }
       }
@@ -4734,6 +5428,12 @@
             "state": "translated",
             "value": "已接收"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مستلم"
+          }
         }
       }
     },
@@ -4795,6 +5495,12 @@
             "state": "translated",
             "value": "最近传输"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عمليات النقل الأخيرة"
+          }
         }
       }
     },
@@ -4852,6 +5558,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "移除广告"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة الإعلانات"
           }
         }
       }
@@ -4911,6 +5623,12 @@
             "state": "translated",
             "value": "移除广告 · %@"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إزالة الإعلانات · %@"
+          }
         }
       }
     },
@@ -4968,6 +5686,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "恢复购买"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "استعادة المشتريات"
           }
         }
       }
@@ -5027,6 +5751,12 @@
             "state": "translated",
             "value": "存储到“文件”"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ في الملفات"
+          }
         }
       }
     },
@@ -5084,6 +5814,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "存储到“照片”"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حفظ في الصور"
           }
         }
       }
@@ -5143,6 +5879,12 @@
             "state": "translated",
             "value": "已存储！"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الحفظ!"
+          }
         }
       }
     },
@@ -5200,6 +5942,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在网络中\n搜索\n其他设备…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "جارٍ البحث\nعن أجهزة أخرى\nعلى الشبكة…"
           }
         }
       }
@@ -5259,6 +6007,12 @@
             "state": "translated",
             "value": "选择设备"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر جهازًا"
+          }
         }
       }
     },
@@ -5316,6 +6070,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "请先选择要共享的设备"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اختر أولًا جهازًا للمشاركة معه"
           }
         }
       }
@@ -5375,6 +6135,12 @@
             "state": "translated",
             "value": "发送"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال"
+          }
         }
       }
     },
@@ -5432,6 +6198,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "发送日志…"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "إرسال السجلات…"
           }
         }
       }
@@ -5607,6 +6379,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "发送到 %lld 台设备"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إرسال إلى لا أجهزة"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إرسال إلى جهاز واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إرسال إلى جهازين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إرسال إلى %lld أجهزة"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إرسال إلى %lld جهازًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إرسال إلى %lld جهاز"
                 }
               }
             }
@@ -5789,6 +6603,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لا عناصر قيد الإرسال"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال عنصر واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال عنصرين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال %lld عناصر"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال %lld عنصرًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "جارٍ إرسال %lld عنصر"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -5846,6 +6702,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "已发送"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مُرسل"
           }
         }
       }
@@ -5905,6 +6767,12 @@
             "state": "translated",
             "value": "已发送！"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم الإرسال!"
+          }
         }
       }
     },
@@ -5962,6 +6830,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "共享"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة"
           }
         }
       }
@@ -6021,6 +6895,12 @@
             "state": "translated",
             "value": "共享文本"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة نص"
+          }
         }
       }
     },
@@ -6079,6 +6959,12 @@
             "state": "translated",
             "value": "共享剪贴板内容"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مشاركة محتوى الحافظة"
+          }
         }
       }
     },
@@ -6136,6 +7022,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示全部"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض الكل"
           }
         }
       }
@@ -6315,6 +7207,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عرض الكل"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عرض الكل، عنصر آخر"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عرض الكل، عنصران آخران"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عرض الكل، %lld عناصر أخرى"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عرض الكل، %lld عنصرًا آخر"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "عرض الكل، %lld عنصر آخر"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -6372,6 +7306,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "开始广播"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الظهور للآخرين"
           }
         }
       }
@@ -6434,6 +7374,12 @@
             "state": "translated",
             "value": "轻点表情或名称进行编辑"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اضغط على الرمز التعبيري أو الاسم لتعديله"
+          }
         }
       }
     },
@@ -6491,6 +7437,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "文本"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نص"
           }
         }
       }
@@ -6550,6 +7502,12 @@
             "state": "translated",
             "value": "App Store 无法验证此购买。"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعذر على App Store التحقق من عملية الشراء."
+          }
         }
       }
     },
@@ -6607,6 +7565,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "目前无法连接 App Store，请稍后再试。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يتعذر الوصول إلى App Store حاليًا. حاول مرة أخرى لاحقًا."
           }
         }
       }
@@ -6666,6 +7630,12 @@
             "state": "translated",
             "value": "购买未完成，你未被扣款。"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم تكتمل عملية الشراء. لم يتم خصم أي مبلغ منك."
+          }
         }
       }
     },
@@ -6723,6 +7693,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此操作会将其从记录中移除，且无法撤销。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيؤدي هذا إلى إزالته من السجل، ولا يمكن التراجع عنه."
           }
         }
       }
@@ -6782,6 +7758,12 @@
             "state": "translated",
             "value": "此传输将在传输记录中保留 1 个月。"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيُحتفظ بهذا النقل في سجل النقل لمدة شهر واحد."
+          }
         }
       }
     },
@@ -6839,6 +7821,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此传输将在传输记录中保留 1 周。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيُحتفظ بهذا النقل في سجل النقل لمدة أسبوع واحد."
           }
         }
       }
@@ -6898,6 +7886,12 @@
             "state": "translated",
             "value": "此传输将保留在传输记录中。"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سيُحتفظ بهذا النقل في سجل النقل."
+          }
         }
       }
     },
@@ -6955,6 +7949,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "此传输不会保存到传输记录。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لن يُحفظ هذا النقل في سجل النقل."
           }
         }
       }
@@ -7014,6 +8014,12 @@
             "state": "translated",
             "value": "今天"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اليوم"
+          }
         }
       }
     },
@@ -7071,6 +8077,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "传输内容已损坏"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "وصل النقل تالفًا"
           }
         }
       }
@@ -7130,6 +8142,12 @@
             "state": "translated",
             "value": "传输已取消"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تم إلغاء النقل"
+          }
         }
       }
     },
@@ -7187,6 +8205,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "传输记录已关闭。在 ⋯ 菜单中重新打开以保存新的传输。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "سجل النقل متوقف. أعد تشغيله من القائمة ⋯ لحفظ عمليات النقل الجديدة."
           }
         }
       }
@@ -7246,6 +8270,12 @@
             "state": "translated",
             "value": "传输超时"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "انتهت مهلة النقل"
+          }
         }
       }
     },
@@ -7303,6 +8333,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "在“设置”中为 FileTransfer 打开**本地网络**，并确认无线局域网、蜂窝网络或蓝牙已打开。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "شغّل **الشبكة المحلية** لتطبيق FileTransfer في الإعدادات، وتأكد من تشغيل Wi‑Fi أو الخلوي أو Bluetooth."
           }
         }
       }
@@ -7362,6 +8398,12 @@
             "state": "translated",
             "value": "未知"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "غير معروف"
+          }
         }
       }
     },
@@ -7419,6 +8461,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑个人资料"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تعديل الملف الشخصي"
           }
         }
       }
@@ -7478,6 +8526,12 @@
             "state": "translated",
             "value": "查看"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض"
+          }
         }
       }
     },
@@ -7535,6 +8589,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看所有项目"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "عرض جميع العناصر"
           }
         }
       }
@@ -7594,6 +8654,12 @@
             "state": "translated",
             "value": "输入要共享的消息…"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اكتب رسالة للمشاركة…"
+          }
         }
       }
     },
@@ -7651,6 +8717,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "昨天"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أمس"
           }
         }
       }
@@ -7710,6 +8782,12 @@
             "state": "translated",
             "value": "你的身份"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "هويتك"
+          }
         }
       }
     },
@@ -7767,6 +8845,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "广告位"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "مساحة إعلانية"
           }
         }
       }
@@ -7826,6 +8910,12 @@
             "state": "translated",
             "value": "你的名字"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "اسمك"
+          }
         }
       }
     },
@@ -7884,6 +8974,12 @@
             "state": "translated",
             "value": "已断开连接"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قُطع الاتصال"
+          }
         }
       }
     },
@@ -7941,6 +9037,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "已连接"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "متصل"
           }
         }
       }
@@ -8116,6 +9218,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "向你发送了 %lld 个联系人"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم يرسل إليك جهات اتصال"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك جهة اتصال"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك جهتي اتصال"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك %lld جهات اتصال"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك %lld جهة اتصال"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك %lld جهة اتصال"
                 }
               }
             }
@@ -8298,6 +9442,48 @@
               }
             }
           }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "لم يرسل إليك ملفات"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك ملفًا"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك ملفين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك %lld ملفات"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك %lld ملفًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "أرسل إليك %lld ملف"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -8356,6 +9542,12 @@
             "state": "translated",
             "value": "向你发送了一条消息"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرسل إليك رسالة"
+          }
         }
       }
     },
@@ -8413,6 +9605,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "向你发送了照片或视频"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "أرسل إليك صورًا أو فيديوهات"
           }
         }
       }
@@ -8588,6 +9786,48 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "至 %lld 台设备"
+                }
+              }
+            }
+          }
+        },
+        "ar": {
+          "variations": {
+            "plural": {
+              "zero": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إلى لا أجهزة"
+                }
+              },
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إلى جهاز واحد"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إلى جهازين"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إلى %lld أجهزة"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إلى %lld جهازًا"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "إلى %lld جهاز"
                 }
               }
             }

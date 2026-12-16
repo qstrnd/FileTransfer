@@ -15,6 +15,7 @@ final class OnboardingViewModel {
 
     private let onProceed: (String, String) -> Void
     private let deviceInfo: () -> DeviceInfo.Identity
+    private let nameLanguage: String
 
     /// - Parameters:
     ///   - initialProfile: When provided (e.g. returning from SearchView),
@@ -22,12 +23,16 @@ final class OnboardingViewModel {
     ///     of the device defaults.
     ///   - deviceInfo: Supplies the device identity. Injectable so the
     ///     device-info comparison can be unit-tested without touching UIKit.
+    ///   - nameLanguage: Language of randomly generated names. Defaults to the
+    ///     language the app's UI is shown in.
     init(
         onProceed: @escaping (String, String) -> Void,
         initialProfile: UserProfile? = nil,
-        deviceInfo: @escaping () -> DeviceInfo.Identity = { DeviceInfo.current() }
+        deviceInfo: @escaping () -> DeviceInfo.Identity = { DeviceInfo.current() },
+        nameLanguage: String = Bundle.main.preferredLocalizations.first ?? "en"
     ) {
         self.deviceInfo = deviceInfo
+        self.nameLanguage = nameLanguage
         if let profile = initialProfile {
             self.emoji = profile.emoji
             self.name = profile.name
@@ -58,7 +63,7 @@ final class OnboardingViewModel {
     // MARK: - Transitions
 
     func randomize() {
-        let id = NameGenerator.generate()
+        let id = NameGenerator.generate(language: nameLanguage)
         emoji = id.emoji
         name = id.name
         source = .random

@@ -65,6 +65,12 @@
             "state": "translated",
             "value": "FileTransfer 会发现附近的设备，并通过本地网络直接向它们传输你的文本、照片和文件。"
           }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعثر FileTransfer على الأجهزة القريبة وينقل إليها نصوصك وصورك وملفاتك مباشرةً عبر الشبكة المحلية."
+          }
         }
       }
     },
@@ -130,6 +136,12 @@
           "stringUnit": {
             "state": "translated",
             "value": "FileTransfer 会将收到的照片和视频存储到你的图库。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحفظ FileTransfer الصور والفيديوهات المستلمة في مكتبتك."
           }
         }
       }

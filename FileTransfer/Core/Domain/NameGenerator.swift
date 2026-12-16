@@ -1,15 +1,32 @@
 import Foundation
 
-struct NameGenerator {
+nonisolated struct NameGenerator {
     struct Identity {
         let emoji: String
         let name: String
     }
 
-    static func generate() -> Identity {
+    /// Picks a random emoji and a matching name in `language` (an app
+    /// localization code such as "de" or "zh-Hans"). Languages without a word
+    /// list fall back to English.
+    static func generate(language: String = "en") -> Identity {
         let entry = entries.randomElement()!
-        let adjective = entry.adjectives.randomElement()!
-        return Identity(emoji: entry.emoji, name: "\(adjective) \(entry.noun)")
+        let name = names(for: entry.emoji, language: language).randomElement()!
+        return Identity(emoji: entry.emoji, name: name)
+    }
+
+    /// Every emoji the generator can pick.
+    static var emojis: [String] { entries.map(\.emoji) }
+
+    /// Every name the generator can pair with `emoji` in `language`.
+    /// Translated names are whole phrases, so word order and
+    /// adjective–noun agreement are right for each language.
+    static func names(for emoji: String, language: String) -> [String] {
+        if let localized = localizedNames[language]?[emoji] {
+            return localized
+        }
+        guard let entry = entries.first(where: { $0.emoji == emoji }) else { return [] }
+        return entry.adjectives.map { "\($0) \(entry.noun)" }
     }
 
     private struct Entry {
