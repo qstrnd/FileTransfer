@@ -250,7 +250,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لا عناصر قيد الاستلام"
+                  "value": "جارٍ استلام 0 عنصر"
                 }
               },
               "one": {
@@ -470,7 +470,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لا عناصر قيد الإرسال"
+                  "value": "جارٍ إرسال 0 عنصر"
                 }
               },
               "one": {

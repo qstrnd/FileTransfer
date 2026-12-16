@@ -864,7 +864,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لا أجهزة متصلة"
+                  "value": "0 جهاز متصل"
                 }
               },
               "one": {
@@ -4174,7 +4174,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لم يفشل إرسال أي عنصر"
+                  "value": "فشل إرسال 0 عنصر"
                 }
               },
               "one": {
@@ -6390,7 +6390,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "إرسال إلى لا أجهزة"
+                  "value": "إرسال إلى 0 جهاز"
                 }
               },
               "one": {
@@ -6610,7 +6610,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لا عناصر قيد الإرسال"
+                  "value": "جارٍ إرسال 0 عنصر"
                 }
               },
               "one": {
@@ -9229,7 +9229,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لم يرسل إليك جهات اتصال"
+                  "value": "أرسل إليك 0 جهة اتصال"
                 }
               },
               "one": {
@@ -9449,7 +9449,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "لم يرسل إليك ملفات"
+                  "value": "أرسل إليك 0 ملف"
                 }
               },
               "one": {
@@ -9797,7 +9797,7 @@
               "zero": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "إلى لا أجهزة"
+                  "value": "إلى 0 جهاز"
                 }
               },
               "one": {

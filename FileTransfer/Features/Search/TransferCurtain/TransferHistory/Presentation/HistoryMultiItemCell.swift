@@ -225,8 +225,12 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     // UIScrollView isn't mirrored for right-to-left languages: its insets are
     // left/right and its offset starts at the left end. The items run from the
     // leading edge, so in RTL both insets swap and the strip starts scrolled
-    // to its right end, where the first item is.
+    // to its right end, where the first item is. Because the offset counts
+    // from the left, a width change (rotation, window resize) in RTL must
+    // keep the strip's distance from its right end, not its left offset.
     override func layoutSubviews() {
+        let oldBoundsWidth = scrollView.bounds.width
+        let oldContentWidth = scrollView.contentSize.width
         super.layoutSubviews()
         let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
         let left = rtl ? Self.scrollTrailingInset : Self.scrollLeadingInset
@@ -235,14 +239,25 @@ final class HistoryMultiItemCell: HistoryBaseCell {
             scrollView.contentInset = UIEdgeInsets(top: 0, left: left, bottom: 0, right: right)
             needsScrollToFirstItem = true
         }
-        guard needsScrollToFirstItem else { return }
         scrollView.layoutIfNeeded()
         guard scrollView.contentSize.width > 0 else { return }
-        needsScrollToFirstItem = false
-        let firstItemX = rtl
-            ? max(-left, scrollView.contentSize.width - scrollView.bounds.width + right)
-            : -left
-        scrollView.contentOffset = CGPoint(x: firstItemX, y: 0)
+        let rightEndX = Self.rightEndOffset(content: scrollView.contentSize.width,
+                                            bounds: scrollView.bounds.width, left: left, right: right)
+        if needsScrollToFirstItem {
+            needsScrollToFirstItem = false
+            scrollView.contentOffset = CGPoint(x: rtl ? rightEndX : -left, y: 0)
+        } else if rtl, oldContentWidth > 0,
+                  oldBoundsWidth != scrollView.bounds.width || oldContentWidth != scrollView.contentSize.width {
+            let oldRightEndX = Self.rightEndOffset(content: oldContentWidth, bounds: oldBoundsWidth,
+                                                   left: left, right: right)
+            let distanceFromRightEnd = oldRightEndX - scrollView.contentOffset.x
+            scrollView.contentOffset = CGPoint(x: max(-left, rightEndX - distanceFromRightEnd), y: 0)
+        }
+    }
+
+    /// The offset that shows the strip's right end.
+    private static func rightEndOffset(content: CGFloat, bounds: CGFloat, left: CGFloat, right: CGFloat) -> CGFloat {
+        max(-left, content - bounds + right)
     }
 
     override func prepareForReuse() {
