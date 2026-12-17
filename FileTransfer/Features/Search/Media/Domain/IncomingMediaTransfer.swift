@@ -17,6 +17,16 @@ struct IncomingMediaTransfer: Identifiable {
         slots.count >= totalCount && slots.values.allSatisfy(\.isComplete)
     }
 
+    /// Every file received so far, Live Photo halves included.
+    var receivedURLs: [URL] {
+        slots.values.flatMap { slot -> [URL] in
+            switch slot.kind {
+            case .regular(let url): [url]
+            case .livePhoto(let still, let video): [still, video].compactMap { $0 }
+            }
+        }
+    }
+
     // MARK: - Mutation
 
     mutating func add(url: URL, at index: Int, kind: MediaFileKind, fileName: String?) {

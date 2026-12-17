@@ -134,6 +134,8 @@ final class HybridNearbyService: NearbySessionService {
     /// even after the process suspends.
     func refreshDiscovery() { mpc.refreshDiscovery() }
 
+    var isReceiving: Bool { server.activeReceptionCount > 0 || mpc.isReceiving }
+
     func stop() {
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.activeReceptionCount > 0)
@@ -236,6 +238,13 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     func didReceiveContact(data: Data, from peer: Peer) { delegate?.didReceiveContact(data: data, from: peer) }
     func didReceivePing(from peer: Peer)          { delegate?.didReceivePing(from: peer) }
     func didReceivePong(from peer: Peer)          { delegate?.didReceivePong(from: peer) }
+
+    func didAbandonTransfer(transferID: String, from peer: Peer) {
+        if receiveTallies.removeValue(forKey: transferID) != nil {
+            activityGate?.endActivity(key: transferID, outcome: .failure)
+        }
+        delegate?.didAbandonTransfer(transferID: transferID, from: peer)
+    }
 
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
         trackReceiveStart(transferID: transferID, totalCount: totalCount, peer: peer)

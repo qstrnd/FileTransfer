@@ -4,18 +4,19 @@ import OSLog
 
 private let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "SendFile")
 
+/// Sends documents to every connected peer, keeping their original names,
+/// and caches copies for history. Progress, Cancel and Retry are
+/// `OutgoingBatchSender`'s.
 @Observable
 @MainActor
 final class SendFileUseCase {
 
-    private(set) var outgoingTransfer: OutgoingFileTransfer?
+    var outgoingTransfer: OutgoingBatchTransfer? { sender.transfer }
+    var retryablePeerIDs: Set<Peer.ID> { sender.retryablePeerIDs }
 
     private let session: any NearbySessionService
-    private let history: any TransferHistoryGate
     private let attachmentCache: any AttachmentCacheGate
-    private let haptics: any HapticsGate
-    private var progressPollingTask: Task<Void, Never>?
-    private var activeProgresses: [Progress] = []
+    private let sender: OutgoingBatchSender
 
     init(
         session: any NearbySessionService,
@@ -24,9 +25,10 @@ final class SendFileUseCase {
         haptics: any HapticsGate
     ) {
         self.session = session
-        self.history = history
         self.attachmentCache = attachmentCache
-        self.haptics = haptics
+        self.sender = OutgoingBatchSender(
+            history: history, attachmentCache: attachmentCache, haptics: haptics, log: log
+        )
     }
 
     func send(_ urls: [URL], to peers: [Peer]) {
@@ -38,64 +40,38 @@ final class SendFileUseCase {
         let files = urls.enumerated().map { idx, url in
             FileToSend(url: url, name: cleanNames[idx], index: idx, total: total)
         }
-        outgoingTransfer = OutgoingFileTransfer(totalFiles: total, peerCount: peers.count)
-        activeProgresses = []
-        startProgressPolling()
 
         let srcURLs = urls
         let totalBytes = attachmentCache.fileBytes(for: srcURLs)
         let detail = total == 1 ? cleanNames[0] : String(localized: "\(total) files")
+        let names: [String?] = cleanNames
         let recordID = UUID()
 
-        for peer in peers {
-            let progresses = session.sendFiles(files, to: peer) { [weak self] result in
-                switch result {
-                case .success:
-                    self?.outgoingTransfer?.recordCompletion()
-                case .failure(let error):
-                    log.error("sendFiles item failed: \(error.localizedDescription, privacy: .public)")
-                    self?.outgoingTransfer?.recordFailure()
-                }
-                if self?.outgoingTransfer?.isComplete == true {
-                    // One outcome haptic for the whole batch (all items, all
-                    // peers) rather than per-item, so a multi-file send with
-                    // several failures doesn't buzz repeatedly.
-                    if self?.outgoingTransfer?.hasFailed == true {
-                        self?.haptics.heavy()
-                    } else {
-                        self?.haptics.success()
-                    }
-                    Task { @MainActor [weak self] in
-                        try? await Task.sleep(for: .seconds(1.5))
-                        self?.outgoingTransfer = nil
-                    }
-                }
+        sender.start(
+            to: peers,
+            itemsPerPeer: files.count,
+            recordID: recordID,
+            makeRecord: { [attachmentCache] in
+                let cachedURLs = await attachmentCache.cache(srcURLs, names: names, forRecord: recordID)
+                return TransferRecord(
+                    id: recordID,
+                    peers: peers,
+                    direction: .sent,
+                    type: .file,
+                    detail: detail,
+                    attachmentURLs: cachedURLs,
+                    fileBytes: totalBytes > 0 ? totalBytes : nil
+                )
+            },
+            send: { [session] peer, onItemCompleted in
+                session.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
             }
-            activeProgresses.append(contentsOf: progresses)
-        }
-
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            let names: [String?] = cleanNames
-            let cachedURLs = await attachmentCache.cache(srcURLs, names: names, forRecord: recordID)
-            history.add(TransferRecord(
-                id: recordID,
-                peers: peers,
-                direction: .sent,
-                type: .file,
-                detail: detail,
-                attachmentURLs: cachedURLs,
-                fileBytes: totalBytes > 0 ? totalBytes : nil
-            ))
-        }
+        )
     }
 
-    func abort() {
-        progressPollingTask?.cancel()
-        progressPollingTask = nil
-        activeProgresses = []
-        outgoingTransfer = nil
-    }
+    func cancel() { sender.cancel() }
+    func retry(connected: [Peer]) { sender.retry(connected: connected) }
+    func dismiss() { sender.dismiss() }
 
     // MARK: - Private
 
@@ -110,23 +86,5 @@ final class SendFileUseCase {
             return String(raw[range.upperBound...])
         }
         return raw.isEmpty ? "file" : raw
-    }
-
-    private func startProgressPolling() {
-        progressPollingTask?.cancel()
-        progressPollingTask = Task { @MainActor [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(50))
-                guard let self, outgoingTransfer != nil else { break }
-                let progresses = activeProgresses
-                guard !progresses.isEmpty else { continue }
-                let total = progresses.reduce(0.0) { $0 + Double($1.totalUnitCount) }
-                let completed = progresses.reduce(0.0) { $0 + Double($1.completedUnitCount) }
-                if total > 0 {
-                    outgoingTransfer?.progress = completed / total
-                }
-                if outgoingTransfer?.isComplete == true { break }
-            }
-        }
     }
 }

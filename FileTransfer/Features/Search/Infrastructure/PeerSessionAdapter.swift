@@ -29,6 +29,8 @@ protocol PeerSessionEvents: AnyObject {
         at url: URL, name: String,
         from peer: Peer
     )
+    /// The sender gave up on an incoming batch; drop what arrived of it.
+    func transferAbandoned(transferID: String, from peer: Peer)
 }
 
 // MARK: - PeerSessionAdapter
@@ -47,6 +49,9 @@ final class PeerSessionAdapter: NearbySessionServiceDelegate {
     func didReceive(message: TransferMessage)       { events?.messageReceived(message) }
     func didReceivePing(from peer: Peer)            { events?.peerPinged(peer) }
     func didReceivePong(from peer: Peer)            { events?.peerPonged(peer) }
+    func didAbandonTransfer(transferID: String, from peer: Peer) {
+        events?.transferAbandoned(transferID: transferID, from: peer)
+    }
 
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
         events?.mediaTransferStarted(transferID: transferID, totalCount: totalCount, from: peer)

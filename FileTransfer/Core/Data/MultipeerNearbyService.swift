@@ -171,7 +171,14 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     nonisolated private static let contactMagic: [UInt8] = [0xFF, 0x63, 0x74]  // 'c','t'
     nonisolated private static let pingMagic:    [UInt8] = [0xFF, 0x70, 0x69]  // 'p','i'
     nonisolated private static let pongMagic:    [UInt8] = [0xFF, 0x70, 0x6F]  // 'p','o'
+    /// Resources being received right now, across all sessions.
+    private var resourcesInFlight = 0
+    var isReceiving: Bool { resourcesInFlight > 0 }
+
     nonisolated private static let tokenMagic:   [UInt8] = [0xFF, 0x74, 0x6B]  // 't','k'
+    /// Followed by a transferID: the sender gave up on that batch. Older
+    /// versions ignore it (0xFF makes it invalid UTF-8, so not a text message).
+    nonisolated private static let abandonMagic: [UInt8] = [0xFF, 0x61, 0x62]  // 'a','b'
     // Context byte sent with reconnect invitations so the receiver can auto-accept.
     nonisolated private static let reconnectContext = Data([0xFE, 0x52])        // 0xFE + 'R'
 
@@ -187,6 +194,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     /// under the transferID the HTTP-delivered items already used.
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
         guard case let (session, peerID)? = link(to: peer) else { return [] }
+        let onItemCompleted = abandoningOnFailure(transferID, to: peer, itemCount: files.count, onItemCompleted)
         var progresses: [Progress] = []
         for file in files {
             let resource = MediaTransferResource(transferID: transferID, from: file)
@@ -216,6 +224,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     /// Internal overload with an explicit transferID — see `sendMedia(_:to:transferID:onItemCompleted:)`.
     func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
         guard case let (session, peerID)? = link(to: peer) else { return [] }
+        let onItemCompleted = abandoningOnFailure(transferID, to: peer, itemCount: files.count, onItemCompleted)
         var progresses: [Progress] = []
         for file in files {
             let resource = FileTransferResource(
@@ -236,6 +245,28 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
             }
         }
         return progresses
+    }
+
+    func abandonTransfer(_ transferID: String, to peer: Peer) {
+        MultipeerNearbyService.log.info("abandonTransfer \(transferID, privacy: .public) → \(peer.displayName, privacy: .public)")
+        sendControlBytes(Self.abandonMagic + Array(transferID.utf8), to: peer)
+    }
+
+    /// Wraps a batch's per-item callback so that once every item has an
+    /// outcome and any of them failed (cancelled included), the receiver is
+    /// told to drop the batch rather than wait for items that won't come.
+    private func abandoningOnFailure(
+        _ transferID: String, to peer: Peer, itemCount: Int,
+        _ onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> @MainActor (Result<Void, TransferSendError>) -> Void {
+        var settled = 0
+        var failed = false
+        return { [weak self] result in
+            settled += 1
+            if case .failure = result { failed = true }
+            if settled == itemCount, failed { self?.abandonTransfer(transferID, to: peer) }
+            onItemCompleted(result)
+        }
     }
 
     func acceptInvitation(from peer: Peer) {
@@ -319,6 +350,10 @@ extension MultipeerNearbyService: MCSessionDelegate {
                let token = String(data: data.dropFirst(Self.tokenMagic.count), encoding: .utf8) {
                 uploadAuthorizer.storeOutboundToken(token, for: deviceID)
             }
+        } else if data.count > Self.abandonMagic.count && data.prefix(Self.abandonMagic.count).elementsEqual(Self.abandonMagic) {
+            if let transferID = String(data: data.dropFirst(Self.abandonMagic.count), encoding: .utf8) {
+                Task { @MainActor [weak self] in self?.delegate?.didAbandonTransfer(transferID: transferID, from: peer) }
+            }
         } else if data.elementsEqual(Self.pingMagic) {
             Task { @MainActor [weak self] in self?.delegate?.didReceivePing(from: peer) }
         } else if data.elementsEqual(Self.pongMagic) {
@@ -332,6 +367,7 @@ extension MultipeerNearbyService: MCSessionDelegate {
     nonisolated func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
 
     nonisolated func session(_ session: MCSession, didStartReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, with progress: Progress) {
+        Task { @MainActor [weak self] in self?.resourcesInFlight += 1 }
         let peer = registry.peer(for: peerID)
         if let resource = MediaTransferResource(parsing: resourceName),
            resource.index == 0, resource.kind != .livePhotoVideo {
@@ -352,6 +388,10 @@ extension MultipeerNearbyService: MCSessionDelegate {
     }
 
     nonisolated func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, at localURL: URL?, withError error: Error?) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            resourcesInFlight = max(0, resourcesInFlight - 1)
+        }
         guard let localURL, error == nil else { return }
         let peer = registry.peer(for: peerID)
 

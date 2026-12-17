@@ -26,6 +26,9 @@ protocol NearbySessionServiceDelegate: AnyObject {
         at url: URL, name: String,
         from peer: Peer
     )
+    /// The sender gave up on an incoming batch (cancelled, or items failed for
+    /// good). Items of it that already arrived, or arrive later, are discarded.
+    func didAbandonTransfer(transferID: String, from peer: Peer)
 }
 
 extension NearbySessionServiceDelegate {
@@ -45,11 +48,14 @@ extension NearbySessionServiceDelegate {
         at url: URL, name: String,
         from peer: Peer
     ) {}
+    func didAbandonTransfer(transferID: String, from peer: Peer) {}
 }
 
 @MainActor
 protocol NearbySessionService: AnyObject {
     var delegate: (any NearbySessionServiceDelegate)? { get set }
+    /// True while bytes of an incoming item are arriving on any transport.
+    var isReceiving: Bool { get }
     func start(displayName: String, deviceID: UUID)
     func stop()
     func connect(to peer: Peer, isReconnect: Bool)
@@ -73,6 +79,7 @@ protocol NearbySessionService: AnyObject {
 }
 
 extension NearbySessionService {
+    var isReceiving: Bool { false }
     func disconnect(from peer: Peer) {}
     func refreshDiscovery() {}
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }

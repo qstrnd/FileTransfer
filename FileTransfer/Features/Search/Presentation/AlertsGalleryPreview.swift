@@ -222,7 +222,7 @@ Let me know what works and I'll send a calendar invite.
         Color(.systemGroupedBackground).ignoresSafeArea()
         SendingTransferAlert(
             transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: false, progress: 0.42),
-            onAbort: {}
+            onCancel: {}
         )
     }
 }
@@ -232,7 +232,7 @@ Let me know what works and I'll send a calendar invite.
         Color(.systemGroupedBackground).ignoresSafeArea()
         SendingTransferAlert(
             transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: true, progress: 1),
-            onAbort: {}
+            onCancel: {}
         )
     }
 }

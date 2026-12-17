@@ -25,6 +25,7 @@ private final class SpyNearbySessionService: NearbySessionService {
 private final class SpyHistoryGate: TransferHistoryGate, @unchecked Sendable {
     private(set) var addedRecords: [TransferRecord] = []
     func add(_ record: TransferRecord) { addedRecords.append(record) }
+    func delete(_ id: UUID) { addedRecords.removeAll { $0.id == id } }
 }
 
 // MARK: - Tests

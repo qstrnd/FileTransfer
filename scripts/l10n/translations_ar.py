@@ -103,6 +103,8 @@ AR_T = {
     "Your name": "اسمك",
     "Tap the emoji or name to edit": "اضغط على الرمز التعبيري أو الاسم لتعديله",
     "disconnected": "قُطع الاتصال",
+    "stopped sending": "أوقف الإرسال",
+    "Retry": "إعادة المحاولة",
     "is connected": "متصل",
     "sent you a message": "أرسل إليك رسالة",
     "sent you media": "أرسل إليك صورًا أو فيديوهات",

@@ -1,7 +1,10 @@
 import Foundation
 
-struct OutgoingMediaTransfer: Identifiable {
+/// What the sending alert shows for one attempt at sending a batch of photos
+/// or files to one or more devices.
+nonisolated struct OutgoingBatchTransfer: Identifiable {
     let id = UUID()
+    /// Items sent to each device (a Live Photo counts as two).
     let totalItems: Int
     let peerCount: Int
     private(set) var completions: Int = 0
@@ -21,4 +24,3 @@ struct OutgoingMediaTransfer: Identifiable {
         failures = min(failures + 1, totalCompletions)
     }
 }
-

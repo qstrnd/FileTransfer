@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Concrete state snapshot used by SendingTransferAlert.
-/// Both OutgoingMediaTransfer and OutgoingContactTransfer map to this type,
+/// Both OutgoingBatchTransfer and OutgoingContactTransfer map to this type,
 /// avoiding protocol-based generic constraints that conflict with
 /// the module-wide @MainActor default actor isolation.
 struct SendingTransferStatus: Identifiable {
@@ -13,12 +13,15 @@ struct SendingTransferStatus: Identifiable {
     let progress: Double
     /// Item-sends that terminally failed (all transports/retries exhausted).
     var failedItems: Int = 0
+    /// A failed send can be sent again to a device it failed for.
+    var canRetry = false
 }
 
-extension OutgoingMediaTransfer {
-    var sendingStatus: SendingTransferStatus {
+extension OutgoingBatchTransfer {
+    func sendingStatus(canRetry: Bool) -> SendingTransferStatus {
         SendingTransferStatus(id: id, totalItems: totalItems, peerCount: peerCount,
-                              isComplete: isComplete, progress: progress, failedItems: failures)
+                              isComplete: isComplete, progress: progress,
+                              failedItems: failures, canRetry: canRetry)
     }
 }
 
@@ -29,16 +32,14 @@ extension OutgoingContactTransfer {
     }
 }
 
-extension OutgoingFileTransfer {
-    var sendingStatus: SendingTransferStatus {
-        SendingTransferStatus(id: id, totalItems: totalFiles, peerCount: peerCount,
-                              isComplete: isComplete, progress: progress, failedItems: failures)
-    }
-}
-
 struct SendingTransferAlert: View {
     let transfer: SendingTransferStatus?
-    let onAbort: () -> Void
+    /// Stops the send in flight.
+    let onCancel: () -> Void
+    /// Sends again to the devices it failed for (failed state, `canRetry`).
+    var onRetry: () -> Void = {}
+    /// Closes the failed state.
+    var onClose: () -> Void = {}
 
     private let cardCornerRadius: CGFloat = 20
 
@@ -62,7 +63,7 @@ struct SendingTransferAlert: View {
         VStack(spacing: 0) {
             if transfer.isComplete {
                 if transfer.failedItems > 0 {
-                    failedContent(failedItems: transfer.failedItems)
+                    failedContent(for: transfer)
                         .transition(.scale(scale: 0.7).combined(with: .opacity))
                 } else {
                     completeContent
@@ -106,7 +107,7 @@ struct SendingTransferAlert: View {
 
             Divider()
 
-            Button(role: .destructive, action: onAbort) {
+            Button(role: .destructive, action: onCancel) {
                 Text("Cancel")
                     .font(.body.weight(.semibold))
                     .frame(maxWidth: .infinity)
@@ -136,18 +137,45 @@ struct SendingTransferAlert: View {
 
     // MARK: - Failed state
 
-    private func failedContent(failedItems: Int) -> some View {
-        VStack(spacing: 16) {
-            Image(systemName: "xmark.circle.fill")
-                .foregroundStyle(.red)
-                .font(.system(size: 64))
-            Text("Failed to send \(failedItems) items")
-                .font(.title3.weight(.semibold))
-                .multilineTextAlignment(.center)
+    /// Stays up until the user picks Retry or Close.
+    private func failedContent(for transfer: SendingTransferStatus) -> some View {
+        VStack(spacing: 0) {
+            VStack(spacing: 16) {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+                    .font(.system(size: 64))
+                Text("Failed to send \(transfer.failedItems) items")
+                    .font(.title3.weight(.semibold))
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 32)
+            .padding(.horizontal, 24)
+            .padding(.bottom, 24)
+
+            Divider()
+
+            HStack(spacing: 0) {
+                alertButton(String(localized: "Close"), weight: transfer.canRetry ? .regular : .semibold, action: onClose)
+                if transfer.canRetry {
+                    Divider()
+                    alertButton(String(localized: "Retry"), weight: .semibold, action: onRetry)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 44)
-        .padding(.horizontal, 24)
+    }
+
+    private func alertButton(_ title: String, weight: Font.Weight, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.body.weight(weight))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .contentShape(Rectangle())
+        }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 2)
     }
 }
 
@@ -159,7 +187,7 @@ struct SendingTransferAlert: View {
         Color(.systemGroupedBackground).ignoresSafeArea()
         SendingTransferAlert(
             transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: false, progress: 0.42),
-            onAbort: {}
+            onCancel: {}
         )
     }
 }
@@ -169,7 +197,7 @@ struct SendingTransferAlert: View {
         Color(.systemGroupedBackground).ignoresSafeArea()
         SendingTransferAlert(
             transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: true, progress: 1),
-            onAbort: {}
+            onCancel: {}
         )
     }
 }
@@ -178,8 +206,8 @@ struct SendingTransferAlert: View {
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
         SendingTransferAlert(
-            transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: true, progress: 0.6, failedItems: 2),
-            onAbort: {}
+            transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: true, progress: 0.6, failedItems: 2, canRetry: true),
+            onCancel: {}
         )
     }
 }
@@ -201,7 +229,7 @@ private struct SendingTransferAlertAnimationPreview: View {
                     id: UUID(), totalItems: 5, peerCount: 2,
                     isComplete: isComplete, progress: isComplete ? 1 : 0.65
                 ),
-                onAbort: {}
+                onCancel: {}
             )
         }
         .task {

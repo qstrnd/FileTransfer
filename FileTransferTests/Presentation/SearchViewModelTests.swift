@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 private final class SpyNearbyService: NearbySessionService {
     var delegate: (any NearbySessionServiceDelegate)?
+    var isReceiving = false
 
     private(set) var startCallCount = 0
     private(set) var stopCallCount = 0
@@ -676,6 +677,85 @@ struct SearchViewModelTests {
 
         #expect(vm.peerStates[p] != .connected)
         #expect(toastCenter.shownIDs.contains("disconnectedPeer"))
+    }
+
+    // MARK: - Abandoned incoming transfers
+
+    @Test func transferAbandoned_dropsThePartialBatchAndAppliesDeferredDisconnect() throws {
+        let (vm, _, toastCenter) = makeVMWithToast()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.peerStates[p] = .connecting
+        vm.peerConnected(p)
+
+        let received = FileManager.default.temporaryDirectory.appendingPathComponent("abandon_\(UUID().uuidString).jpg")
+        try Data([1]).write(to: received)
+        vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
+        vm.mediaItemReceived(transferID: "t1", index: 0, totalCount: 3, at: received, kind: .regular, fileName: "a", from: p)
+        vm.peerDisconnected(p)   // deferred while the transfer runs
+
+        vm.transferAbandoned(transferID: "t1", from: p)
+
+        #expect(vm.receivingMediaTransfer == nil)
+        #expect(!FileManager.default.fileExists(atPath: received.path), "the partial item is deleted")
+        #expect(toastCenter.shownIDs.contains("transferAbandoned"))
+        #expect(vm.peerStates[p] != .connected, "the deferred disconnect applies once nothing is arriving")
+    }
+
+    @Test func itemsOfAnAbandonedTransfer_arrivingLate_areIgnored() throws {
+        let (vm, _) = makeVM()
+        let p = peer()
+        vm.transferAbandoned(transferID: "t1", from: p)
+
+        let late = FileManager.default.temporaryDirectory.appendingPathComponent("late_\(UUID().uuidString).pdf")
+        try Data([1]).write(to: late)
+        vm.fileTransferStarted(transferID: "t1", totalCount: 1, from: p)
+        vm.fileItemReceived(transferID: "t1", index: 0, totalCount: 1, at: late, name: "a.pdf", from: p)
+
+        #expect(vm.receivingFileTransfer == nil)
+        #expect(vm.receivedFiles == nil, "a batch the sender gave up on is never shown")
+        #expect(!FileManager.default.fileExists(atPath: late.path))
+    }
+
+    @Test func transferAbandoned_forAnotherTransfer_leavesTheCurrentOneAlone() {
+        let (vm, _, toastCenter) = makeVMWithToast()
+        let p = peer()
+        vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
+
+        vm.transferAbandoned(transferID: "other", from: p)
+
+        #expect(vm.receivingMediaTransfer?.id == "t1")
+        #expect(!toastCenter.shownIDs.contains("transferAbandoned"))
+    }
+
+    @Test func stalledIncomingTransfer_isDroppedAfterTheTimeout() {
+        let (vm, _, toastCenter) = makeVMWithToast()
+        let p = peer()
+        vm.fileTransferStarted(transferID: "t1", totalCount: 2, from: p)
+        let t0 = Date.now
+
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout - 5))
+        #expect(vm.receivingFileTransfer != nil, "the sender may still be retrying")
+
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout + 5))
+        #expect(vm.receivingFileTransfer == nil)
+        #expect(toastCenter.shownIDs.contains("transferAbandoned"))
+    }
+
+    @Test func incomingTransfer_withBytesArriving_isNotDropped() {
+        let (vm, service) = makeVM()
+        vm.mediaTransferStarted(transferID: "t1", totalCount: 1, from: peer())
+        service.isReceiving = true   // one large item still uploading
+        let t0 = Date.now
+
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout + 5))
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout * 2))
+        #expect(vm.receivingMediaTransfer != nil)
+
+        // Bytes stop arriving: the clock starts from the last tick that saw them.
+        service.isReceiving = false
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout * 3 + 1))
+        #expect(vm.receivingMediaTransfer == nil)
     }
 
     @Test func checkKeepalive_stalePongDuringTransfer_doesNotDisconnect() {
