@@ -22,7 +22,7 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 
 4. **Share extension.** "FileTransfer" in the system share sheet sends the selected items to a nearby device. This is the single biggest usage driver for a transfer app. The extension can't hold a Multipeer session itself, so it passes the items to the app through an App Group and opens it at a send screen. Effort: medium to large.
 5. **Trusted devices.** Pair two devices once with a short code shown on both screens. After that, a trusted device connects without a request and its name can't be spoofed. This closes the identity gap in TODO.md (a peer's name and emoji aren't proven) and makes repeat use, the common case, faster. Effort: medium to large (per-device certificates, pairing UI).
-6. **Links and quick resend.** Send a URL that opens in the receiver's browser, which is a frequent want ("open this on my Mac"). Add a "Send to <last device>" shortcut. Effort: small.
+6. ~~**Links and quick resend.** Send a URL that opens in the receiver's browser, which is a frequent want ("open this on my Mac"). Add a "Send to <last device>" shortcut. Effort: small.~~ Done: a lone http(s) URL arrives as a link that opens on the receiver's tap (sent as text, so older versions show text), and the ⋯ menu has "Send to <device>". Checked by unit tests and on two simulators; see TODO.md for the real-device checks.
 7. **Shortcuts and App Intents.** "Send clipboard to …" and "Send latest photo to …" for Shortcuts, Siri and the Action button. Builds on pasteboard sharing and auto-connect. Effort: medium.
 
 ## Later: widen the audience and add convenience
