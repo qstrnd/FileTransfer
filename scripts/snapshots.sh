@@ -39,5 +39,11 @@ TEST_RUNNER_SNAPSHOT_RECORD="$record" xcodebuild test \
   -only-testing:FileTransferTests/ScreenSnapshotTests \
   CODE_SIGNING_ALLOWED=NO > build/snapshots.log 2>&1
 code=$?
+# A skipped suite still says TEST SUCCEEDED. Skipping means the simulator
+# isn't the pinned one (wrong name or iOS version), so nothing was compared.
+if grep -q "Test case 'ScreenSnapshotTests/.*' skipped" build/snapshots.log; then
+  echo "error: the snapshot tests were skipped: \"$name\" must run iOS 27.3 (see SnapshotDevice in ScreenSnapshotTests.swift)." >&2
+  exit 1
+fi
 grep -E " error:|✘|failed after|recorded|TEST (SUCCEEDED|FAILED)" build/snapshots.log | tail -40
 exit $code
