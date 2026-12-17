@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import Observation
 import SwiftData
 
 /// Everything one scenario runs on: the scripted device service, an in-memory
@@ -10,6 +11,7 @@ import SwiftData
 /// Shared by the app (`-FTScenario`, for UI tests and App Store screenshots)
 /// and by the unit-test snapshot suite, so both show exactly the same states.
 @MainActor
+@Observable
 final class ScenarioWorld {
     let scenario: AppScenario
     let service: ScenarioNearbyService
@@ -22,6 +24,7 @@ final class ScenarioWorld {
     /// so the user's real settings never leak in or get changed.
     let settingsDefaults: UserDefaults
     /// True once the script has played and the screen shows its final state.
+    /// Onboarding has no script, so it's settled from the start.
     private(set) var isSettled = false
 
     init(scenario: AppScenario) {
@@ -37,6 +40,7 @@ final class ScenarioWorld {
         UserDefaults().removePersistentDomain(forName: suite)
         settingsDefaults = UserDefaults(suiteName: suite)!
         seedHistory()
+        isSettled = scenario.me == nil
     }
 
     func makeSearchViewModel(emoji: String, name: String, onBack: @escaping () -> Void) -> SearchViewModel {
