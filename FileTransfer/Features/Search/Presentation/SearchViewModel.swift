@@ -47,6 +47,11 @@ final class SearchViewModel {
     /// Incoming batches the sender gave up on. Items of them that still
     /// arrive (an upload that finished as the cancel went out) are dropped.
     private var abandonedTransferIDs: Set<String> = []
+    /// Last time anything of an incoming batch arrived, or bytes were arriving.
+    private var lastReceiveActivity: Date?
+    /// An unfinished incoming batch with nothing arriving for this long is
+    /// dropped. Longer than the sender's HTTP retries (about 100 s at worst).
+    nonisolated static let receiveStallTimeout: TimeInterval = 120
     /// Live transfer history — reads directly from the @Observable store.
     var transferHistory: [TransferRecord] { historyStore.records }
 
@@ -362,6 +367,9 @@ final class SearchViewModel {
         presence.reset()
         service.stop()
         service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
+        // handleBackground stopped it; without this, connected devices were
+        // never pinged again after the first trip to the background.
+        startKeepalive()
         startPresenceSweep()
         checkLocalNetworkAccess()
     }
@@ -618,6 +626,7 @@ final class SearchViewModel {
 
     // Internal so tests can inject a specific timestamp without waiting real time.
     func checkKeepalive(now: Date) {
+        dropStalledReception(now: now)
         flushPendingDisconnects()
         for peer in connectedPeers {
             // Session already dropped, disconnect deferred until the transfer
@@ -965,6 +974,7 @@ extension SearchViewModel: PeerSessionEvents {
     func mediaTransferStarted(transferID: String, totalCount: Int, from peer: Peer) {
         guard receivingMediaTransfer?.id != transferID,
               !abandonedTransferIDs.contains(transferID) else { return }
+        lastReceiveActivity = .now
         receivingMediaTransfer = IncomingMediaTransfer(
             id: transferID, senderName: peer.displayName, totalCount: totalCount
         )
@@ -1010,6 +1020,7 @@ extension SearchViewModel: PeerSessionEvents {
             try? FileManager.default.removeItem(at: url)
             return
         }
+        lastReceiveActivity = .now
         if receivingMediaTransfer == nil || receivingMediaTransfer?.id != transferID {
             receivingMediaTransfer = IncomingMediaTransfer(
                 id: transferID, senderName: peer.displayName, totalCount: totalCount
@@ -1057,6 +1068,7 @@ extension SearchViewModel: PeerSessionEvents {
     func fileTransferStarted(transferID: String, totalCount: Int, from peer: Peer) {
         guard receivingFileTransfer?.id != transferID,
               !abandonedTransferIDs.contains(transferID) else { return }
+        lastReceiveActivity = .now
         receivingFileTransfer = IncomingFileTransfer(
             id: transferID, senderName: peer.displayName, totalCount: totalCount
         )
@@ -1071,6 +1083,7 @@ extension SearchViewModel: PeerSessionEvents {
             try? FileManager.default.removeItem(at: url)
             return
         }
+        lastReceiveActivity = .now
         if receivingFileTransfer == nil || receivingFileTransfer?.id != transferID {
             receivingFileTransfer = IncomingFileTransfer(
                 id: transferID, senderName: peer.displayName, totalCount: totalCount
@@ -1110,6 +1123,25 @@ extension SearchViewModel: PeerSessionEvents {
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             ))
         }
+    }
+
+    /// Drops an unfinished incoming batch nothing has arrived for in
+    /// `receiveStallTimeout`. Covers a sender that gave up while its
+    /// "abandoned" message couldn't reach us, e.g. while we were suspended.
+    func dropStalledReception(now: Date) {
+        let pending: (id: String, sender: String)? =
+            if let media = receivingMediaTransfer, !media.isComplete { (media.id, media.senderName) }
+            else if let files = receivingFileTransfer, !files.isComplete { (files.id, files.senderName) }
+            else { nil }
+        guard let pending else { return }
+        if service.isReceiving || lastReceiveActivity == nil {
+            lastReceiveActivity = now
+            return
+        }
+        guard let last = lastReceiveActivity, now.timeIntervalSince(last) > Self.receiveStallTimeout else { return }
+        log.warning("incoming transfer \(pending.id, privacy: .public) stalled — dropping it")
+        lastReceiveActivity = nil
+        transferAbandoned(transferID: pending.id, from: Peer(displayName: pending.sender))
     }
 
     func transferAbandoned(transferID: String, from peer: Peer) {

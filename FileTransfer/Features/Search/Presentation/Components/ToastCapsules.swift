@@ -72,11 +72,9 @@ struct ReceivingToastCapsule: View {
                     Text("\(progress.senderName) · \(progress.receivedCount) of \(progress.totalCount)")
                         .font(.subheadline.weight(.semibold))
                 }
-                // The receiver runs a foreground server without background
-                // continuation — leaving the app cancels the reception.
-                if !TransferFeatureFlags.backgroundTransferAndLiveActivity {
-                    KeepAppOpenHint(compact: true)
-                }
+                // Even with background transfers on, iOS suspends the receiver
+                // about 30 s after it leaves the app, and its server with it.
+                KeepAppOpenHint(compact: true)
             }
         }
     }

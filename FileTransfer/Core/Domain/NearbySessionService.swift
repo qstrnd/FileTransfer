@@ -54,6 +54,8 @@ extension NearbySessionServiceDelegate {
 @MainActor
 protocol NearbySessionService: AnyObject {
     var delegate: (any NearbySessionServiceDelegate)? { get set }
+    /// True while bytes of an incoming item are arriving on any transport.
+    var isReceiving: Bool { get }
     func start(displayName: String, deviceID: UUID)
     func stop()
     func connect(to peer: Peer, isReconnect: Bool)
@@ -77,6 +79,7 @@ protocol NearbySessionService: AnyObject {
 }
 
 extension NearbySessionService {
+    var isReceiving: Bool { false }
     func disconnect(from peer: Peer) {}
     func refreshDiscovery() {}
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }

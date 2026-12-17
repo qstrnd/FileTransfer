@@ -8,6 +8,7 @@ import SwiftUI
 @MainActor
 private final class SpyNearbyService: NearbySessionService {
     var delegate: (any NearbySessionServiceDelegate)?
+    var isReceiving = false
 
     private(set) var startCallCount = 0
     private(set) var stopCallCount = 0
@@ -725,6 +726,36 @@ struct SearchViewModelTests {
 
         #expect(vm.receivingMediaTransfer?.id == "t1")
         #expect(!toastCenter.shownIDs.contains("transferAbandoned"))
+    }
+
+    @Test func stalledIncomingTransfer_isDroppedAfterTheTimeout() {
+        let (vm, _, toastCenter) = makeVMWithToast()
+        let p = peer()
+        vm.fileTransferStarted(transferID: "t1", totalCount: 2, from: p)
+        let t0 = Date.now
+
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout - 5))
+        #expect(vm.receivingFileTransfer != nil, "the sender may still be retrying")
+
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout + 5))
+        #expect(vm.receivingFileTransfer == nil)
+        #expect(toastCenter.shownIDs.contains("transferAbandoned"))
+    }
+
+    @Test func incomingTransfer_withBytesArriving_isNotDropped() {
+        let (vm, service) = makeVM()
+        vm.mediaTransferStarted(transferID: "t1", totalCount: 1, from: peer())
+        service.isReceiving = true   // one large item still uploading
+        let t0 = Date.now
+
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout + 5))
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout * 2))
+        #expect(vm.receivingMediaTransfer != nil)
+
+        // Bytes stop arriving: the clock starts from the last tick that saw them.
+        service.isReceiving = false
+        vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout * 3 + 1))
+        #expect(vm.receivingMediaTransfer == nil)
     }
 
     @Test func checkKeepalive_stalePongDuringTransfer_doesNotDisconnect() {

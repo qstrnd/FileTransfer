@@ -171,6 +171,10 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     nonisolated private static let contactMagic: [UInt8] = [0xFF, 0x63, 0x74]  // 'c','t'
     nonisolated private static let pingMagic:    [UInt8] = [0xFF, 0x70, 0x69]  // 'p','i'
     nonisolated private static let pongMagic:    [UInt8] = [0xFF, 0x70, 0x6F]  // 'p','o'
+    /// Resources being received right now, across all sessions.
+    private var resourcesInFlight = 0
+    var isReceiving: Bool { resourcesInFlight > 0 }
+
     nonisolated private static let tokenMagic:   [UInt8] = [0xFF, 0x74, 0x6B]  // 't','k'
     /// Followed by a transferID: the sender gave up on that batch. Older
     /// versions ignore it (0xFF makes it invalid UTF-8, so not a text message).
@@ -363,6 +367,7 @@ extension MultipeerNearbyService: MCSessionDelegate {
     nonisolated func session(_ session: MCSession, didReceive stream: InputStream, withName streamName: String, fromPeer peerID: MCPeerID) {}
 
     nonisolated func session(_ session: MCSession, didStartReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, with progress: Progress) {
+        Task { @MainActor [weak self] in self?.resourcesInFlight += 1 }
         let peer = registry.peer(for: peerID)
         if let resource = MediaTransferResource(parsing: resourceName),
            resource.index == 0, resource.kind != .livePhotoVideo {
@@ -383,6 +388,10 @@ extension MultipeerNearbyService: MCSessionDelegate {
     }
 
     nonisolated func session(_ session: MCSession, didFinishReceivingResourceWithName resourceName: String, fromPeer peerID: MCPeerID, at localURL: URL?, withError error: Error?) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            resourcesInFlight = max(0, resourcesInFlight - 1)
+        }
         guard let localURL, error == nil else { return }
         let peer = registry.peer(for: peerID)
 

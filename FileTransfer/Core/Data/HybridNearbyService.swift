@@ -134,6 +134,8 @@ final class HybridNearbyService: NearbySessionService {
     /// even after the process suspends.
     func refreshDiscovery() { mpc.refreshDiscovery() }
 
+    var isReceiving: Bool { server.activeReceptionCount > 0 || mpc.isReceiving }
+
     func stop() {
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.activeReceptionCount > 0)
