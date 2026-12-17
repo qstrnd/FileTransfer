@@ -13,8 +13,8 @@ Items at the top make the core dependable or put it where people already share. 
 Nothing below matters if a transfer fails. These close the known gaps.
 
 1. **Verify on real devices and fix what breaks.** Mac ↔ iOS transfers failed before the per-peer sessions change. Three-peer behavior and connection speed have only been checked on simulators, and so has the peer-list sweep for apps that leave without a "lost" event. Effort: small to medium, depending on what turns up. (See TODO.md.)
-2. **Background transfers and Live Activity.** The most common way to break a big video transfer is switching apps. The code exists behind `backgroundTransferAndLiveActivity`; it needs stabilizing and real-device testing, then the flag turned on. Effort: medium, mostly testing.
-3. **Cancel and retry.** Today a send can't be stopped, and a partial failure only says "Failed to send N items". Add Cancel to the sending alert and Retry for the failed items. Effort: small to medium; the HTTP sender already retries internally.
+2. ~~**Background transfers and Live Activity.** The most common way to break a big video transfer is switching apps. The code exists behind `backgroundTransferAndLiveActivity`; it needs stabilizing and real-device testing, then the flag turned on. Effort: medium, mostly testing.~~ Done: the flag is on, and a stalled reception is dropped after 2 minutes. Checked by unit tests only; the two-device test is in [docs/testing/cancel-retry-background.md](docs/testing/cancel-retry-background.md).
+3. ~~**Cancel and retry.** Today a send can't be stopped, and a partial failure only says "Failed to send N items". Add Cancel to the sending alert and Retry for the failed items. Effort: small to medium; the HTTP sender already retries internally.~~ Done: Cancel stops the transfer and tells the receiver; a failed send offers Retry for the devices it failed for. Same test status as item 2.
 
 ## Next: share from where people already are
 
