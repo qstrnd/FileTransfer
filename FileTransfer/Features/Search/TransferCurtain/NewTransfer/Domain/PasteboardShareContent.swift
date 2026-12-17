@@ -24,13 +24,13 @@ enum PasteboardShareContent: Identifiable, Equatable {
         }
     }
 
-    /// Temp file URLs backing this content, so they can be cleaned up on cancel.
     /// Classifies pasted text: a lone web URL becomes a link.
     static func fromText(_ text: String) -> PasteboardShareContent {
         if let url = SharedLink.url(in: text) { return .link(url) }
         return .text(text)
     }
 
+    /// Temp file URLs backing this content, so they can be cleaned up on cancel.
     var temporaryURLs: [URL] {
         switch self {
         case .text, .link:       []

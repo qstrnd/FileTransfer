@@ -531,6 +531,10 @@ final class SearchViewModel {
             // accepts on its own when its auto-connect is on.
             manuallyDisconnectedPeers.remove(peer.id)
             initiateConnect(to: peer, isReconnect: true)
+            // No "is connected" / "Connections are restored" toast: the
+            // what-to-send dialog that follows is the confirmation.
+            reconnectingPeers.remove(peer.id)
+            recentlyLaunchedPeers.remove(peer.id)
         case .waitForConnection:
             break
         }

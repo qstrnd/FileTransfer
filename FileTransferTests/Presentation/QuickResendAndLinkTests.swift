@@ -182,6 +182,21 @@ struct QuickResendAndLinkTests {
         #expect(h.vm.quickSendPeer == fox)
     }
 
+    @Test func quickResendConnection_showsNoReconnectToast() {
+        let history = InMemoryConnectionHistoryStore()
+        let fox = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        history.recordSend(to: [fox])
+        let h = makeHarness(history: history)
+        h.vm.peerDiscovered(fox)
+
+        h.vm.quickResend()
+        h.vm.peerConnected(fox)
+
+        #expect(h.vm.quickSendPeer == fox)
+        #expect(!h.toasts.shownIDs.contains("reconnectedPeer"))
+        #expect(!h.toasts.shownIDs.contains("connectionsRestored"))
+    }
+
     @Test func declinedConnection_neverAsksWhatToSend() {
         let history = InMemoryConnectionHistoryStore()
         let fox = Peer(displayName: "🦊 Fox", deviceID: UUID())
