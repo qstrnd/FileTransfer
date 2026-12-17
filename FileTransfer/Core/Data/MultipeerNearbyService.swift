@@ -70,7 +70,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         browser?.stopBrowsingForPeers()
         sessions.values.forEach { $0.disconnect() }
         sessions = [:]
-        advertiser = nil; browser = nil; myPeerID = nil
+        advertiser = nil; browser = nil; retiredBrowser = nil; myPeerID = nil
         invitationHandlers.values.forEach { $0.respond(false, nil) }
         invitationHandlers = [:]
         pendingInviterIDs = [:]
@@ -81,12 +81,29 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     /// Restarts browsing: MPC then reports `foundPeer` again for every peer
     /// still advertising. Sessions belong to the session objects, not the
     /// browser, so connected peers stay connected.
+    ///
+    /// A fresh browser replaces the old one rather than restarting it.
+    /// Calling `stopBrowsingForPeers()` then `startBrowsingForPeers()` on the
+    /// same browser crashed the app every few minutes with another device
+    /// nearby (EXC_BREAKPOINT in CFNetwork's `_BrowserCancel`, a fraction of a
+    /// second after the restart), with or without a pause between the two.
+    /// The stopped browser is kept alive until the next rescan so its
+    /// asynchronous shutdown never runs against a freed object.
     func refreshDiscovery() {
-        guard let browser else { return }
-        MultipeerNearbyService.log.debug("refreshDiscovery — restarting browser")
-        browser.stopBrowsingForPeers()
-        browser.startBrowsingForPeers()
+        guard let old = browser, let myPeerID else { return }
+        MultipeerNearbyService.log.debug("refreshDiscovery — replacing browser")
+        old.delegate = nil
+        old.stopBrowsingForPeers()
+        retiredBrowser = old
+
+        let fresh = MCNearbyServiceBrowser(peer: myPeerID, serviceType: Self.serviceType)
+        fresh.delegate = self
+        fresh.startBrowsingForPeers()
+        browser = fresh
     }
+
+    /// The browser the last rescan replaced; see `refreshDiscovery`.
+    private var retiredBrowser: MCNearbyServiceBrowser?
 
     /// Replaces any existing session for `peerID` with a fresh one. A stale
     /// session's late `.notConnected` is filtered out by identity in the
