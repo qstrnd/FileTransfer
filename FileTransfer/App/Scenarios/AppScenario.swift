@@ -67,7 +67,13 @@ nonisolated struct AppScenario: Sendable {
 
     /// The scenario named by the `-FTScenario` launch argument, if any.
     static func fromLaunchArguments(_ defaults: UserDefaults = .standard) -> AppScenario? {
-        guard let raw = defaults.string(forKey: "FTScenario"), let id = ID(rawValue: raw) else { return nil }
+        guard let raw = defaults.string(forKey: "FTScenario") else { return nil }
+        // A typo must not quietly start the live app (network, StoreKit,
+        // the user's data) in a test or screenshot run.
+        guard let id = ID(rawValue: raw) else {
+            let known = ID.allCases.map(\.rawValue).joined(separator: ", ")
+            fatalError("Unknown scenario '\(raw)'. Known: \(known)")
+        }
         return AppScenario(id: id)
     }
 

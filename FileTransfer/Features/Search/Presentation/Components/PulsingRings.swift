@@ -15,7 +15,7 @@ struct PulsingRings: View {
             ForEach(0..<3, id: \.self) { i in
                 let progress = 0.25 + Double(i) * 0.3
                 Circle()
-                    .fill(Color(red: 0.53, green: 0.71, blue: 0.96).opacity(0.25))
+                    .fill(Color.searchPulseRing.opacity(0.25))
                     .frame(width: diameter, height: diameter)
                     .scaleEffect(1 + 1.7 * progress)
                     .opacity(1 - progress)
@@ -27,7 +27,7 @@ struct PulsingRings: View {
         ZStack {
             ForEach(0..<3, id: \.self) { i in
                 Circle()
-                    .fill(Color(red: 0.53, green: 0.71, blue: 0.96).opacity(0.25))
+                    .fill(Color.searchPulseRing.opacity(0.25))
                     .frame(width: diameter, height: diameter)
                     .scaleEffect(animating ? 2.7 : 1)
                     .opacity(animating ? 0 : 1)

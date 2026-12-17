@@ -34,6 +34,13 @@ struct ScreenSnapshotTests {
         fileID: StaticString = #fileID, filePath: StaticString = #filePath,
         testName: String = #function, line: UInt = #line, column: UInt = #column
     ) async throws {
+        // Scenario history reaches 95 minutes back and the screen groups it
+        // by day; shortly after midnight part of it would show as Yesterday.
+        let minutesSinceMidnight = Calendar.current.dateComponents([.hour, .minute], from: .now)
+        try #require(
+            (minutesSinceMidnight.hour ?? 0) * 60 + (minutesSinceMidnight.minute ?? 0) >= 120,
+            "Snapshots can't be compared between 00:00 and 02:00: the scenario history would cross midnight"
+        )
         let scene = try #require(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
             "The test host has no window scene"
