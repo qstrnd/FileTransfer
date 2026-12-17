@@ -27,12 +27,15 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
 - Progress shows per item and in bytes. If some items fail, the app says how many.
+- **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
+- **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).
 - Large transfers go over a local HTTP connection between the devices, with retries, and fall back to Multipeer Connectivity when that isn't available. Every upload needs a token from the encrypted session, and received file names are sanitized.
 
 **Receiving**
 - An alert shows who sent what, with previews of photos, videos and documents (a strip with "Show all" for large batches).
 - Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
 - A toggle in the alert decides whether this transfer is kept in history.
+- If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
 
 **Transfer history**
 - The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with thumbnails, document previews and the devices involved.
@@ -67,9 +70,8 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 ### Built but switched off
 
-These are in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
+This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
 
-- **Background transfers and Live Activity**: transfers keep running when the app is in the background, with progress on the Lock Screen and in the Dynamic Island. Off while it's stabilized; until then the app holds a connection for 5 seconds after backgrounding if a send is in flight, and asks people to keep it open.
 - **Contact sharing**: suspended and no longer supported.
 
 ## Development
