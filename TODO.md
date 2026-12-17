@@ -27,6 +27,6 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 
 ## Ads / purchase (#10)
 
-- Create the `com.qstrnd.FileTransfer.removeAds` non-consumable in App Store Connect.
+- ~~Create the `com.qstrnd.FileTransfer.removeAds` non-consumable in App Store Connect.~~ Done 2026-12-17: $1.99, Family Sharing on, 11 languages, all countries, review screenshot uploaded. It's Ready to Submit; add it to version 1.0's In-App Purchases section when that version goes to review.
 - For local testing, select `FileTransfer.storekit` (repo root) under Edit Scheme → Run → Options → StoreKit Configuration.
 - The banner is a placeholder. Replace `AdBannerView.placeholder` with an ad SDK view if you add one. With an ad network you also need ATT and a privacy manifest.
