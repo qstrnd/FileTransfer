@@ -305,15 +305,19 @@ extension TransferCurtainViewController {
         ])
 
         // Sheet horizontal placement: full-width on iPhone, centred+capped on iPad.
+        // Full width means the safe area's width: a screen with a side column
+        // (iPhone Duo's outer screen keeps its camera and status there) must
+        // not have the sheet run underneath it. Other iPhones have no side
+        // insets in portrait, so the sheet still spans the screen.
         if let maxWidth = maxSheetWidth {
             NSLayoutConstraint.activate([
-                sheetView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+                sheetView.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
                 sheetView.widthAnchor.constraint(equalToConstant: maxWidth),
             ])
         } else {
             NSLayoutConstraint.activate([
-                sheetView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-                sheetView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+                sheetView.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+                sheetView.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
             ])
         }
 
