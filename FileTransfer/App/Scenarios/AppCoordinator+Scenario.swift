@@ -1,0 +1,27 @@
+#if DEBUG
+import Foundation
+
+extension AppCoordinator {
+    /// The app wired to a scenario instead of the network, StoreKit and the
+    /// user's saved data. The Search screen plays the scenario's script as
+    /// soon as it starts.
+    convenience init(scenario: AppScenario) {
+        let world = ScenarioWorld(scenario: scenario)
+        self.init(
+            service: world.service,
+            connectionHistory: world.connectionHistory,
+            profileStore: world.profileStore,
+            historyStore: world.historyStore,
+            adBanner: world.adBanner,
+            searchViewModelFactory: { emoji, name, onBack in
+                let viewModel = world.makeSearchViewModel(emoji: emoji, name: name, onBack: onBack)
+                Task { await world.play(on: viewModel) }
+                return viewModel
+            }
+        )
+        self.scenarioWorld = world
+        let device = scenario.device
+        onboardingDeviceInfo = { DeviceInfo.Identity(emoji: device.emoji, name: device.name) }
+    }
+}
+#endif

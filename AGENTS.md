@@ -307,6 +307,8 @@ Commit after each self-contained, green-building change. Never commit a broken b
 ## Tests & CI
 
 - **Run `scripts/test.sh` before opening or updating a pull request**, and only push when it ends with `TEST SUCCEEDED`. It runs `FileTransferTests` on a local iPhone simulator (about a minute), the same target CI runs. The full log is in `build/test.log`. Say in the PR that the local run passed.
+- **Run `scripts/snapshots.sh` when a change touches anything on screen**, and say in the PR whether it passed. It compares every scenario (see `App/Scenarios/`) with reference images, on the pinned "FileTransfer Snapshots" simulator only; CI skips them, so this local run is their only check. When a difference is intended, re-record with `scripts/snapshots.sh --record`, look at the changed images, and commit them with the change. A new screen state gets a new `AppScenario.ID` case, which adds a snapshot automatically.
+- **Scenario code stays Debug-only** (`#if DEBUG`): a Release build must never be able to start on scripted devices.
 - **CI (`.github/workflows/tests.yml`) must be green before merging.** Check the result (`gh pr checks <n>` says `pass`). A PR is never merged on a pending or failed check.
 - **Tell infrastructure failures from test failures** before acting on a red check:
   - *No runner* (annotation "The job was not acquired by Runner…", about 15 min, no test output): GitHub's macOS runners were out of capacity. Re-run it (`gh run rerun <id>`). If the re-run also gets no runner, the PR may be merged on the local green run; state that in a PR comment.

@@ -1,0 +1,173 @@
+#if DEBUG
+import Foundation
+import SwiftData
+
+/// Everything one scenario runs on: the scripted device service, an in-memory
+/// history seeded with sample transfers, and quiet stand-ins for haptics,
+/// network checks and the ad store. Builds the Search screen's view model and
+/// then plays the scenario's script on it.
+///
+/// Shared by the app (`-FTScenario`, for UI tests and App Store screenshots)
+/// and by the unit-test snapshot suite, so both show exactly the same states.
+@MainActor
+final class ScenarioWorld {
+    let scenario: AppScenario
+    let service: ScenarioNearbyService
+    let historyStore: TransferHistoryStore
+    let connectionHistory = InMemoryConnectionHistoryStore()
+    let profileStore: ScenarioProfileStore
+    /// No banner: screenshots and snapshots show the app without ads.
+    let adBanner = AdBannerViewModel(gate: ScenarioAdRemovalGate())
+    /// Settings (retention, auto-connect) in their own suite, reset each run,
+    /// so the user's real settings never leak in or get changed.
+    let settingsDefaults: UserDefaults
+    /// True once the script has played and the screen shows its final state.
+    private(set) var isSettled = false
+
+    init(scenario: AppScenario) {
+        self.scenario = scenario
+        service = ScenarioNearbyService(scenario: scenario)
+        let container = try! ModelContainer(
+            for: TransferItem.self,
+            configurations: ModelConfiguration(isStoredInMemoryOnly: true)
+        )
+        historyStore = TransferHistoryStore(context: ModelContext(container))
+        profileStore = ScenarioProfileStore(profile: scenario.me.map { UserProfile(emoji: $0.emoji, name: $0.name) })
+        let suite = "FileTransfer.Scenario"
+        UserDefaults().removePersistentDomain(forName: suite)
+        settingsDefaults = UserDefaults(suiteName: suite)!
+        seedHistory()
+    }
+
+    func makeSearchViewModel(emoji: String, name: String, onBack: @escaping () -> Void) -> SearchViewModel {
+        SearchViewModel(
+            emoji: emoji,
+            name: name,
+            deviceID: UUID(uuidString: "5CE2A210-0000-4000-8000-000000000000")!,
+            service: service,
+            localNetworkAccessGate: ScenarioLocalNetworkAccessGate(),
+            networkPathMonitor: ScenarioNetworkPathMonitor(),
+            connectionHistory: connectionHistory,
+            historyStore: historyStore,
+            haptics: ScenarioHaptics(),
+            settingsDefaults: settingsDefaults,
+            onBack: onBack
+        )
+    }
+
+    /// Plays the script once the screen has started its session: connects
+    /// the scenario's devices, then runs its events.
+    func play(on viewModel: SearchViewModel) async {
+        await service.waitUntilStarted()
+        let peers = scenario.peers
+        for index in scenario.connected {
+            viewModel.connect(to: peers[index])
+        }
+        await waitUntil { viewModel.connectedPeers.count >= self.scenario.connected.count }
+
+        for event in scenario.events {
+            switch event {
+            case .message(let from, let text):
+                service.deliverMessage(text, from: peers[from])
+            case .photos(let from, let count):
+                let folder = ScenarioFiles.folder("incoming")
+                service.deliverPhotos(ScenarioFiles.photos(count, in: folder, startingAt: 2), from: peers[from])
+            case .invitation(let from):
+                service.deliverInvitation(from: peers[from])
+            case .sendPhotos(let count):
+                let folder = ScenarioFiles.folder("outgoing")
+                let items = ScenarioFiles.photos(count, in: folder).map {
+                    MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: $0.deletingPathExtension().lastPathComponent)
+                }
+                viewModel.sendMedia(items)
+            }
+        }
+        isSettled = true
+    }
+
+    /// Yields until `condition` holds, for at most `maxPolls` short sleeps.
+    /// Counts polls rather than measuring time (see AGENTS.md, Tests & CI).
+    private func waitUntil(maxPolls: Int = 300, _ condition: () -> Bool) async {
+        var polls = 0
+        while !condition(), polls < maxPolls {
+            polls += 1
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    // MARK: - History
+
+    private func seedHistory() {
+        guard !scenario.history.isEmpty else { return }
+        let folder = ScenarioFiles.folder("history")
+        var photoIndex = 0
+        // Oldest first: the store lists the newest on top.
+        for seed in scenario.history.sorted(by: { $0.minutesAgo > $1.minutesAgo }) {
+            let peer = scenario.peers[seed.peer]
+            let date = Date.now.addingTimeInterval(-Double(seed.minutesAgo) * 60)
+            let record: TransferRecord
+            switch seed.kind {
+            case .text(let text):
+                record = TransferRecord(peers: [peer], date: date, direction: seed.direction, type: .text, detail: text)
+            case .photos(let count):
+                let urls = ScenarioFiles.photos(count, in: folder, startingAt: photoIndex)
+                photoIndex += count
+                record = TransferRecord(
+                    peers: [peer], date: date, direction: seed.direction, type: .photo,
+                    detail: String(localized: "\(count) photos"), attachmentURLs: urls,
+                    fileBytes: Self.bytes(of: urls)
+                )
+            case .file(let name):
+                let url = ScenarioFiles.document(named: name, in: folder)
+                record = TransferRecord(
+                    peers: [peer], date: date, direction: seed.direction, type: .file,
+                    detail: name, attachmentURLs: [url], fileBytes: Self.bytes(of: [url])
+                )
+            }
+            historyStore.add(record)
+        }
+    }
+
+    private static func bytes(of urls: [URL]) -> Int64 {
+        urls.reduce(0) { sum, url in
+            sum + Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+        }
+    }
+}
+
+// MARK: - Quiet stand-ins
+
+final class ScenarioProfileStore: UserProfileStore {
+    private(set) var savedProfile: UserProfile?
+    init(profile: UserProfile?) { savedProfile = profile }
+    func save(_ profile: UserProfile) { savedProfile = profile }
+}
+
+/// Local network access is always granted, so no warning banner shows.
+final class ScenarioLocalNetworkAccessGate: LocalNetworkAccessGate {
+    func check(timeout: TimeInterval, onResult: @escaping (Bool) -> Void) { onResult(true) }
+    func stop() {}
+}
+
+final class ScenarioNetworkPathMonitor: NetworkPathMonitoring {
+    var onChange: (() -> Void)?
+    func start() {}
+    func stop() {}
+}
+
+final class ScenarioHaptics: HapticsGate {
+    func light() {}
+    func heavy() {}
+    func success() {}
+    func warning() {}
+}
+
+/// Already ad-free, so the banner stays hidden and StoreKit is never asked.
+nonisolated struct ScenarioAdRemovalGate: AdRemovalGate {
+    func isAdFree() async -> Bool { true }
+    func displayPrice() async -> String? { nil }
+    func purchase() async throws(AdRemovalError) -> Bool { false }
+    func restore() async -> Bool { true }
+    func entitlementUpdates() -> AsyncStream<Bool> { AsyncStream { $0.finish() } }
+}
+#endif
