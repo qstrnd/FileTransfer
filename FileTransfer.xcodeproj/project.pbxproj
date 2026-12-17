@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		5A9500000000000000000003 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9500000000000000000002 /* SnapshotTesting */; };
 		AF17DEC0DE0000000000000C /* TransferWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF17DEC0DE00000000000001 /* TransferWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DE71CE0000000000000003 /* DeviceKit in Frameworks */ = {isa = PBXBuildFile; productRef = DE71CE0000000000000002 /* DeviceKit */; };
 		5E4AEE7E0000000000000002 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E4AEE7E0000000000000001 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -150,6 +151,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A9500000000000000000003 /* SnapshotTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -252,6 +254,7 @@
 			);
 			name = FileTransferTests;
 			packageProductDependencies = (
+				5A9500000000000000000002 /* SnapshotTesting */,
 			);
 			productName = FileTransferTests;
 			productReference = A1628F2E2FE9C5CC00A4A1D3 /* FileTransferTests.xctest */;
@@ -370,6 +373,7 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */,
+				5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1628F1E2FE9C5CA00A4A1D3 /* Products */;
@@ -947,6 +951,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/pointfreeco/swift-snapshot-testing";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.19.7;
+			};
+		};
 		DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/devicekit/DeviceKit.git";
@@ -958,6 +970,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		5A9500000000000000000002 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
 		DE71CE0000000000000002 /* DeviceKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */;

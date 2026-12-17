@@ -10,8 +10,19 @@ struct OnboardingView: View {
     /// and the emoji bounce are shown. False when re-editing an existing profile.
     private let isFirstLaunch: Bool
 
-    init(onProceed: @escaping (String, String) -> Void, namespace: Namespace.ID, initialProfile: UserProfile? = nil) {
-        _viewModel = State(initialValue: OnboardingViewModel(onProceed: onProceed, initialProfile: initialProfile))
+    /// - Parameter deviceInfo: The device's own name and emoji, offered as
+    ///   the default profile. Nil reads them from the device.
+    init(
+        onProceed: @escaping (String, String) -> Void,
+        namespace: Namespace.ID,
+        initialProfile: UserProfile? = nil,
+        deviceInfo: (() -> DeviceInfo.Identity)? = nil
+    ) {
+        _viewModel = State(initialValue: OnboardingViewModel(
+            onProceed: onProceed,
+            initialProfile: initialProfile,
+            deviceInfo: deviceInfo ?? { DeviceInfo.current() }
+        ))
         self.namespace = namespace
         self.isFirstLaunch = initialProfile == nil
     }
