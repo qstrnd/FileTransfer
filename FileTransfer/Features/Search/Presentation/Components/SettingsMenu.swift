@@ -9,6 +9,10 @@ struct SettingsMenu: View {
     @Bindable var viewModel: SettingsMenuViewModel
     var onUpdateProfile: () -> Void
     var onSendLogs: () -> Void = {}
+    /// Display name ("🦊 Clever Fox") of the device something was last sent
+    /// to. Shows "Send to <name>" at the top when set.
+    var lastRecipientName: String? = nil
+    var onQuickResend: () -> Void = {}
     /// Shown as "Restore Purchases" when set.
     var onRestorePurchases: (() -> Void)? = nil
     /// Inset from the top-trailing corner it is placed in. Off when the
@@ -17,6 +21,14 @@ struct SettingsMenu: View {
 
     var body: some View {
         Menu {
+            if let lastRecipientName {
+                Section {
+                    Button(
+                        String(localized: "Send to \(lastRecipientName)", comment: "Sends to the device something was last sent to; followed by its emoji and name"),
+                        systemImage: "arrow.uturn.forward"
+                    ) { onQuickResend() }
+                }
+            }
             Button("Update Profile") { onUpdateProfile() }
             Toggle("Auto-connect On Startup", isOn: $viewModel.autoConnectOnStartup)
             Button("Send Logs…", systemImage: "doc.text.magnifyingglass") { onSendLogs() }

@@ -13,6 +13,9 @@ struct SearchView: View {
     @State private var showTextShare = false
     @State private var showMediaPicker = false
     @State private var showContactPicker = false
+    /// The only device the open picker sends to, when it was opened from
+    /// "Send to <last device>". Nil (every connected device) otherwise.
+    @State private var quickSendTarget: Peer?
     @State private var didBackground = false
     @State private var isDropTargeted = false
     /// Height of screen bottom the collapsed portrait curtain covers, ad banner
@@ -68,7 +71,9 @@ struct SearchView: View {
                 onCopied: {
                     HapticFeedbackService.shared.light()
                     ToastCenter.shared.show { CopiedToast() }
-                }
+                },
+                onOpenLink: { viewModel.openLink($0) },
+                onShareLink: { viewModel.shareLink($0) }
             ),
             isVisible: viewModel.receivedMessage != nil,
             isInteractive: true,
@@ -163,34 +168,49 @@ struct SearchView: View {
             isInteractive: true,
             hideDelay: 0.2
         ))
-        .sheet(isPresented: $showTextShare) {
+        .sheet(isPresented: $showTextShare, onDismiss: { quickSendTarget = nil }) {
             TextShareView(
-                onSend: { text in
+                onSend: { [quickSendTarget] text in
                     HapticFeedbackService.shared.light()
-                    viewModel.sendText(text)
+                    viewModel.sendText(text, to: quickSendTarget)
                     showTextShare = false
                 },
                 onCancel: { showTextShare = false },
                 hasConnections: !viewModel.connectedPeers.isEmpty
             )
         }
-        .fullScreenCover(isPresented: $showMediaPicker) {
+        .fullScreenCover(isPresented: $showMediaPicker, onDismiss: { quickSendTarget = nil }) {
             MediaPickerView(
-                onComplete: { items in
+                onComplete: { [quickSendTarget] items in
                     showMediaPicker = false
-                    viewModel.sendMedia(items)
+                    viewModel.sendMedia(items, to: quickSendTarget)
                 },
                 onCancel: { showMediaPicker = false }
             )
         }
-        .fullScreenCover(isPresented: $showFilePicker) {
+        .fullScreenCover(isPresented: $showFilePicker, onDismiss: { quickSendTarget = nil }) {
             FilePickerView(
-                onComplete: { urls in
+                onComplete: { [quickSendTarget] urls in
                     showFilePicker = false
-                    viewModel.sendFiles(urls)
+                    viewModel.sendFiles(urls, to: quickSendTarget)
                 },
                 onCancel: { showFilePicker = false }
             )
+        }
+        .confirmationDialog(
+            quickSendDialogTitle,
+            isPresented: Binding(
+                get: { viewModel.quickSendPeer != nil },
+                set: { if !$0 { viewModel.quickSendPeer = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: viewModel.quickSendPeer
+        ) { peer in
+            Button("Text") { startQuickSend(to: peer) { showTextShare = true } }
+            Button("Gallery") { startQuickSend(to: peer) { showMediaPicker = true } }
+            Button("Files") { startQuickSend(to: peer) { showFilePicker = true } }
+            Button("Pasteboard") { viewModel.beginPasteboardShare(to: peer) }
+            Button("Cancel", role: .cancel) {}
         }
         .fullScreenCover(isPresented: $showContactPicker) {
             ContactPickerView(
@@ -269,6 +289,19 @@ struct SearchView: View {
         }
     }
 
+    // MARK: - Quick resend
+
+    private var quickSendDialogTitle: String {
+        let name = viewModel.quickSendPeer?.displayName ?? ""
+        return String(localized: "Send to \(name)", comment: "Sends to the device something was last sent to; followed by its emoji and name")
+    }
+
+    /// Opens a picker whose result goes only to `peer`.
+    private func startQuickSend(to peer: Peer, open: () -> Void) {
+        quickSendTarget = peer
+        open()
+    }
+
     // MARK: - Menu
 
     private var menuButton: some View { menuButton(insetFromCorner: true) }
@@ -278,6 +311,8 @@ struct SearchView: View {
             viewModel: viewModel.settings,
             onUpdateProfile: { viewModel.goBack() },
             onSendLogs: { viewModel.exportLogs() },
+            lastRecipientName: viewModel.lastRecipientName,
+            onQuickResend: { viewModel.quickResend() },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
             insetFromCorner: insetFromCorner
         )

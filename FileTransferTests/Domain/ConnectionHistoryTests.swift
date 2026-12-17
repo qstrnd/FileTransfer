@@ -72,3 +72,66 @@ struct ConnectionHistoryTests {
         #expect(store.allRecords().isEmpty)
     }
 }
+
+// MARK: - Last recipient (quick resend)
+
+@MainActor
+struct LastRecipientHistoryTests {
+
+    private func makeStore() -> UserDefaultsConnectionHistoryStore {
+        UserDefaultsConnectionHistoryStore(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+    }
+
+    @Test func noSends_noLastRecipient() {
+        let store = makeStore()
+        store.record(peer: Peer(displayName: "🦊 Fox", deviceID: UUID()))
+        #expect(store.lastSendRecord() == nil)
+    }
+
+    @Test func latestSendWins() {
+        let store = makeStore()
+        let fox = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        let bear = Peer(displayName: "🐻 Bear", deviceID: UUID())
+        store.recordSend(to: [fox], at: Date(timeIntervalSince1970: 100))
+        store.recordSend(to: [bear], at: Date(timeIntervalSince1970: 200))
+        #expect(store.lastSendRecord()?.deviceID == bear.deviceID)
+        store.recordSend(to: [fox], at: Date(timeIntervalSince1970: 300))
+        #expect(store.lastSendRecord()?.deviceID == fox.deviceID)
+    }
+
+    @Test func groupSend_mostRecentlyConnectedWins() {
+        let store = makeStore()
+        let fox = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        let bear = Peer(displayName: "🐻 Bear", deviceID: UUID())
+        store.record(peer: fox, connectedAt: Date(timeIntervalSince1970: 10))
+        store.record(peer: bear, connectedAt: Date(timeIntervalSince1970: 20))
+        store.recordSend(to: [fox, bear], at: Date(timeIntervalSince1970: 100))
+        #expect(store.lastSendRecord()?.deviceID == bear.deviceID)
+    }
+
+    @Test func reconnecting_keepsLastSent() {
+        let store = makeStore()
+        let fox = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        let sentAt = Date(timeIntervalSince1970: 100)
+        store.recordSend(to: [fox], at: sentAt)
+        store.record(peer: fox, connectedAt: Date(timeIntervalSince1970: 200))
+        #expect(store.lastSendRecord()?.lastSent == sentAt)
+        #expect(store.lastSendRecord()?.lastConnected == Date(timeIntervalSince1970: 200))
+    }
+
+    @Test func peerWithoutDeviceID_isSkipped() {
+        let store = makeStore()
+        store.recordSend(to: [Peer(displayName: "👴 Legacy")])
+        #expect(store.allRecords().isEmpty)
+    }
+
+    @Test func recordsSavedBeforeLastSent_stillDecode() throws {
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        let id = UUID()
+        let legacy = #"[{"deviceID":"\#(id.uuidString)","displayName":"🦊 Fox","lastConnected":0}]"#
+        defaults.set(Data(legacy.utf8), forKey: "ft.connectionHistory.records")
+        let store = UserDefaultsConnectionHistoryStore(defaults: defaults)
+        #expect(store.hasConnected(to: id))
+        #expect(store.allRecords().first?.lastSent == nil)
+    }
+}

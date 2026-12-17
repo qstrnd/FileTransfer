@@ -86,7 +86,7 @@ final class HistoryTextCell: HistoryBaseCell {
 
     override func configure(with record: TransferRecord) {
         super.configure(with: record)
-        bodyLabel.text = record.detail
+        bodyLabel.attributedText = Self.body(for: record, font: bodyLabel.font ?? .systemFont(ofSize: 15))
         isExpanded = false
         setLineLimit(2)
         // Hide until layoutSubviews confirms overflow; stack collapses the button space.
@@ -122,6 +122,26 @@ final class HistoryTextCell: HistoryBaseCell {
     }
 
     // MARK: - Private
+
+    /// The record's text, or for a link a link symbol and the address as a
+    /// tappable link (tinted; long-press offers Open, Copy and Share). Only
+    /// http(s) links get here, see `SharedLink`. Built as attributed text
+    /// both ways, so a reused cell never keeps a previous link's attributes.
+    private static func body(for record: TransferRecord, font: UIFont) -> NSAttributedString {
+        let plain: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+        guard let link = record.link else {
+            return NSAttributedString(string: record.detail ?? "", attributes: plain)
+        }
+        let result = NSMutableAttributedString()
+        let symbolConfig = UIImage.SymbolConfiguration(font: font, scale: .small)
+        if let symbol = UIImage(systemName: "link", withConfiguration: symbolConfig)?
+            .withTintColor(.tintColor, renderingMode: .alwaysOriginal) {
+            result.append(NSAttributedString(attachment: NSTextAttachment(image: symbol)))
+            result.append(NSAttributedString(string: " ", attributes: plain))
+        }
+        result.append(NSAttributedString(string: link.absoluteString, attributes: [.font: font, .link: link]))
+        return result
+    }
 
     private func setupContent() {
         bodyStack.addArrangedSubview(bodyLabel)
