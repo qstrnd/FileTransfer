@@ -10,10 +10,11 @@ final class PassthroughView: UIView {
     }
 }
 
-/// Two-detent bottom sheet presenting share actions and transfer history.
+/// Three-detent bottom sheet presenting share actions and transfer history.
 ///
-/// Collapsed detent: shows grab handle, selection count, action buttons, and
-/// a peek of the history list. Expanded detent: slides up to reveal the full
+/// Collapsed (middle) detent: shows grab handle, selection count, action
+/// buttons, and a peek of the history list. Minimized detent: the same
+/// without the history row, for more room above. Expanded detent: slides up to reveal the full
 /// history while the peer discovery view scales back behind the scrim.
 ///
 /// The sheet is driven by a UIPanGestureRecognizer restricted to the grab/header
@@ -50,6 +51,9 @@ final class TransferCurtainViewController: UIViewController {
         }
     }
     var expandedOffset: CGFloat = 0
+    /// Lowest detent: only the actions and the history header show. Equals
+    /// `collapsedOffset` when collapsed shows no history row.
+    var minimizedOffset: CGFloat = 0
     var currentOffset: CGFloat = 0
 
     /// Optional SwiftUI content pinned above the sheet (see `setTopAccessory`).

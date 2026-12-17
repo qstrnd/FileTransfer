@@ -78,6 +78,16 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         uploadAuthorizer.revokeAll()
     }
 
+    /// Restarts browsing: MPC then reports `foundPeer` again for every peer
+    /// still advertising. Sessions belong to the session objects, not the
+    /// browser, so connected peers stay connected.
+    func refreshDiscovery() {
+        guard let browser else { return }
+        MultipeerNearbyService.log.debug("refreshDiscovery — restarting browser")
+        browser.stopBrowsingForPeers()
+        browser.startBrowsingForPeers()
+    }
+
     /// Replaces any existing session for `peerID` with a fresh one. A stale
     /// session's late `.notConnected` is filtered out by identity in the
     /// state callback, so the replacement can't be torn down by it.

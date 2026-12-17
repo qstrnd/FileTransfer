@@ -26,6 +26,13 @@ private final class SpyNearbyService: NearbySessionService {
     func declineInvitation(from peer: Peer) { declineCallCount += 1 }
     func sendPing(to peer: Peer) { pingCalls.append(peer) }
     func disconnect(from peer: Peer) { disconnectCalls.append(peer) }
+    /// Runs when the view model rescans; stands in for the peers still nearby.
+    var onRefreshDiscovery: () -> Void = {}
+    private(set) var refreshDiscoveryCallCount = 0
+    func refreshDiscovery() {
+        refreshDiscoveryCallCount += 1
+        onRefreshDiscovery()
+    }
 }
 
 @MainActor
@@ -258,6 +265,59 @@ struct SearchViewModelTests {
         vm.peerDiscovered(p)
         vm.peerDiscovered(p)
         #expect(vm.discoveredPeers.count == 1)
+    }
+
+    @Test func peerDiscovered_renamedDevice_replacesOldName() {
+        let (vm, _) = makeVM()
+        let device = UUID()
+        vm.peerDiscovered(Peer(displayName: "🦊 Cunning Fox", deviceID: device))
+        vm.peerDiscovered(Peer(displayName: "🦉 Wise Owl", deviceID: device))
+        #expect(vm.discoveredPeers.map(\.displayName) == ["🦉 Wise Owl"])
+    }
+
+    // MARK: - sweepAbsentPeers
+
+    @Test func sweepAbsentPeers_dropsIdlePeersTheRescanDoesNotFind() async {
+        let (vm, service) = makeVM()
+        let nearby = Peer(displayName: "🦊 Nearby", deviceID: UUID())
+        let gone = Peer(displayName: "🦉 Gone", deviceID: UUID())
+        vm.peerDiscovered(nearby)
+        vm.peerDiscovered(gone)
+        service.onRefreshDiscovery = { vm.peerDiscovered(nearby) }
+
+        await vm.sweepAbsentPeers(grace: .zero)
+
+        #expect(service.refreshDiscoveryCallCount == 1)
+        #expect(vm.discoveredPeers == [nearby])
+    }
+
+    @Test func sweepAbsentPeers_keepsConnectedPeers() async {
+        let (vm, service) = makeVM()
+        let p = Peer(displayName: "🦊 Connected", deviceID: UUID())
+        vm.peerDiscovered(p)
+        vm.connect(to: p)
+        vm.peerConnected(p)
+        #expect(vm.peerStates[p] == .connected)
+
+        await vm.sweepAbsentPeers(grace: .zero)
+
+        #expect(service.refreshDiscoveryCallCount == 1)
+        #expect(vm.discoveredPeers == [p])
+    }
+
+    @Test func sweepAbsentPeers_skipsWhileAnInvitationIsInFlight() async {
+        let (vm, service) = makeVM()
+        let p = Peer(displayName: "🦊 Invited", deviceID: UUID())
+        let gone = Peer(displayName: "🦉 Gone", deviceID: UUID())
+        vm.peerDiscovered(p)
+        vm.peerDiscovered(gone)
+        vm.connect(to: p)
+        #expect(vm.peerStates[p] == .connecting)
+
+        await vm.sweepAbsentPeers(grace: .zero)
+
+        #expect(service.refreshDiscoveryCallCount == 0)
+        #expect(vm.discoveredPeers.count == 2)
     }
 
     @Test func peerDiscovered_cancelsDeferredLostPeer() {

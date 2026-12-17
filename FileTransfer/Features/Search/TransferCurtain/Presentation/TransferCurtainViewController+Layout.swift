@@ -10,6 +10,7 @@ extension TransferCurtainViewController {
         if isPinnedExpanded {
             expandedOffset = 0
             collapsedOffset = 0
+            minimizedOffset = 0
             return
         }
         // Fixed layout constants avoid reading subview frames that may be 0
@@ -18,7 +19,8 @@ extension TransferCurtainViewController {
         //   selection row:   36 + 12 (gap below)                      = 48
         //   actions row:     80 + 14 (gap) + 1 (divider)              = 95
         //   history header:  historyHeaderHeight (44)
-        var peek: CGFloat = 21 + 48 + 95 + historyHeaderHeight   // = 208
+        let minimizedPeek: CGFloat = 21 + 48 + 95 + historyHeaderHeight   // = 208
+        var peek = minimizedPeek
         // In portrait there is room below the peer list, so the collapsed
         // sheet also reveals the most recent transfer instead of only the
         // "Recent transfers" header — the list reads as content, not chrome.
@@ -27,6 +29,12 @@ extension TransferCurtainViewController {
         }
         expandedOffset = 0
         collapsedOffset = max(0, sheetView.bounds.height - peek)
+        // Dragging below the collapsed detent minimizes the sheet to just the
+        // actions and the history header. It only differs from collapsed when
+        // collapsed also reveals the latest transfer.
+        minimizedOffset = max(collapsedOffset, sheetView.bounds.height - minimizedPeek)
+        // Content above is laid out for the collapsed detent; minimizing only
+        // uncovers more of it.
         reportCoveredHeight(peek: peek)
     }
 
@@ -64,23 +72,29 @@ extension TransferCurtainViewController {
         return attributes.frame.maxY
     }
 
-    /// Recomputes the detents after the history changed and keeps a collapsed
-    /// sheet collapsed at the new height.
+    /// Recomputes the detents after the history changed and keeps a sheet
+    /// resting at the collapsed or minimized detent there at its new height.
     func refreshCollapsedDetent(animated: Bool = true) {
-        let wasCollapsed = abs(currentOffset - collapsedOffset) < 1
-        let previous = collapsedOffset
+        let wasMinimized = minimizedOffset > collapsedOffset && abs(currentOffset - minimizedOffset) < 1
+        let wasCollapsed = !wasMinimized && abs(currentOffset - collapsedOffset) < 1
+        let previous = (collapsed: collapsedOffset, minimized: minimizedOffset)
         computeDetents()
-        guard wasCollapsed, hasSnappedInitially, abs(collapsedOffset - previous) >= 1 else { return }
-        setOffset(collapsedOffset, animated: animated)
+        guard hasSnappedInitially else { return }
+        if wasCollapsed, abs(collapsedOffset - previous.collapsed) >= 1 {
+            setOffset(collapsedOffset, animated: animated)
+        } else if wasMinimized, abs(minimizedOffset - previous.minimized) >= 1 {
+            setOffset(minimizedOffset, animated: animated)
+        }
     }
 
     func setOffset(_ offset: CGFloat, animated: Bool) {
-        let clamped = max(expandedOffset, min(collapsedOffset, offset))
+        let clamped = max(expandedOffset, min(minimizedOffset, offset))
         currentOffset = clamped
 
         let ty = CGAffineTransform(translationX: 0, y: clamped)
+        // 0 at the collapsed detent and below it, 1 fully expanded.
         let range = collapsedOffset - expandedOffset
-        let progress = range > 0 ? 1.0 - (clamped - expandedOffset) / range : 0.0
+        let progress = range > 0 ? max(0, 1.0 - (clamped - expandedOffset) / range) : 0.0
         let scrimAlpha = scrimEnabled ? CGFloat(progress) * 0.45 : 0
 
         if animated {
@@ -142,14 +156,21 @@ extension TransferCurtainViewController {
     }
 
     func snapToDetent(velocity: CGFloat) {
-        let mid = (collapsedOffset + expandedOffset) / 2
-        let target: CGFloat
-        if abs(velocity) > 500 {
-            target = velocity > 0 ? collapsedOffset : expandedOffset
+        let detents = [expandedOffset, collapsedOffset, minimizedOffset]
+        setOffset(Self.detent(for: currentOffset, velocity: velocity, detents: detents), animated: true)
+    }
+
+    /// Where a drag released at `offset` comes to rest: a fling moves on to the
+    /// next detent in its direction, a slow release settles on the nearest one.
+    static func detent(for offset: CGFloat, velocity: CGFloat, detents: [CGFloat]) -> CGFloat {
+        let sorted = Array(Set(detents)).sorted()
+        guard let nearest = sorted.min(by: { abs($0 - offset) < abs($1 - offset) }) else { return offset }
+        guard abs(velocity) > 500 else { return nearest }
+        if velocity > 0 {
+            return sorted.first(where: { $0 > offset + 1 }) ?? sorted.last!
         } else {
-            target = currentOffset < mid ? expandedOffset : collapsedOffset
+            return sorted.last(where: { $0 < offset - 1 }) ?? sorted.first!
         }
-        setOffset(target, animated: true)
     }
 
     // MARK: - View hierarchy
