@@ -93,6 +93,9 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         let onItemCompleted: @MainActor (Result<Void, TransferSendError>) -> Void
         var fellBackToMPC = false
         var mpcMirrorTask: Task<Void, Never>?
+        /// The MPC transfer carrying each item handed to MPC, by item key, so
+        /// cancelling the item can cancel the transfer that carries it.
+        var mpcProgressByItemKey: [String: Progress] = [:]
 
         init(transferID: String, peer: Peer, endpoint: PeerEndpoint,
              onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) {
@@ -174,6 +177,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         for item in items {
             batch.items[item.itemKey] = item
             batchByItemKey[item.itemKey] = transferID
+            // Cancelling the Progress the sender holds stops this item.
+            let itemKey = item.itemKey
+            item.progress.cancellationHandler = { [weak self] in
+                Task { @MainActor in self?.cancelItem(itemKey: itemKey) }
+            }
         }
         batches[transferID] = batch
         Self.log.info("batch \(transferID, privacy: .public) → \(peer.displayName, privacy: .public): \(items.count) item(s) via HTTP")
@@ -244,6 +252,28 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             itemKey: itemKey,
             expectedBytes: item.expectedBytes
         ))
+    }
+
+    // MARK: - Cancellation
+
+    private func cancelItem(itemKey: String) {
+        guard let (batch, item) = lookup(itemKey) else { return }
+        Self.log.info("cancelling \(itemKey, privacy: .public)")
+        switch item.state {
+        case .delivered, .failed:
+            return
+        case .handedToMPC:
+            // The MPC transfer reports the cancellation through its own
+            // completion, which settles one handed-over item.
+            batch.mpcProgressByItemKey[itemKey]?.cancel()
+        case .preparing, .waitingRetry, .uploading:
+            item.retryTask?.cancel()
+            item.retryTask = nil
+            // Settle first: the upload's own .cancelled outcome then finds no
+            // item to retry.
+            complete(item, in: batch, with: .failure(.cancelled))
+            uploadGate.cancelUploads(withPrefix: itemKey)
+        }
     }
 
     // MARK: - Retry / fallback / completion
@@ -337,6 +367,9 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             return
         }
 
+        for (source, item) in zip(mpcProgresses, undelivered) {
+            batch.mpcProgressByItemKey[item.itemKey] = source
+        }
         mirrorMPCProgress(mpcProgresses, onto: undelivered.map(\.progress), in: batch)
     }
 
@@ -395,6 +428,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
                 if case .failed = $0.state { true } else { false }
             }
             activityGate?.endActivity(key: batch.transferID, outcome: anyFailed ? .failure : .success)
+            // The receiver only accepts whole batches; tell it this one won't be.
+            if anyFailed { mpcFallback?.abandonTransfer(batch.transferID, to: batch.peer) }
             if batches.isEmpty { onIdle?() }
         } else {
             notifyActivityProgress(batch)

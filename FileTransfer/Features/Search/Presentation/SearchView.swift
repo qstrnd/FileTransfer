@@ -114,8 +114,10 @@ struct SearchView: View {
         ))
         .background(PinnedWindow(
             content: SendingTransferAlert(
-                transfer: viewModel.outgoingMediaTransfer?.sendingStatus,
-                onAbort: { viewModel.abortMediaTransfer() }
+                transfer: viewModel.outgoingMediaTransfer?.sendingStatus(canRetry: viewModel.canRetryMediaTransfer),
+                onCancel: { viewModel.cancelMediaTransfer() },
+                onRetry: { viewModel.retryMediaTransfer() },
+                onClose: { viewModel.dismissMediaTransfer() }
             ),
             isVisible: viewModel.outgoingMediaTransfer != nil,
             isInteractive: viewModel.outgoingMediaTransfer != nil,
@@ -123,8 +125,10 @@ struct SearchView: View {
         ))
         .background(PinnedWindow(
             content: SendingTransferAlert(
-                transfer: viewModel.outgoingFileTransfer?.sendingStatus,
-                onAbort: { viewModel.abortFileTransfer() }
+                transfer: viewModel.outgoingFileTransfer?.sendingStatus(canRetry: viewModel.canRetryFileTransfer),
+                onCancel: { viewModel.cancelFileTransfer() },
+                onRetry: { viewModel.retryFileTransfer() },
+                onClose: { viewModel.dismissFileTransfer() }
             ),
             isVisible: viewModel.outgoingFileTransfer != nil,
             isInteractive: viewModel.outgoingFileTransfer != nil,
@@ -133,7 +137,7 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: SendingTransferAlert(
                 transfer: viewModel.outgoingContactTransfer?.sendingStatus,
-                onAbort: { viewModel.abortContactTransfer() }
+                onCancel: { viewModel.abortContactTransfer() }
             ),
             isVisible: viewModel.outgoingContactTransfer != nil,
             isInteractive: viewModel.outgoingContactTransfer != nil,

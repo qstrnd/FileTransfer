@@ -24,7 +24,7 @@ final class SearchViewModel {
     /// Set when all items of a media transfer arrive; cleared when user dismisses.
     var receivedMedia: ReceivedMediaTransfer? = nil
     /// Forwarded from SendMediaUseCase — observed transitively through @Observable.
-    var outgoingMediaTransfer: OutgoingMediaTransfer? { sendMediaUseCase.outgoingTransfer }
+    var outgoingMediaTransfer: OutgoingBatchTransfer? { sendMediaUseCase.outgoingTransfer }
     /// Forwarded from SendContactUseCase — observed transitively through @Observable.
     var outgoingContactTransfer: OutgoingContactTransfer? { sendContactUseCase.outgoingTransfer }
     /// Tracks an in-progress incoming file transfer; updated as files arrive.
@@ -32,9 +32,21 @@ final class SearchViewModel {
     /// Set when all files of a transfer arrive; cleared when user dismisses.
     var receivedFiles: ReceivedFileTransfer? = nil
     /// Forwarded from SendFileUseCase — observed transitively through @Observable.
-    var outgoingFileTransfer: OutgoingFileTransfer? { sendFileUseCase.outgoingTransfer }
+    var outgoingFileTransfer: OutgoingBatchTransfer? { sendFileUseCase.outgoingTransfer }
     /// Set when a contact payload arrives; cleared when the user dismisses the alert.
     var receivedContact: ReceivedContactTransfer?
+    /// Whether the failed photo send can be retried: it failed for a device
+    /// that is still connected.
+    var canRetryMediaTransfer: Bool {
+        connectedPeers.contains { sendMediaUseCase.retryablePeerIDs.contains($0.id) }
+    }
+    /// Whether the failed file send can be retried — see `canRetryMediaTransfer`.
+    var canRetryFileTransfer: Bool {
+        connectedPeers.contains { sendFileUseCase.retryablePeerIDs.contains($0.id) }
+    }
+    /// Incoming batches the sender gave up on. Items of them that still
+    /// arrive (an upload that finished as the cancel went out) are dropped.
+    private var abandonedTransferIDs: Set<String> = []
     /// Live transfer history — reads directly from the @Observable store.
     var transferHistory: [TransferRecord] { historyStore.records }
 
@@ -421,10 +433,10 @@ final class SearchViewModel {
         sendMediaUseCase.send(items, to: connectedPeers)
     }
 
-    func abortMediaTransfer() {
-        sendMediaUseCase.abort()
-        disconnectAll()
-    }
+    /// Stops the photo send in flight. Connections stay up.
+    func cancelMediaTransfer() { sendMediaUseCase.cancel() }
+    func retryMediaTransfer() { sendMediaUseCase.retry(connected: connectedPeers) }
+    func dismissMediaTransfer() { sendMediaUseCase.dismiss() }
 
     func sendContacts(_ contacts: [CNContact]) {
         sendContactUseCase.send(contacts, to: connectedPeers)
@@ -438,10 +450,10 @@ final class SearchViewModel {
         sendFileUseCase.send(urls, to: connectedPeers)
     }
 
-    func abortFileTransfer() {
-        sendFileUseCase.abort()
-        disconnectAll()
-    }
+    /// Stops the file send in flight. Connections stay up.
+    func cancelFileTransfer() { sendFileUseCase.cancel() }
+    func retryFileTransfer() { sendFileUseCase.retry(connected: connectedPeers) }
+    func dismissFileTransfer() { sendFileUseCase.dismiss() }
 
     /// Re-sends the attachments of a history record to the currently connected
     /// devices (the ⋯ menu's "Send to Selected Devices"). Photos go through the
@@ -951,7 +963,8 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     func mediaTransferStarted(transferID: String, totalCount: Int, from peer: Peer) {
-        guard receivingMediaTransfer?.id != transferID else { return }
+        guard receivingMediaTransfer?.id != transferID,
+              !abandonedTransferIDs.contains(transferID) else { return }
         receivingMediaTransfer = IncomingMediaTransfer(
             id: transferID, senderName: peer.displayName, totalCount: totalCount
         )
@@ -993,6 +1006,10 @@ extension SearchViewModel: PeerSessionEvents {
         at url: URL, kind: MediaFileKind, fileName: String?,
         from peer: Peer
     ) {
+        guard !abandonedTransferIDs.contains(transferID) else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
         if receivingMediaTransfer == nil || receivingMediaTransfer?.id != transferID {
             receivingMediaTransfer = IncomingMediaTransfer(
                 id: transferID, senderName: peer.displayName, totalCount: totalCount
@@ -1038,7 +1055,8 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     func fileTransferStarted(transferID: String, totalCount: Int, from peer: Peer) {
-        guard receivingFileTransfer?.id != transferID else { return }
+        guard receivingFileTransfer?.id != transferID,
+              !abandonedTransferIDs.contains(transferID) else { return }
         receivingFileTransfer = IncomingFileTransfer(
             id: transferID, senderName: peer.displayName, totalCount: totalCount
         )
@@ -1049,6 +1067,10 @@ extension SearchViewModel: PeerSessionEvents {
         at url: URL, name: String,
         from peer: Peer
     ) {
+        guard !abandonedTransferIDs.contains(transferID) else {
+            try? FileManager.default.removeItem(at: url)
+            return
+        }
         if receivingFileTransfer == nil || receivingFileTransfer?.id != transferID {
             receivingFileTransfer = IncomingFileTransfer(
                 id: transferID, senderName: peer.displayName, totalCount: totalCount
@@ -1087,6 +1109,28 @@ extension SearchViewModel: PeerSessionEvents {
                 attachmentURLs: await cachedURLs,
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             ))
+        }
+    }
+
+    func transferAbandoned(transferID: String, from peer: Peer) {
+        abandonedTransferIDs.insert(transferID)
+        var dropped: [URL] = []
+        if let media = receivingMediaTransfer, media.id == transferID, !media.isComplete {
+            dropped = media.receivedURLs
+            receivingMediaTransfer = nil
+        } else if let files = receivingFileTransfer, files.id == transferID, !files.isComplete {
+            dropped = files.receivedURLs
+            receivingFileTransfer = nil
+        } else {
+            // Nothing of it arrived yet, or it already completed.
+            return
+        }
+        log.info("transfer \(transferID, privacy: .public) abandoned by \(peer.displayName, privacy: .public) — dropping \(dropped.count) item(s)")
+        for url in dropped { try? FileManager.default.removeItem(at: url) }
+        flushPendingDisconnects()
+        haptics.warning()
+        toastCenter.show(id: "transferAbandoned", duration: 3) {
+            PeerToastCapsule(peer: peer, message: String(localized: "stopped sending", comment: "Follows a device name in a toast: the sender cancelled or couldn't finish a transfer"))
         }
     }
 }

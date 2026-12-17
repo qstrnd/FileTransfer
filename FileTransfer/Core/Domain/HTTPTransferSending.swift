@@ -38,4 +38,7 @@ protocol HTTPTransferSending: AnyObject {
 protocol MPCBatchFallback: AnyObject {
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
     func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
+    /// Tells `peer` the sender gave up on `transferID`, so it drops the items
+    /// it already has instead of waiting for the rest.
+    func abandonTransfer(_ transferID: String, to peer: Peer)
 }

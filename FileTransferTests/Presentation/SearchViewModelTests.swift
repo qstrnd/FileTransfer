@@ -678,6 +678,55 @@ struct SearchViewModelTests {
         #expect(toastCenter.shownIDs.contains("disconnectedPeer"))
     }
 
+    // MARK: - Abandoned incoming transfers
+
+    @Test func transferAbandoned_dropsThePartialBatchAndAppliesDeferredDisconnect() throws {
+        let (vm, _, toastCenter) = makeVMWithToast()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.peerStates[p] = .connecting
+        vm.peerConnected(p)
+
+        let received = FileManager.default.temporaryDirectory.appendingPathComponent("abandon_\(UUID().uuidString).jpg")
+        try Data([1]).write(to: received)
+        vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
+        vm.mediaItemReceived(transferID: "t1", index: 0, totalCount: 3, at: received, kind: .regular, fileName: "a", from: p)
+        vm.peerDisconnected(p)   // deferred while the transfer runs
+
+        vm.transferAbandoned(transferID: "t1", from: p)
+
+        #expect(vm.receivingMediaTransfer == nil)
+        #expect(!FileManager.default.fileExists(atPath: received.path), "the partial item is deleted")
+        #expect(toastCenter.shownIDs.contains("transferAbandoned"))
+        #expect(vm.peerStates[p] != .connected, "the deferred disconnect applies once nothing is arriving")
+    }
+
+    @Test func itemsOfAnAbandonedTransfer_arrivingLate_areIgnored() throws {
+        let (vm, _) = makeVM()
+        let p = peer()
+        vm.transferAbandoned(transferID: "t1", from: p)
+
+        let late = FileManager.default.temporaryDirectory.appendingPathComponent("late_\(UUID().uuidString).pdf")
+        try Data([1]).write(to: late)
+        vm.fileTransferStarted(transferID: "t1", totalCount: 1, from: p)
+        vm.fileItemReceived(transferID: "t1", index: 0, totalCount: 1, at: late, name: "a.pdf", from: p)
+
+        #expect(vm.receivingFileTransfer == nil)
+        #expect(vm.receivedFiles == nil, "a batch the sender gave up on is never shown")
+        #expect(!FileManager.default.fileExists(atPath: late.path))
+    }
+
+    @Test func transferAbandoned_forAnotherTransfer_leavesTheCurrentOneAlone() {
+        let (vm, _, toastCenter) = makeVMWithToast()
+        let p = peer()
+        vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
+
+        vm.transferAbandoned(transferID: "other", from: p)
+
+        #expect(vm.receivingMediaTransfer?.id == "t1")
+        #expect(!toastCenter.shownIDs.contains("transferAbandoned"))
+    }
+
     @Test func checkKeepalive_stalePongDuringTransfer_doesNotDisconnect() {
         let (vm, service) = makeVM()
         let p = peer()

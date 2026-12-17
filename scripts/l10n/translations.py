@@ -114,6 +114,8 @@ T = {
     "Your name": ["Dein Name", "Tu nombre", "Votre nom", "Il tuo nome", "Seu nome", "Ваше имя", "あなたの名前", "이름", "你的名字"],
     "Tap the emoji or name to edit": ["Tippe auf Emoji oder Namen zum Bearbeiten", "Toca el emoji o el nombre para editarlo", "Touchez l’emoji ou le nom pour le modifier", "Tocca l’emoji o il nome per modificarli", "Toque no emoji ou no nome para editar", "Нажмите на эмодзи или имя, чтобы изменить", "絵文字か名前をタップして編集", "이모지나 이름을 탭하여 편집", "轻点表情或名称进行编辑"],
     "disconnected": ["ist getrennt", "se desconectó", "s’est déconnecté", "si è disconnesso", "foi desconectado", "отключено", "が切断されました", "연결이 해제됨", "已断开连接"],
+    "stopped sending": ["hat das Senden abgebrochen", "dejó de enviar", "a arrêté l’envoi", "ha interrotto l’invio", "parou de enviar", "прекратило отправку", "が送信を中止しました", "전송을 중단함", "已停止发送"],
+    "Retry": ["Erneut versuchen", "Reintentar", "Réessayer", "Riprova", "Tentar novamente", "Повторить", "再試行", "다시 시도", "重试"],
     "is connected": ["ist verbunden", "está conectado", "est connecté", "è connesso", "está conectado", "подключено", "が接続されました", "연결됨", "已连接"],
     "sent you a message": ["hat dir eine Nachricht gesendet", "te envió un mensaje", "vous a envoyé un message", "ti ha inviato un messaggio", "enviou uma mensagem", "отправил(а) вам сообщение", "からメッセージが届きました", "님이 메시지를 보냈습니다", "向你发送了一条消息"],
     "sent you media": ["hat dir Medien gesendet", "te envió fotos o vídeos", "vous a envoyé des médias", "ti ha inviato contenuti multimediali", "enviou mídia", "отправил(а) вам медиафайлы", "から写真やビデオが届きました", "님이 미디어를 보냈습니다", "向你发送了照片或视频"],

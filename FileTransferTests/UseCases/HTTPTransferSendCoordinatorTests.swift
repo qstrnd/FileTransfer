@@ -42,6 +42,7 @@ private final class FakeMPCFallback: MPCBatchFallback {
     var available = true
     private(set) var mediaCalls: [(files: [MediaFileToSend], transferID: String)] = []
     private(set) var fileCalls: [(files: [FileToSend], transferID: String)] = []
+    private(set) var abandoned: [String] = []
     private var pendingCompletions: [@MainActor (Result<Void, TransferSendError>) -> Void] = []
 
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
@@ -50,6 +51,8 @@ private final class FakeMPCFallback: MPCBatchFallback {
         pendingCompletions.append(contentsOf: Array(repeating: onItemCompleted, count: files.count))
         return files.map { _ in Progress(totalUnitCount: 100) }
     }
+
+    func abandonTransfer(_ transferID: String, to peer: Peer) { abandoned.append(transferID) }
 
     func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
         guard available else { return [] }
@@ -280,5 +283,69 @@ struct HTTPTransferSendCoordinatorTests {
 
         harness.mpc.completeAll(with: .success(()))
         #expect(outcomes.count == 2)
+    }
+
+    // MARK: - Cancel
+
+    @Test func cancellingProgress_stopsTheUploadAndFailsTheItemOnce() async throws {
+        let harness = Harness()
+        let urls = [harness.makeTempFile("a.jpg"), harness.makeTempFile("b.jpg")]
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        var outcomes: [Result<Void, TransferSendError>] = []
+        let files = urls.enumerated().map { idx, url in
+            MediaFileToSend(url: url, logicalIndex: idx, logicalTotal: 2, kind: .regular, suggestedName: nil)
+        }
+        let progresses = harness.coordinator.sendMedia(files, to: harness.peer, endpoint: harness.endpoint) { outcomes.append($0) }
+        await harness.settle()
+        let firstKey = harness.uploadGate.requests[0].itemKey
+
+        progresses[0].cancel()
+        await harness.settle()
+
+        #expect(harness.uploadGate.cancelledPrefixes == [firstKey], "only the cancelled item's upload stops")
+        #expect(outcomes.count == 1)
+        if case .failure(.cancelled) = outcomes.first {} else { Issue.record("expected .cancelled, got \(outcomes)") }
+
+        // The upload's own .cancelled outcome must not start a retry.
+        harness.uploadGate.finish(firstKey, with: .cancelled)
+        await harness.settle()
+        #expect(harness.uploadGate.requests.count == 2, "no retry of the cancelled item")
+        #expect(outcomes.count == 1)
+        #expect(harness.mpc.abandoned.isEmpty, "the batch hasn't ended yet")
+    }
+
+    @Test func batchEndingWithAFailure_tellsTheReceiverToDropIt() async throws {
+        let harness = Harness()
+        let urls = [harness.makeTempFile("a.jpg"), harness.makeTempFile("b.jpg")]
+        defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
+
+        let files = urls.enumerated().map { idx, url in
+            MediaFileToSend(url: url, logicalIndex: idx, logicalTotal: 2, kind: .regular, suggestedName: nil)
+        }
+        let progresses = harness.coordinator.sendMedia(files, to: harness.peer, endpoint: harness.endpoint) { _ in }
+        await harness.settle()
+        let transferID = harness.uploadGate.requests[0].headers[TransferHTTPHeaders.transferID]!
+
+        harness.uploadGate.finish(harness.uploadGate.requests[1].itemKey, with: .delivered)
+        progresses[0].cancel()
+        await harness.settle()
+
+        #expect(harness.mpc.abandoned == [transferID])
+        #expect(harness.coordinator.isIdle)
+    }
+
+    @Test func batchDeliveredInFull_isNotAbandoned() async throws {
+        let harness = Harness()
+        let url = harness.makeTempFile("a.jpg")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let files = [MediaFileToSend(url: url, logicalIndex: 0, logicalTotal: 1, kind: .regular, suggestedName: nil)]
+        _ = harness.coordinator.sendMedia(files, to: harness.peer, endpoint: harness.endpoint) { _ in }
+        await harness.settle()
+        harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .delivered)
+        await harness.settle()
+
+        #expect(harness.mpc.abandoned.isEmpty)
     }
 }

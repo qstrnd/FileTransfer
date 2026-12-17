@@ -237,6 +237,13 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     func didReceivePing(from peer: Peer)          { delegate?.didReceivePing(from: peer) }
     func didReceivePong(from peer: Peer)          { delegate?.didReceivePong(from: peer) }
 
+    func didAbandonTransfer(transferID: String, from peer: Peer) {
+        if receiveTallies.removeValue(forKey: transferID) != nil {
+            activityGate?.endActivity(key: transferID, outcome: .failure)
+        }
+        delegate?.didAbandonTransfer(transferID: transferID, from: peer)
+    }
+
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
         trackReceiveStart(transferID: transferID, totalCount: totalCount, peer: peer)
         delegate?.didStartReceivingMedia(transferID: transferID, totalCount: totalCount, from: peer)

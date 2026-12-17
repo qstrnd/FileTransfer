@@ -8,6 +8,8 @@ struct IncomingFileTransfer: Identifiable {
 
     var receivedCount: Int { received.count }
     var isComplete: Bool { received.count >= totalCount }
+    /// Every file received so far.
+    var receivedURLs: [URL] { received.values.map(\.url) }
 
     mutating func add(_ file: ReceivedFile, at index: Int) {
         received[index] = file
