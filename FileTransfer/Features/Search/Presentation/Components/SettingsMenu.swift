@@ -11,6 +11,9 @@ struct SettingsMenu: View {
     var onSendLogs: () -> Void = {}
     /// Shown as "Restore Purchases" when set.
     var onRestorePurchases: (() -> Void)? = nil
+    /// Inset from the top-trailing corner it is placed in. Off when the
+    /// caller positions the button itself (a side column).
+    var insetFromCorner = true
 
     var body: some View {
         Menu {
@@ -42,7 +45,7 @@ struct SettingsMenu: View {
         .menuStyle(.button)
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
-        .padding(.top, 8)
-        .padding(.trailing, 20)
+        .padding(.top, insetFromCorner ? 8 : 0)
+        .padding(.trailing, insetFromCorner ? 20 : 0)
     }
 }

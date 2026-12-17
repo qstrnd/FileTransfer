@@ -46,7 +46,8 @@ struct SearchView: View {
                                 curtainRightMargin: curtainRightMargin,
                                 heroOnLeft: isIPad)
             } else {
-                portraitLayout(maxSheetWidth: portraitMaxSheetWidth)
+                portraitLayout(maxSheetWidth: portraitMaxSheetWidth,
+                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing))
             }
         }
         .background(ToastHost())
@@ -266,13 +267,43 @@ struct SearchView: View {
 
     // MARK: - Menu
 
-    private var menuButton: some View {
+    private var menuButton: some View { menuButton(insetFromCorner: true) }
+
+    private func menuButton(insetFromCorner: Bool) -> some View {
         SettingsMenu(
             viewModel: viewModel.settings,
             onUpdateProfile: { viewModel.goBack() },
             onSendLogs: { viewModel.exportLogs() },
-            onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } }
+            onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
+            insetFromCorner: insetFromCorner
         )
+    }
+
+    /// Width of a column at the trailing edge that the safe area leaves out
+    /// in portrait — iPhone Duo's outer screen keeps its camera and status
+    /// there — or 0. Ordinary iPhones have no side insets in portrait.
+    nonisolated static func sideColumnWidth(_ trailingInset: CGFloat) -> CGFloat {
+        trailingInset >= 44 ? trailingInset : 0
+    }
+
+    /// Top of the ⋯ button in a side column: just below the status items
+    /// (time, Wi-Fi) the system draws at the top of that column. Measured on
+    /// iPhone Duo's outer screen, where they end about 150 pt down.
+    private static let sideColumnMenuTop: CGFloat = 164
+
+    /// The ⋯ button in portrait: in the side column when there is one, so it
+    /// sits at the screen edge instead of over the hero's rings; otherwise in
+    /// the safe area's top-trailing corner.
+    @ViewBuilder
+    private func portraitMenuButton(sideColumnWidth: CGFloat) -> some View {
+        if sideColumnWidth > 0 {
+            menuButton(insetFromCorner: false)
+                .frame(width: sideColumnWidth)
+                .padding(.top, Self.sideColumnMenuTop)
+                .offset(x: sideColumnWidth)
+        } else {
+            menuButton
+        }
     }
 
     // MARK: - Layouts
@@ -303,7 +334,7 @@ struct SearchView: View {
 
     nonisolated private static let portraitSpace = "searchPortrait"
 
-    private func portraitLayout(maxSheetWidth: CGFloat?) -> some View {
+    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat) -> some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
@@ -340,7 +371,7 @@ struct SearchView: View {
             }
         }
         .coordinateSpace(.named(Self.portraitSpace))
-        .overlay(alignment: .topTrailing) { menuButton }
+        .overlay(alignment: .topTrailing) { portraitMenuButton(sideColumnWidth: sideColumnWidth) }
         .overlay {
             portraitCurtainView(maxSheetWidth: maxSheetWidth).ignoresSafeArea()
         }
