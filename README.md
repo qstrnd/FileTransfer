@@ -1,0 +1,81 @@
+# FileTransfer
+
+FileTransfer sends text, photos, videos and files between nearby Apple devices: iPhone, iPad and Mac. It needs no account, no internet and no cables. Devices find each other on the local network or over peer-to-peer Wi-Fi and Bluetooth, and the person receiving approves each connection.
+
+Each device appears as an emoji and a name. Open the app on two devices, tap the other device's bubble, and once it accepts, pick what to send.
+
+## Features
+
+### Core
+
+**Finding devices**
+- Nearby devices running the app appear automatically as bubbles around your own (Multipeer Connectivity, no pairing or sign-in).
+- The list shows only devices that are online. It rescans every 20 seconds, so a device whose app was closed disappears even if the system never reported it leaving. A device that changed its name replaces its old entry.
+- If the app can't confirm Local Network access, it explains why no devices appear and links to Settings.
+
+**Connecting**
+- Tap a bubble to ask that device to connect. It shows a connection request to accept or decline. A declined request shakes the bubble and shows a lock.
+- Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
+- Disconnect one device with its minus badge, or all of them with Disconnect All.
+- Auto-connect On Startup (in the ⋯ menu) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
+- A keepalive ping notices a device that went away while connected.
+
+**Sending**
+- **Text**: write a message and send it. The recipient can select and copy it.
+- **Gallery**: photos and videos from the photo library, in their original format, including Live Photos.
+- **Files**: any document from the Files app, with its original name.
+- **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
+- **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
+- Progress shows per item and in bytes. If some items fail, the app says how many.
+- Large transfers go over a local HTTP connection between the devices, with retries, and fall back to Multipeer Connectivity when that isn't available. Every upload needs a token from the encrypted session, and received file names are sanitized.
+
+**Receiving**
+- An alert shows who sent what, with previews of photos, videos and documents (a strip with "Show all" for large batches).
+- Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
+- A toggle in the alert decides whether this transfer is kept in history.
+
+**Transfer history**
+- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with thumbnails, document previews and the devices involved.
+- Open any item in Quick Look, send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
+- Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically.
+- The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open.
+
+### Supplementary
+
+**Identity**
+- On first launch you choose an emoji and a name, or let the app generate one ("Cunning Fox"). Generated names are in the app's language.
+- The app suggests your device's model name, and on Mac its computer name. Change your profile any time from the ⋯ menu.
+
+**Platforms and layout**
+- iPhone, iPad and Mac (Mac Catalyst).
+- Portrait and landscape. On iPad, Mac and wide screens the history stays open in its own column next to the devices.
+- iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
+- Light and dark mode.
+
+**Languages**
+- English, German, Spanish, French, Italian, Portuguese (Brazil), Russian, Japanese, Korean, Chinese (Simplified) and Arabic, with a right-to-left layout.
+
+**Feedback**
+- Haptics for taps, connections, disconnections and transfer results.
+- Toasts for connections, disconnections and copying.
+
+**Support**
+- Send Logs… (⋯ menu) exports the app's logs from recent launches to share with the developer.
+
+**Monetization**
+- An ad banner (currently a placeholder) above the curtain, removable with a one-time Remove Ads purchase. Restore Purchases is in the ⋯ menu.
+
+### Built but switched off
+
+These are in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
+
+- **Background transfers and Live Activity**: transfers keep running when the app is in the background, with progress on the Lock Screen and in the Dynamic Island. Off while it's stabilized; until then the app holds a connection for 5 seconds after backgrounding if a send is in flight, and asks people to keep it open.
+- **Contact sharing**: suspended and no longer supported.
+
+## Development
+
+- Requires Xcode 27 and iOS 26 or later. Open `FileTransfer.xcodeproj` and run the `FileTransfer` scheme.
+- Architecture rules (MVVM with ports and adapters, layer boundaries, colors, concurrency) are in [AGENTS.md](AGENTS.md). Read them before changing code.
+- Run the unit tests with `scripts/test.sh` before opening a pull request. CI runs the same tests.
+- Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
+- Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

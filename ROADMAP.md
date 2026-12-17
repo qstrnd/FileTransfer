@@ -1,0 +1,44 @@
+# Roadmap
+
+A proposal for what to build next, based on the features in [README.md](README.md). Each item is ranked by:
+
+- **Reach**: how many people it helps, and how often.
+- **Fit**: how directly it serves the core job, which is getting something from this device to the one next to it.
+- **Effort**: how much is new versus already in the code.
+
+Items at the top make the core dependable or put it where people already share. Items further down widen the audience or add convenience.
+
+## Now: make the core dependable
+
+Nothing below matters if a transfer fails. These close the known gaps.
+
+1. **Verify on real devices and fix what breaks.** Mac ↔ iOS transfers failed before the per-peer sessions change. Three-peer behavior and connection speed have only been checked on simulators, and so has the peer-list sweep for apps that leave without a "lost" event. Effort: small to medium, depending on what turns up. (See TODO.md.)
+2. **Background transfers and Live Activity.** The most common way to break a big video transfer is switching apps. The code exists behind `backgroundTransferAndLiveActivity`; it needs stabilizing and real-device testing, then the flag turned on. Effort: medium, mostly testing.
+3. **Cancel and retry.** Today a send can't be stopped, and a partial failure only says "Failed to send N items". Add Cancel to the sending alert and Retry for the failed items. Effort: small to medium; the HTTP sender already retries internally.
+
+## Next: share from where people already are
+
+Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
+
+4. **Share extension.** "FileTransfer" in the system share sheet sends the selected items to a nearby device. This is the single biggest usage driver for a transfer app. The extension can't hold a Multipeer session itself, so it passes the items to the app through an App Group and opens it at a send screen. Effort: medium to large.
+5. **Trusted devices.** Pair two devices once with a short code shown on both screens. After that, a trusted device connects without a request and its name can't be spoofed. This closes the identity gap in TODO.md (a peer's name and emoji aren't proven) and makes repeat use, the common case, faster. Effort: medium to large (per-device certificates, pairing UI).
+6. **Links and quick resend.** Send a URL that opens in the receiver's browser, which is a frequent want ("open this on my Mac"). Add a "Send to <last device>" shortcut. Effort: small.
+7. **Shortcuts and App Intents.** "Send clipboard to …" and "Send latest photo to …" for Shortcuts, Siri and the Action button. Builds on pasteboard sharing and auto-connect. Effort: medium.
+
+## Later: widen the audience and add convenience
+
+8. **Receive in a browser.** The app already runs an HTTP server for transfers. Serve a small page with a QR code so a non-Apple device (Android, Windows) on the same Wi-Fi can download or upload files. This opens the app to mixed households and offices without native apps. Effort: medium, plus security work (one-time links, expiry).
+9. **Folders.** Send a folder as one item (zipped on the way, unpacked on arrival) and keep its structure. Effort: small to medium.
+10. **Received files browser and search.** A view of everything received, grouped by type, and search across history. It becomes worth it as history grows with "Forever" retention. Effort: medium.
+11. **Home Screen widget and Control Center control.** Open straight to sending the clipboard or the latest photo. Effort: small, after 7.
+12. **Real ads, if ads stay.** Replace the placeholder banner with an ad network. Needs App Tracking Transparency and an updated privacy manifest, and adds a third-party SDK to an app whose pitch is local and private. Weigh it against keeping Remove Ads as a tip-style purchase with no real ads. Decide before App Store launch.
+
+## Not planned
+
+- **Contact sharing**: suspended. Revive it only if people ask for it; the code stays behind its flag.
+- **Internet relay (sending to devices that aren't nearby)**: a different product with servers, accounts and cost. It conflicts with "no account, no internet".
+
+## Open questions
+
+- Is the main audience one person moving things between their own devices, or people sharing with others? The first favors trusted devices (5) and Shortcuts (7); the second favors the share extension (4) and receiving in a browser (8).
+- Will the app launch with ads, a paid unlock, or free? This decides how much item 12 matters.
