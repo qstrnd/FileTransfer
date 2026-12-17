@@ -16,6 +16,9 @@ final class AppCoordinator {
     private let profileStore: any UserProfileStore
     private let historyStore: TransferHistoryStore
     private let attachmentCache: any AttachmentCacheGate = TransferAttachmentCache()
+    /// Items the share extension leaves in the App Group. Nil without the
+    /// App Group entitlement.
+    private let shareInbox: (any ShareHandoffInboxGate)? = AppGroupShareHandoffStore()
 
     /// The most recently saved profile, used to pre-fill the onboarding screen
     /// when the user navigates back from the search screen.
@@ -73,6 +76,16 @@ final class AppCoordinator {
         }
     }
 
+    // MARK: - Links
+
+    /// The share extension opens the app with a share link after saving the
+    /// items. Before onboarding is done there's no Search screen yet; it
+    /// picks the items up when it starts.
+    func handleOpenURL(_ url: URL) {
+        guard ShareHandoffLink.isShareLink(url) else { return }
+        searchViewModel?.refreshSharedItems()
+    }
+
     // MARK: - Factory
 
     private func makeSearchViewModel(emoji: String, name: String) -> SearchViewModel {
@@ -84,6 +97,7 @@ final class AppCoordinator {
             connectionHistory: connectionHistory,
             historyStore: historyStore,
             attachmentCache: attachmentCache,
+            shareInbox: shareInbox,
             onBack: { [weak self] in self?.backToOnboarding() }
         )
     }

@@ -22,6 +22,7 @@ struct RootView: View {
         }
         .animation(.spring(response: 0.55, dampingFraction: 0.85),
                    value: coordinator.searchViewModel == nil)
+        .onOpenURL { coordinator.handleOpenURL($0) }
     }
 }
 

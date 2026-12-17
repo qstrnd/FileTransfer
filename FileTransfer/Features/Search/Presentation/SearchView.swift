@@ -376,6 +376,12 @@ struct SearchView: View {
         }
         .coordinateSpace(.named(Self.portraitSpace))
         .overlay(alignment: .topTrailing) { portraitMenuButton(sideColumnWidth: sideColumnWidth) }
+        // Above the collapsed curtain; an expanded curtain covers it.
+        .overlay(alignment: .bottom) {
+            sharedItemsCard
+                .padding(.bottom, portraitCurtainCover + 12)
+                .ignoresSafeArea(edges: .bottom)
+        }
         .overlay {
             portraitCurtainView(maxSheetWidth: maxSheetWidth).ignoresSafeArea()
         }
@@ -414,6 +420,7 @@ struct SearchView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
+                .overlay(alignment: .bottom) { sharedItemsCard.padding(.bottom, 12) }
 
                 // The curtain owns the right column in landscape, so the
                 // banner sits under the peers, where nothing ever covers it.
@@ -451,6 +458,23 @@ struct SearchView: View {
             menuButton
                 .frame(width: leftWidth, alignment: .trailing)
         }
+    }
+
+    /// Items shared in from another app, waiting for devices; empty otherwise.
+    private var sharedItemsCard: some View {
+        ZStack {
+            if let plan = viewModel.pendingSharedItems {
+                SharedItemsCard(
+                    plan: plan,
+                    hasConnections: !viewModel.connectedPeers.isEmpty,
+                    onDiscard: tapShare { viewModel.discardSharedItems() },
+                    onSend: { viewModel.sendSharedItems() }
+                )
+                .padding(.horizontal, 16)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(duration: 0.35), value: viewModel.pendingSharedItems?.id)
     }
 
     /// Wraps a share-button action with a light tap haptic — every curtain

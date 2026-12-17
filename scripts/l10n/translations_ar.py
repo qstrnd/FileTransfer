@@ -69,6 +69,10 @@ AR_T = {
     "Select a device": "اختر جهازًا",
     "Select a device to share with first": "اختر أولًا جهازًا للمشاركة معه",
     "Send": "إرسال",
+    "Discard": "تجاهل",
+    "Select devices to send to": "اختر الأجهزة التي تريد الإرسال إليها",
+    "Shared from another app": "تمت مشاركته من تطبيق آخر",
+    "The shared items are no longer available": "العناصر المشتركة لم تعد متاحة",
     "Send Logs…": "إرسال السجلات…",
     "Sent": "مُرسل",
     "Sent!": "تم الإرسال!",
@@ -142,6 +146,15 @@ AR_WIDGET_T = {
     "Received!": "تم الاستلام!",
     "Sent!": AR_T["Sent!"],
     "Transfer failed": "فشل النقل",
+}
+
+AR_SHARE_T = {
+    "Close": AR_T["Close"],
+    "Couldn’t prepare these items": "تعذر تجهيز هذه العناصر",
+    "Done": AR_T["Done"],
+    "Open FileTransfer to choose devices and send.": "افتح FileTransfer لاختيار الأجهزة والإرسال.",
+    "Preparing items…": "جارٍ تجهيز العناصر…",
+    "Ready to send": "جاهز للإرسال",
 }
 
 AR_INFOPLIST = {

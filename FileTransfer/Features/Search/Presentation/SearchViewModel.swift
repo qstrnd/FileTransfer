@@ -69,6 +69,8 @@ final class SearchViewModel {
     /// enabled — i.e. the pasteboard has content — is detected by the curtain
     /// itself, see `TransferCurtainViewController.refreshPasteboardAvailability`.)
     var pendingPasteboardShare: PasteboardShareContent?
+    /// Items shared in from another app's share sheet, waiting for devices.
+    var pendingSharedItems: ShareSendPlan? { shareHandoffUseCase.pending }
 
     var connectedPeers: [Peer] { peerStates.filter { $0.value == .connected }.map(\.key) }
 
@@ -96,6 +98,7 @@ final class SearchViewModel {
     private let sendMediaUseCase: SendMediaUseCase
     private let sendContactUseCase: SendContactUseCase
     private let sendFileUseCase: SendFileUseCase
+    private let shareHandoffUseCase: ShareHandoffUseCase
     let fileSaveService = FileSaveService()
     private let toastCenter: any ToastPresenting
     private let haptics: any HapticsGate
@@ -152,6 +155,7 @@ final class SearchViewModel {
         haptics: any HapticsGate = HapticFeedbackService.shared,
         settingsDefaults: UserDefaults = .standard,
         diagnosticLogs: any DiagnosticLogGate = OSLogDiagnosticLogService.shared,
+        shareInbox: (any ShareHandoffInboxGate)? = nil,
         onBack: @escaping () -> Void
     ) {
         self.diagnosticLogs = diagnosticLogs
@@ -177,6 +181,7 @@ final class SearchViewModel {
         self.sendFileUseCase = SendFileUseCase(
             session: service, history: historyStore, attachmentCache: attachmentCache, haptics: haptics
         )
+        self.shareHandoffUseCase = ShareHandoffUseCase(inbox: shareInbox)
         // Owns the retention setting and the launch-time / on-change history clean.
         self.settings = SettingsMenuViewModel(
             historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults
@@ -203,6 +208,7 @@ final class SearchViewModel {
         startPresenceSweep()
         checkLocalNetworkAccess()
         networkPathMonitor.start()
+        refreshSharedItems()
     }
 
     func stop() {
@@ -331,6 +337,7 @@ final class SearchViewModel {
     /// MPC session (disconnecting all peers) and restarts advertising/browsing
     /// so discovery begins fresh without stale peer state.
     func handleForeground() {
+        refreshSharedItems()
         // Returned within the background grace: the connection was never torn
         // down, so resume the in-flight transfer instead of resetting.
         if backgroundGraceTimer != nil {
@@ -525,6 +532,50 @@ final class SearchViewModel {
             PasteboardShareImporter.cleanUp(content)
         }
         pendingPasteboardShare = nil
+    }
+
+    // MARK: - Items shared from other apps
+
+    /// Picks up a share left by the share extension. Runs on start, on
+    /// returning to the foreground, and when the extension opens the app.
+    func refreshSharedItems() {
+        shareHandoffUseCase.refresh()
+    }
+
+    /// Sends the shared items to the connected devices. Needs at least one,
+    /// like every other send; the items stay on offer until then.
+    func sendSharedItems() {
+        guard !connectedPeers.isEmpty else {
+            haptics.warning()
+            toastCenter.show(
+                id: "sharedItemsNoPeers", duration: 3,
+                content: AnyView(WarningToastCapsule(text: String(localized: "Select a device to share with first")))
+            )
+            return
+        }
+        guard let plan = shareHandoffUseCase.claim() else {
+            haptics.warning()
+            toastCenter.show(
+                id: "sharedItemsGone", duration: 3,
+                content: AnyView(WarningToastCapsule(text: String(localized: "The shared items are no longer available")))
+            )
+            return
+        }
+        haptics.light()
+        if let text = plan.text { sendText(text) }
+        switch plan.attachments {
+        case .none:
+            break
+        case .media(let files):
+            sendMedia(files.map { MediaItem(fileURL: $0.url, livePhotoVideoURL: nil, fileName: $0.baseName) })
+        case .files(let files):
+            sendFiles(files.map(\.url))
+        }
+    }
+
+    /// Dropped without sending: deletes the copies.
+    func discardSharedItems() {
+        shareHandoffUseCase.discard()
     }
 
     func shareReceivedContact(vCardData: Data) {
