@@ -34,7 +34,9 @@ clear_previous_screenshots(true)
 # ignores the error, leaving the real time in the screenshots).
 override_status_bar(true)
 override_status_bar_arguments("--time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName '' --batteryState charged --batteryLevel 100")
-# One iOS version for both devices (fastlane otherwise picks per device).
+# Asks for iOS 27.3. fastlane still falls back to another installed version
+# when the simulator name it matches doesn't have that one (seen: the iPhone
+# ran 27.0); the App Store doesn't mind, the screenshots look the same.
 ios_version("27.3")
 # One simulator per device at a time: running both at once overloads the Mac.
 concurrent_simulators(false)
