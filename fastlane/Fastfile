@@ -1,0 +1,24 @@
+# Run with scripts/appstore-screenshots.sh.
+
+# Asked without a destination, Xcode reports this scheme's platforms as
+# "macosx" (the app also builds for Mac Catalyst). fastlane snapshot then
+# treats it as a Mac app and replaces the Snapfile's simulators with "Mac".
+# Screenshots come from the iOS simulators, so tell fastlane it's iOS only.
+require "fastlane_core/project"
+
+module IOSOnlyProject
+  def supported_platforms
+    [:iOS]
+  end
+end
+FastlaneCore::Project.prepend(IOSOnlyProject)
+
+default_platform(:ios)
+
+platform :ios do
+  desc "App Store screenshots: every language on iPhone and iPad (see Snapfile)"
+  lane :screenshots do |options|
+    languages = options[:languages]&.split(",")
+    capture_screenshots(languages ? { languages: languages } : {})
+  end
+end
