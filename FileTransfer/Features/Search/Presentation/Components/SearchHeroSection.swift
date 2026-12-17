@@ -91,6 +91,7 @@ enum HeroNameStyle {
 
 // MARK: - Previews
 
+#if DEBUG
 #Preview("Hero — caption") {
     @Previewable @Namespace var ns
     ZStack {
@@ -124,7 +125,6 @@ enum HeroNameStyle {
     }
 }
 
-#if DEBUG
 @MainActor
 private enum PreviewSupport {
     private final class PreviewNearbyService: NearbySessionService {
