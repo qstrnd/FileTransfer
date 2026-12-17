@@ -70,7 +70,11 @@ final class SearchViewModel {
     /// itself, see `TransferCurtainViewController.refreshPasteboardAvailability`.)
     var pendingPasteboardShare: PasteboardShareContent?
 
-    var connectedPeers: [Peer] { peerStates.filter { $0.value == .connected }.map(\.key) }
+    /// Sorted by name: `peerStates` is a dictionary, whose order changes from
+    /// launch to launch, and this order shows in history (a group send's avatars).
+    var connectedPeers: [Peer] {
+        peerStates.filter { $0.value == .connected }.map(\.key).sorted { $0.displayName < $1.displayName }
+    }
 
     /// nil while the self-discovery probe is checking, true once it confirms
     /// local network access, false if it couldn't within the timeout (Local

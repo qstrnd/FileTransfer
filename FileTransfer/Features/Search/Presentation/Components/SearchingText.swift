@@ -6,10 +6,12 @@ import SwiftUI
 /// SwiftUI does not interpolate `@State`-driven gradient stops frame-by-frame.
 struct SearchingText: View {
     private static let cycleDuration: TimeInterval = 2.8
+    @Environment(\.freezesMotion) private var freezesMotion
 
     var body: some View {
         TimelineView(.animation) { context in
-            let phase = shimmerPhase(at: context.date)
+            // Frozen part way through, so the shimmer still shows.
+            let phase = freezesMotion ? 0.45 : shimmerPhase(at: context.date)
             Text("Searching\nfor other devices\non the network...")
                 .font(.system(size: 30, weight: .bold))
                 .multilineTextAlignment(.leading)
