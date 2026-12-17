@@ -92,6 +92,9 @@ final class SearchViewModel {
     /// Tracks the last received pong timestamp per peer for keepalive detection.
     private var lastPongReceived: [Peer.ID: Date] = [:]
     private var keepaliveTask: Task<Void, Never>?
+    /// When each discovered peer was last reported; drives `sweepAbsentPeers`.
+    private var presence = PeerPresence()
+    private var presenceSweepTask: Task<Void, Never>?
     /// True during the brief window after returning from background, so maybeAutoReconnect
     /// always initiates — ensuring the returning device sees "Connections are restored".
     private var isReturningFromBackground = false
@@ -180,6 +183,7 @@ final class SearchViewModel {
         service.delegate = sessionAdapter
         service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
         startKeepalive()
+        startPresenceSweep()
         checkLocalNetworkAccess()
         networkPathMonitor.start()
     }
@@ -187,6 +191,7 @@ final class SearchViewModel {
     func stop() {
         log.info("stop")
         stopKeepalive()
+        stopPresenceSweep()
         cancelBackgroundGrace()
         localNetworkAccessGate.stop()
         isCheckingLocalNetworkAccess = false
@@ -232,6 +237,7 @@ final class SearchViewModel {
     /// connection breaks like a normal background stop.
     func handleBackground() {
         stopKeepalive()
+        stopPresenceSweep()
         // iOS keeps the app's log only for the running process; copy it to
         // disk while there's still time, so "Send Logs" covers past launches.
         Task { [diagnosticLogs] in await diagnosticLogs.archiveCurrentSession() }
@@ -314,6 +320,7 @@ final class SearchViewModel {
             log.info("handleForeground — within grace; resuming preserved connection")
             cancelBackgroundGrace()
             startKeepalive()
+            startPresenceSweep()
             checkLocalNetworkAccess()
             return
         }
@@ -340,8 +347,10 @@ final class SearchViewModel {
             pendingInvitationFrom = nil
             expiredInvitationFrom = nil
         }
+        presence.reset()
         service.stop()
         service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
+        startPresenceSweep()
         checkLocalNetworkAccess()
     }
 
@@ -531,6 +540,49 @@ final class SearchViewModel {
         attachmentCache.delete(recordID: id)
     }
 
+    // MARK: - Presence sweep
+
+    /// How often the peer list is checked against a fresh scan.
+    static let presenceSweepInterval: Duration = .seconds(20)
+    /// How long a fresh scan gets to report the peers still nearby.
+    static let presenceRescanGrace: Duration = .seconds(5)
+
+    private func startPresenceSweep() {
+        presenceSweepTask?.cancel()
+        presenceSweepTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: Self.presenceSweepInterval)
+                guard !Task.isCancelled else { return }
+                await self?.sweepAbsentPeers()
+            }
+        }
+    }
+
+    private func stopPresenceSweep() {
+        presenceSweepTask?.cancel()
+        presenceSweepTask = nil
+    }
+
+    /// Scans again and drops the idle peers the scan doesn't find, so the list
+    /// shows only peers that are online even when discovery never reported
+    /// them leaving. Connected peers are left to the keepalive.
+    // Internal so tests can run one sweep without waiting for the interval.
+    func sweepAbsentPeers(grace: Duration = presenceRescanGrace) async {
+        // Restarting the scan could interrupt an invitation that is in flight.
+        guard !peerStates.values.contains(.connecting) else { return }
+        let scanStart = Date.now
+        service.refreshDiscovery()
+        try? await Task.sleep(for: grace)
+        guard !Task.isCancelled else { return }
+        let absent = presence.peersNotSeen(since: scanStart, among: discoveredPeers)
+            .filter { [.idle, .rejected].contains(peerStates[$0] ?? .idle) }
+        guard !absent.isEmpty else { return }
+        log.info("sweepAbsentPeers — dropping \(absent.map(\.displayName), privacy: .public)")
+        withAnimation(.spring(duration: 0.35)) {
+            for peer in absent { evictPeer(peer) }
+        }
+    }
+
     // MARK: - Keepalive
 
     private func startKeepalive() {
@@ -658,8 +710,16 @@ extension SearchViewModel: PeerSessionEvents {
         }
         // If we deferred a peerLost for this peer, the peer came back — cancel the deferral.
         pendingLostPeers.remove(peer.id)
+        presence.markSeen(peer, at: .now)
         guard !discoveredPeers.contains(peer) else { return }
-        withAnimation(.spring(duration: 0.35)) { discoveredPeers.append(peer) }
+        // The same device under its previous name: it was renamed, so the old
+        // entry is gone. A connected one leaves through its own disconnect.
+        let renamed = PeerPresence.earlierNames(of: peer, in: discoveredPeers)
+            .filter { (peerStates[$0] ?? .idle) == .idle }
+        withAnimation(.spring(duration: 0.35)) {
+            for old in renamed { evictPeer(old) }
+            discoveredPeers.append(peer)
+        }
         maybeAutoReconnect(to: peer)
     }
 
@@ -697,10 +757,14 @@ extension SearchViewModel: PeerSessionEvents {
             pendingLostPeers.insert(peer.id)
             return
         }
-        withAnimation(.spring(duration: 0.35)) {
-            discoveredPeers.removeAll { $0 == peer }
-            peerStates.removeValue(forKey: peer)
-        }
+        withAnimation(.spring(duration: 0.35)) { evictPeer(peer) }
+    }
+
+    /// Removes `peer` from the list and forgets its state.
+    private func evictPeer(_ peer: Peer) {
+        discoveredPeers.removeAll { $0 == peer }
+        peerStates.removeValue(forKey: peer)
+        presence.forget(peer)
     }
 
     func peerConnected(_ peer: Peer) {
@@ -795,9 +859,7 @@ extension SearchViewModel: PeerSessionEvents {
         // If peerLost was deferred because the peer was connected/connecting at the time,
         // flush the eviction from discoveredPeers now that the session has actually dropped.
         if wasLost {
-            withAnimation(.spring(duration: 0.35)) {
-                discoveredPeers.removeAll { $0 == peer }
-            }
+            withAnimation(.spring(duration: 0.35)) { evictPeer(peer) }
         }
     }
 

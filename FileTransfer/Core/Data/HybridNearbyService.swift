@@ -132,6 +132,8 @@ final class HybridNearbyService: NearbySessionService {
     /// the transfer stack goes idle — or is cancelled by the next start().
     /// Uploads themselves are never cancelled; they continue in nsurlsessiond
     /// even after the process suspends.
+    func refreshDiscovery() { mpc.refreshDiscovery() }
+
     func stop() {
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.activeReceptionCount > 0)

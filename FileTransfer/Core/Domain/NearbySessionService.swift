@@ -67,10 +67,14 @@ protocol NearbySessionService: AnyObject {
     func sendPong(to peer: Peer)
     func acceptInvitation(from peer: Peer)
     func declineInvitation(from peer: Peer)
+    /// Scans for nearby peers again, so `didDiscover` reports every peer that
+    /// is still advertising. Existing connections are unaffected.
+    func refreshDiscovery()
 }
 
 extension NearbySessionService {
     func disconnect(from peer: Peer) {}
+    func refreshDiscovery() {}
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
     func sendFiles(_ files: [FileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
     func sendContact(data: Data, to peer: Peer) {}

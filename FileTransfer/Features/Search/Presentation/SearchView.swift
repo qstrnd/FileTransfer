@@ -18,6 +18,9 @@ struct SearchView: View {
     /// Height of screen bottom the collapsed portrait curtain covers, ad banner
     /// included; the peer area keeps clear of it.
     @State private var portraitCurtainCover: CGFloat = 224
+    /// Bottom of the portrait hero (circle and name), from the top of the
+    /// safe area. Peers start just below it and scroll up behind it.
+    @State private var portraitHeroBottom: CGFloat = 255
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -298,31 +301,45 @@ struct SearchView: View {
         }
     }
 
+    nonisolated private static let portraitSpace = "searchPortrait"
+
     private func portraitLayout(maxSheetWidth: CGFloat?) -> some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
+            // Peers fill the whole screen behind the hero: the first row starts
+            // right below it, so the space above the collapsed curtain holds as
+            // many peers as possible, and rows scrolled up fade out under it.
+            ZStack {
+                if viewModel.discoveredPeers.isEmpty {
+                    emptyStateContent()
+                        .padding(.top, portraitHeroBottom)
+                        .padding(.bottom, portraitCurtainCover)
+                } else {
+                    SearchPeerGrid(
+                        viewModel: viewModel,
+                        topPadding: portraitHeroBottom + 24,
+                        bottomInset: portraitCurtainCover + 16,
+                        fadeUnderHeroBottom: portraitHeroBottom
+                    )
+                    .transition(.opacity)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
+
+            // Pinned to the top, above the peers, at a position that doesn't
+            // depend on the peer list.
             VStack(spacing: 0) {
                 SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
                     .padding(.top, 60)
-                    .zIndex(1)
-
-                // Content area always fills remaining space so the VStack height
-                // equals the full screen height from the very first render frame,
-                // keeping the hero circle at a stable position throughout.
-                ZStack {
-                    if viewModel.discoveredPeers.isEmpty {
-                        emptyStateContent()
-                            .padding(.bottom, portraitCurtainCover)
-                    } else {
-                        SearchPeerGrid(viewModel: viewModel, bottomInset: portraitCurtainCover + 16)
-                            .transition(.opacity)
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
+                    .onGeometryChange(for: CGFloat.self) { proxy in
+                        proxy.frame(in: .named(Self.portraitSpace)).maxY
+                    } action: { portraitHeroBottom = $0 }
+                Spacer(minLength: 0)
             }
         }
+        .coordinateSpace(.named(Self.portraitSpace))
         .overlay(alignment: .topTrailing) { menuButton }
         .overlay {
             portraitCurtainView(maxSheetWidth: maxSheetWidth).ignoresSafeArea()
