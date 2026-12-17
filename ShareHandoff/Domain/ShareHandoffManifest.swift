@@ -93,9 +93,10 @@ private extension ShareHandoffItem {
     }
 
     /// A single path component inside the handoff folder: no separators, no
-    /// `..`, nothing hidden. Guards the app against reading outside the folder.
+    /// `..`, nothing hidden, not the manifest (in any case: the Mac's disk
+    /// ignores case). Guards the app against reading outside the folder.
     nonisolated static func isPlainFileName(_ name: String) -> Bool {
         !name.isEmpty && !name.contains("/") && !name.contains("\\")
-            && !name.hasPrefix(".") && name != ShareHandoffManifest.fileName
+            && !name.hasPrefix(".") && name.lowercased() != ShareHandoffManifest.fileName
     }
 }

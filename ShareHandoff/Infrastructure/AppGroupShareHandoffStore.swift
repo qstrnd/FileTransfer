@@ -49,21 +49,39 @@ final class AppGroupShareHandoffStore: ShareHandoffInboxGate {
     // MARK: - ShareHandoffInboxGate (app)
 
     func entries() -> [ShareHandoffEntry] {
-        let folders = (try? fileManager.contentsOfDirectory(
-            at: root, includingPropertiesForKeys: [.contentModificationDateKey],
-            options: [.skipsHiddenFiles]
-        )) ?? []
-        return folders.compactMap { folder in
+        folders(in: root).compactMap { folder in
             guard let id = UUID(uuidString: folder.lastPathComponent) else { return nil }
             let manifestURL = folder.appendingPathComponent(ShareHandoffManifest.fileName)
             let manifest = (try? Data(contentsOf: manifestURL))
                 .flatMap { try? ShareHandoffManifest.decode($0) }
                 // A manifest naming another folder's id isn't this folder's.
                 .flatMap { $0.id == id ? $0 : nil }
-            let modified = (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?
-                .contentModificationDate ?? .distantPast
-            return ShareHandoffEntry(id: id, manifest: manifest, modifiedAt: modified)
+            return ShareHandoffEntry(id: id, manifest: manifest, modifiedAt: modificationDate(of: folder))
         }
+    }
+
+    func claimedEntries() -> [ShareHandoffEntry] {
+        folders(in: claimRoot).compactMap { folder in
+            UUID(uuidString: folder.lastPathComponent).map {
+                ShareHandoffEntry(id: $0, manifest: nil, modifiedAt: modificationDate(of: folder))
+            }
+        }
+    }
+
+    func removeClaimed(_ id: UUID) {
+        try? fileManager.removeItem(at: claimRoot.appendingPathComponent(id.uuidString, isDirectory: true))
+    }
+
+    private func folders(in directory: URL) -> [URL] {
+        (try? fileManager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.contentModificationDateKey],
+            options: [.skipsHiddenFiles]
+        )) ?? []
+    }
+
+    private func modificationDate(of folder: URL) -> Date {
+        (try? folder.resourceValues(forKeys: [.contentModificationDateKey]))?
+            .contentModificationDate ?? .distantPast
     }
 
     func folderURL(for id: UUID) -> URL? {
@@ -83,6 +101,8 @@ final class AppGroupShareHandoffStore: ShareHandoffInboxGate {
             try fileManager.copyItem(at: source, to: destination)
             try? fileManager.removeItem(at: source)
         }
+        // Dated by the claim, not by the extension's write, for cleanup.
+        try? fileManager.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
         return destination
     }
 

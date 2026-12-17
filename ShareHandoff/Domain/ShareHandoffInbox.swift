@@ -20,6 +20,9 @@ nonisolated enum ShareHandoffInbox {
     static let maxAge: TimeInterval = 24 * 60 * 60
     /// A folder still without a manifest after this long was abandoned.
     static let incompleteGrace: TimeInterval = 10 * 60
+    /// A claimed share is kept at least this long after Send, so the history
+    /// copy (made alongside the send) can finish reading it.
+    static let claimedGrace: TimeInterval = 10 * 60
 
     struct Triage: Equatable, Sendable {
         let current: ShareHandoffManifest?
@@ -44,5 +47,12 @@ nonisolated enum ShareHandoffInbox {
         let sorted = candidates.sorted { $0.createdAt > $1.createdAt }
         stale.append(contentsOf: sorted.dropFirst().map(\.id))
         return Triage(current: sorted.first, stale: stale)
+    }
+
+    /// Claimed shares that can go. The caller checks first that no send or
+    /// Retry is on screen, since those read the claimed files; history keeps
+    /// its own copy.
+    static func expiredClaims(_ claimed: [ShareHandoffEntry], now: Date) -> [UUID] {
+        claimed.filter { now.timeIntervalSince($0.modifiedAt) > claimedGrace }.map(\.id)
     }
 }

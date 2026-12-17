@@ -23,9 +23,14 @@ final class ShareHandoffUseCase {
         self.inbox = inbox
     }
 
-    /// Looks for a new share and cleans up old ones.
-    func refresh(now: Date = .now) {
+    /// Looks for a new share and cleans up old ones. `sendOnScreen` is true
+    /// while a photo or file send (or its Retry) is showing: it may still be
+    /// reading claimed files, so those are kept until a later refresh.
+    func refresh(now: Date = .now, sendOnScreen: Bool = false) {
         guard let inbox else { return }
+        if !sendOnScreen {
+            ShareHandoffInbox.expiredClaims(inbox.claimedEntries(), now: now).forEach(inbox.removeClaimed)
+        }
         let triage = ShareHandoffInbox.triage(inbox.entries(), now: now)
         triage.stale.forEach(inbox.remove)
         guard let manifest = triage.current, let folder = inbox.folderURL(for: manifest.id) else {

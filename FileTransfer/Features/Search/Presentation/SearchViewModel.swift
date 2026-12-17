@@ -539,7 +539,9 @@ final class SearchViewModel {
     /// Picks up a share left by the share extension. Runs on start, on
     /// returning to the foreground, and when the extension opens the app.
     func refreshSharedItems() {
-        shareHandoffUseCase.refresh()
+        shareHandoffUseCase.refresh(
+            sendOnScreen: outgoingMediaTransfer != nil || outgoingFileTransfer != nil
+        )
     }
 
     /// Sends the shared items to the connected devices. Needs at least one,

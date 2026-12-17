@@ -14,6 +14,7 @@ nonisolated struct ShareSendPlan: Equatable, Sendable {
     /// A copied file, resolved against the handoff folder.
     struct SharedFile: Equatable, Sendable {
         let url: URL
+        var isVideo = false
         /// Name without extension, for the media path's suggested name.
         var baseName: String { url.deletingPathExtension().lastPathComponent }
     }
@@ -38,8 +39,11 @@ nonisolated struct ShareSendPlan: Equatable, Sendable {
         text = texts.isEmpty ? nil : texts.joined(separator: "\n")
 
         let attached = manifest.items.filter(\.isAttachment)
-        let files = attached.compactMap(\.fileName).map {
-            SharedFile(url: folder.appendingPathComponent($0, isDirectory: false))
+        let files = attached.compactMap { item in
+            item.fileName.map {
+                SharedFile(url: folder.appendingPathComponent($0, isDirectory: false),
+                           isVideo: item.kind == .video)
+            }
         }
         if files.isEmpty {
             attachments = .none

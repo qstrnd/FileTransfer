@@ -16,4 +16,8 @@ protocol ShareHandoffInboxGate: AnyObject {
     func claim(_ id: UUID) throws -> URL
     /// Deletes a handoff folder. Missing folders are ignored.
     func remove(_ id: UUID)
+    /// Folders `claim` moved out, dated when they were claimed.
+    func claimedEntries() -> [ShareHandoffEntry]
+    /// Deletes a claimed folder once nothing reads it any more.
+    func removeClaimed(_ id: UUID)
 }

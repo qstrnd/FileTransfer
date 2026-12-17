@@ -46,9 +46,16 @@ struct SharedItemImporter {
                 return .image(name)
             }
         }
-        // A document with real content (PDF, ZIP, …), before links and text:
-        // a URL and plain text are data too, so they're excluded here.
-        if let type = provider.firstType(conformingTo: .data, excluding: [.url, .plainText]),
+        // A document with real content (PDF, ZIP, …), before links and text.
+        // URLs and every text type are data too, so they're left out here:
+        // text selected in Notes or Mail comes with RTF and HTML copies, and
+        // should arrive as a message, not as "Item.rtf".
+        if let type = provider.firstType(conformingTo: .data, excluding: [.url, .text]),
+           let name = await copyFile(provider, type: type, into: folder, names: &names) {
+            return .file(name)
+        }
+        // A named text document (a .txt or .html from Files) stays a file.
+        if provider.isNamedDocument, let type = provider.firstType(conformingTo: .text),
            let name = await copyFile(provider, type: type, into: folder, names: &names) {
             return .file(name)
         }
@@ -61,6 +68,11 @@ struct SharedItemImporter {
         if provider.hasItemConformingToTypeIdentifier(UTType.plainText.identifier),
            let text = await loadObject(String.self, from: provider) {
             return .text(text)
+        }
+        // Rich text with no plain-text copy, or other data: keep it as a file.
+        if let type = provider.firstType(conformingTo: .data, excluding: [.url]),
+           let name = await copyFile(provider, type: type, into: folder, names: &names) {
+            return .file(name)
         }
         return nil
     }
@@ -156,7 +168,8 @@ struct SharedItemImporter {
         name = name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
         while name.hasPrefix(".") { name.removeFirst() }
         name = String(name.prefix(120))
-        guard !name.isEmpty, name != ShareHandoffManifest.fileName else { return nil }
+        // Case-insensitive: on the Mac's disk "Manifest.json" is manifest.json.
+        guard !name.isEmpty, name.lowercased() != ShareHandoffManifest.fileName else { return nil }
         return name
     }
 }
@@ -180,6 +193,13 @@ private struct UniqueNames {
 }
 
 private extension NSItemProvider {
+    /// The sharing app named the item with an extension, as Files does for
+    /// documents; selected text has no such name.
+    var isNamedDocument: Bool {
+        guard let name = suggestedName else { return false }
+        return !(name as NSString).pathExtension.isEmpty
+    }
+
     func firstType(conformingTo parent: UTType, excluding excluded: [UTType] = []) -> UTType? {
         registeredTypeIdentifiers.lazy
             .compactMap { UTType($0) }

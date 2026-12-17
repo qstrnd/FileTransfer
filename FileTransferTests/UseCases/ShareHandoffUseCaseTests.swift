@@ -140,10 +140,43 @@ struct ShareHandoffUseCaseTests {
         #expect(useCase.pending == nil)
     }
 
+    @Test func claimedCopiesAreDeletedLaterUnlessASendIsShowing() throws {
+        defer { try? FileManager.default.removeItem(at: base) }
+        try share(["clip.mov": "video"])
+        let useCase = ShareHandoffUseCase(inbox: store)
+        useCase.refresh(now: now)
+        let plan = try #require(useCase.claim())
+        let claimedFolder = try #require(plan.attachmentFolder)
+        // Claim dates the folder by the real clock; judge relative to it.
+        let claimedAt = try #require(
+            try claimedFolder.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+        )
+        let later = claimedAt.addingTimeInterval(ShareHandoffInbox.claimedGrace + 60)
+
+        useCase.refresh(now: claimedAt.addingTimeInterval(60))
+        #expect(exists(claimedFolder), "kept right after Send, for the history copy")
+
+        useCase.refresh(now: later, sendOnScreen: true)
+        #expect(exists(claimedFolder), "kept while the send or its Retry is showing")
+
+        useCase.refresh(now: later)
+        #expect(!exists(claimedFolder))
+    }
+
     @Test func withoutAnAppGroupNothingIsOffered() {
         let useCase = ShareHandoffUseCase(inbox: nil)
         useCase.refresh(now: now)
         #expect(useCase.pending == nil)
         #expect(useCase.claim() == nil)
+    }
+}
+
+private extension ShareSendPlan {
+    /// The folder the attachments were claimed into.
+    var attachmentFolder: URL? {
+        switch attachments {
+        case .none: nil
+        case .media(let files), .files(let files): files.first?.url.deletingLastPathComponent()
+        }
     }
 }

@@ -21,6 +21,10 @@ struct SearchView: View {
     /// Bottom of the portrait hero (circle and name), from the top of the
     /// safe area. Peers start just below it and scroll up behind it.
     @State private var portraitHeroBottom: CGFloat = 255
+    /// Height of the shared-items card plus its gap, or 0 when there's none.
+    /// The peer grid keeps this much clear at its bottom, so every device
+    /// stays tappable above the card.
+    @State private var sharedCardCover: CGFloat = 0
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -354,7 +358,7 @@ struct SearchView: View {
                     SearchPeerGrid(
                         viewModel: viewModel,
                         topPadding: portraitHeroBottom + 24,
-                        bottomInset: portraitCurtainCover + 16,
+                        bottomInset: portraitCurtainCover + 16 + sharedCardCover,
                         fadeUnderHeroBottom: portraitHeroBottom
                     )
                     .transition(.opacity)
@@ -414,7 +418,8 @@ struct SearchView: View {
                     if viewModel.discoveredPeers.isEmpty {
                         emptyStateContent()
                     } else {
-                        SearchPeerGrid(viewModel: viewModel, bottomInset: adBanner == nil ? 40 : 16)
+                        SearchPeerGrid(viewModel: viewModel,
+                                       bottomInset: (adBanner == nil ? 40 : 16) + sharedCardCover)
                             .transition(.opacity)
                     }
                 }
@@ -475,6 +480,9 @@ struct SearchView: View {
             }
         }
         .animation(.spring(duration: 0.35), value: viewModel.pendingSharedItems?.id)
+        .onGeometryChange(for: CGFloat.self) { proxy in
+            proxy.size.height > 0 ? proxy.size.height + 12 : 0
+        } action: { sharedCardCover = $0 }
     }
 
     /// Wraps a share-button action with a light tap haptic — every curtain

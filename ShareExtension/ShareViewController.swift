@@ -38,9 +38,11 @@ final class ShareViewController: UIViewController {
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         do {
             let id = try await SharedItemImporter(store: store).importItems(from: items)
-            if openApp(ShareHandoffLink.url(for: id)) {
+            if await openApp(ShareHandoffLink.url(for: id)) {
                 finish()
             } else {
+                // The items wait in the inbox; the app offers them when it
+                // next comes to the front.
                 model.state = .saved
             }
         } catch {
@@ -49,13 +51,14 @@ final class ShareViewController: UIViewController {
     }
 
     /// Extensions have no `UIApplication.shared`; the application is reached
-    /// through the responder chain instead.
-    private func openApp(_ url: URL) -> Bool {
+    /// through the responder chain instead. Not public API for share
+    /// extensions, so the result decides: false keeps the extension open with
+    /// "Ready to send".
+    private func openApp(_ url: URL) async -> Bool {
         var responder: UIResponder? = self
         while let current = responder {
             if let application = current as? UIApplication {
-                application.open(url, options: [:], completionHandler: nil)
-                return true
+                return await application.open(url, options: [:])
             }
             responder = current.next
         }

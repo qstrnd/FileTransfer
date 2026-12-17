@@ -89,7 +89,11 @@ struct SharedItemsCard: View {
         var parts: [String] = []
         switch plan.attachments {
         case .none: break
-        case .media(let files): parts.append(String(localized: "\(files.count) photos"))
+        case .media(let files):
+            // "Photos" only when there's no video among them.
+            parts.append(files.contains(where: \.isVideo)
+                ? String(localized: "\(files.count) items")
+                : String(localized: "\(files.count) photos"))
         case .files(let files): parts.append(String(localized: "\(files.count) files"))
         }
         if plan.text != nil { parts.append(String(localized: "Text")) }

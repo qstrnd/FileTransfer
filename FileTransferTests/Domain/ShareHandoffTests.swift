@@ -41,7 +41,7 @@ struct ShareHandoffManifestTests {
     @Test func dropsItemsThatCouldEscapeTheFolderOrAreEmpty() throws {
         let manifest = ShareHandoffManifest(id: id, createdAt: created, items: [
             .file("../../Library/secret"), .file("a/b.txt"), .file(".hidden"),
-            .file(ShareHandoffManifest.fileName), .image(""),
+            .file(ShareHandoffManifest.fileName), .file("Manifest.JSON"), .image(""),
             ShareHandoffItem(kind: .file),            // no name
             .text("   \n"), ShareHandoffItem(kind: .url), // no text
             .file("Keep.pdf"), .text("Keep me"),
@@ -78,10 +78,19 @@ struct ShareSendPlanTests {
         let result = plan([.image("A.heic"), .video("B.mov")])
         #expect(result.attachments == .media([
             .init(url: folder.appendingPathComponent("A.heic")),
-            .init(url: folder.appendingPathComponent("B.mov")),
+            .init(url: folder.appendingPathComponent("B.mov"), isVideo: true),
         ]))
         #expect(result.text == nil)
         #expect(result.attachmentCount == 2)
+    }
+
+    @Test func videosAreMarked() {
+        let result = plan([.image("A.heic"), .video("B.mov")])
+        guard case .media(let files) = result.attachments else {
+            Issue.record("expected media")
+            return
+        }
+        #expect(files.map(\.isVideo) == [false, true])
     }
 
     @Test func anyDocumentSendsEverythingAsFiles() {
@@ -142,6 +151,14 @@ struct ShareHandoffInboxTests {
     @Test func abandonedShareIsDropped() {
         let abandoned = entry(age: ShareHandoffInbox.incompleteGrace + 1, complete: false)
         #expect(ShareHandoffInbox.triage([abandoned], now: now).stale == [abandoned.id])
+    }
+
+    @Test func claimedShareIsKeptForAWhile() {
+        let fresh = ShareHandoffEntry(id: UUID(), manifest: nil, modifiedAt: now.addingTimeInterval(-60))
+        let old = ShareHandoffEntry(
+            id: UUID(), manifest: nil, modifiedAt: now.addingTimeInterval(-ShareHandoffInbox.claimedGrace - 1)
+        )
+        #expect(ShareHandoffInbox.expiredClaims([fresh, old], now: now) == [old.id])
     }
 
     @Test func emptyInbox() {
