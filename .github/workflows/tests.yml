@@ -54,9 +54,12 @@ jobs:
       - name: Run unit tests
         run: |
           set -o pipefail
+          # UnitTests: the app and FileTransferTests only. The FileTransfer
+          # scheme also builds the UI tests, whose iPhone Duo snapshots need
+          # Xcode 27's hinge API and don't compile on this runner's Xcode.
           xcodebuild test \
             -project FileTransfer.xcodeproj \
-            -scheme FileTransfer \
+            -scheme UnitTests \
             -destination 'id=${{ steps.simulator.outputs.id }}' \
             -only-testing:FileTransferTests \
             CODE_SIGNING_ALLOWED=NO \
