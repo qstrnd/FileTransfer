@@ -1,10 +1,11 @@
 name: Tests
 
+# Manual only, to save GitHub Actions minutes (macOS runners are billed at a
+# high rate). Tests run locally before every push; see AGENTS.md, Tests.
+# To run it anyway: Actions → Tests → Run workflow, or
+# `gh workflow run tests.yml --ref <branch>`.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.head_ref || github.ref }}
