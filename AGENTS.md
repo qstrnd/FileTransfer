@@ -304,15 +304,19 @@ When a flag is off, keep its code paths intact (so it can be revived) but inert.
 
 Commit after each self-contained, green-building change. Never commit a broken build. Commit messages state *why*, not *what*.
 
-## Tests
+## Tests & CI
 
-Tests run locally, not on CI: the GitHub workflow (`.github/workflows/tests.yml`) only runs when started by hand, to save Actions minutes. The local run is the gate.
+CI (`.github/workflows/tests.yml`) runs the unit tests on every pull request and every push to `main`, and is the gate: rely on it rather than a full local run before each push. CI runs on GitHub's Xcode 27 image with Xcode 27.3, the same version as local builds. It's free while the repository is public; if it ever goes private, macOS minutes are billed.
 
-- **Run `scripts/test.sh` before every push and before opening a pull request**, and push only when it ends with `TEST SUCCEEDED`. It runs `FileTransferTests` on a local iPhone simulator (about a minute); the full log is in `build/test.log`. A failing run is never pushed "to see what happens": fix it first.
+- **`scripts/test.sh` runs the same unit tests locally** (about a minute; log in `build/test.log`). Use it when it's quicker than waiting for CI, e.g. while fixing a failing test; it isn't required before pushing.
 - **Run `scripts/snapshots.sh` too when a change touches anything on screen.** It compares every scenario (see `App/Scenarios/`) with reference images, on the pinned "FileTransfer Snapshots" (iPhone 17 Pro) and "FileTransfer Snapshots Duo" (closed, half open and open) simulators. When a difference is intended, re-record with `scripts/snapshots.sh --record`, look at the changed images, and commit them with the change. A new screen state gets a new `AppScenario.ID` case, which adds a snapshot automatically.
-- **Say in every pull request which runs passed** (`scripts/test.sh`, and `scripts/snapshots.sh` where it applies). A pull request is merged only on a green local run of its latest commit. After merging main into a branch, run the tests again before pushing.
+- **Say in the pull request whether `scripts/snapshots.sh` passed** when it applies: CI can't run snapshots, so that local run is their only check.
+- **CI must be green before merging.** Check the result (`gh pr checks <n>` says `pass`). A pull request is never merged on a pending or failed check. Snapshot tests are skipped on CI (they need the pinned simulators), so the local `scripts/snapshots.sh` run stays their only check.
+- **Tell infrastructure failures from test failures** before acting on a red check:
+  - *No runner* (annotation "The job was not acquired by Runner…", about 15 min, no test output): GitHub's macOS runners were out of capacity. Re-run it (`gh run rerun <id>`). If the re-run also gets no runner, run `scripts/test.sh` locally; on TEST SUCCEEDED the pull request may be merged, with a PR comment saying so.
+  - *A test failed*: see below. A test that fails on CI but not locally is a timing bug in the test or app: CI simulators are slower.
 - **Scenario code stays Debug-only** (`#if DEBUG`): a Release build must never be able to start on scripted devices.
 - **Endless animations read `@Environment(\.freezesMotion)`** and hold a fixed frame when it's set (scenario mode sets it at the root). It's the one environment value outside app-scoped state, so a new looping animation can join it without threading a flag through every view. Snapshots of a moving animation never match.
-- **The manual CI workflow builds the `UnitTests` scheme** (the app and `FileTransferTests`), not `FileTransfer`: the runner has Xcode 26, and the UI tests need Xcode 27 (the iPhone Duo hinge API). Add a new unit test target to both schemes.
+- **CI builds the `UnitTests` scheme** (the app and `FileTransferTests`), not `FileTransfer`, so it doesn't build the UI tests it never runs. Add a new unit test target to both schemes.
 - **A test that fails is a bug to find, never something to re-run until it passes.** A test that fails only sometimes is a timing bug in the test or the app.
 - **Write tests that don't depend on wall-clock speed.** A busy machine can pause the whole test process for many seconds, and a test that measures a deadline on the clock fails whenever that pause falls inside its wait. Wait for the event instead. When polling is unavoidable, count polls the way `SearchViewModelTests.waitUntil` does, so a pause halts the budget instead of spending it. The test host app stays idle under XCTest (`FileTransferApp.isHostingUnitTests`); keep it that way.
