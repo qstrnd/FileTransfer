@@ -17,11 +17,13 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Tap a bubble to ask that device to connect. It shows a connection request to accept or decline. A declined request shakes the bubble and shows a lock.
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All.
+- **Send to <device>** (in the ⋯ menu) goes back to the device you last sent something to: it connects to it if needed, then asks what to send (Text, Gallery, Files or Pasteboard) and sends only to that device. If the device isn't nearby, the app says so.
 - Auto-connect On Startup (in the ⋯ menu) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
 
 **Sending**
 - **Text**: write a message and send it. The recipient can select and copy it.
+- **Links**: a message (or pasteboard) that is just a web address arrives as a link, with **Open in Browser**, Copy and Share. It opens only when the recipient taps Open, and only http and https links open. Older app versions show it as plain text.
 - **Gallery**: photos and videos from the photo library, in their original format, including Live Photos.
 - **Files**: any document from the Files app, with its original name.
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
@@ -32,13 +34,13 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Large transfers go over a local HTTP connection between the devices, with retries, and fall back to Multipeer Connectivity when that isn't available. Every upload needs a token from the encrypted session, and received file names are sanitized.
 
 **Receiving**
-- An alert shows who sent what, with previews of photos, videos and documents (a strip with "Show all" for large batches).
+- An alert shows who sent what, with previews of photos, videos and documents (a strip with "Show all" for large batches). A received link shows its site and address.
 - Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
 - A toggle in the alert decides whether this transfer is kept in history.
 - If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
 
 **Transfer history**
-- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with thumbnails, document previews and the devices involved.
+- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with thumbnails, document previews and the devices involved. Links show with a link symbol and open on a tap; a long press offers Copy and Share.
 - Open any item in Quick Look, send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
 - Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically.
 - The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open.

@@ -11,9 +11,14 @@ final class HistoryTextCell: HistoryBaseCell {
     // A UITextView (not UILabel) so the transferred text can be selected and
     // copied, like Messages/Mail — configured to look and size like a plain
     // label (no scrolling, no editing, no insets).
+    /// Read from here, never from `bodyLabel.font`: after a link row (which
+    /// starts with an image attachment) that can report another font, and a
+    /// reused cell would size plain text wrongly.
+    private static let bodyFont = UIFont.systemFont(ofSize: 15)
+
     private let bodyLabel: UITextView = {
         let tv = UITextView()
-        tv.font = .systemFont(ofSize: 15)
+        tv.font = HistoryTextCell.bodyFont
         tv.textColor = .label
         tv.backgroundColor = .clear
         tv.isEditable = false
@@ -86,7 +91,7 @@ final class HistoryTextCell: HistoryBaseCell {
 
     override func configure(with record: TransferRecord) {
         super.configure(with: record)
-        bodyLabel.text = record.detail
+        bodyLabel.attributedText = Self.body(for: record, font: Self.bodyFont)
         isExpanded = false
         setLineLimit(2)
         // Hide until layoutSubviews confirms overflow; stack collapses the button space.
@@ -122,6 +127,26 @@ final class HistoryTextCell: HistoryBaseCell {
     }
 
     // MARK: - Private
+
+    /// The record's text, or for a link a link symbol and the address as a
+    /// tappable link (tinted; long-press offers Open, Copy and Share). Only
+    /// http(s) links get here, see `SharedLink`. Built as attributed text
+    /// both ways, so a reused cell never keeps a previous link's attributes.
+    private static func body(for record: TransferRecord, font: UIFont) -> NSAttributedString {
+        let plain: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.label]
+        guard let link = record.link else {
+            return NSAttributedString(string: record.detail ?? "", attributes: plain)
+        }
+        let result = NSMutableAttributedString()
+        let symbolConfig = UIImage.SymbolConfiguration(font: font, scale: .small)
+        if let symbol = UIImage(systemName: "link", withConfiguration: symbolConfig)?
+            .withTintColor(.tintColor, renderingMode: .alwaysOriginal) {
+            result.append(NSAttributedString(attachment: NSTextAttachment(image: symbol)))
+            result.append(NSAttributedString(string: " ", attributes: plain))
+        }
+        result.append(NSAttributedString(string: link.absoluteString, attributes: [.font: font, .link: link]))
+        return result
+    }
 
     private func setupContent() {
         bodyStack.addArrangedSubview(bodyLabel)
@@ -193,7 +218,7 @@ final class HistoryTextCell: HistoryBaseCell {
     /// True when `text` needs more than 2 lines at `width`.
     private func textOverflows(_ text: String, width: CGFloat) -> Bool {
         guard !text.isEmpty else { return false }
-        let font = bodyLabel.font ?? .systemFont(ofSize: 15)
+        let font = Self.bodyFont
         let attrs: [NSAttributedString.Key: Any] = [.font: font]
         let twoLineH = font.lineHeight * 2 + font.leading + 2
         let fullH = (text as NSString).boundingRect(
