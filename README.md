@@ -26,6 +26,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Files**: any document from the Files app, with its original name.
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
+- **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a card; select devices and tap Send, or Discard. Items not sent within a day, or replaced by a newer share, are deleted.
 - Progress shows per item and in bytes. If some items fail, the app says how many.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).

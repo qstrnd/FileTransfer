@@ -61,6 +61,7 @@ struct RootView: View {
         }
         .animation(.spring(response: 0.55, dampingFraction: 0.85),
                    value: coordinator.searchViewModel == nil)
+        .onOpenURL { coordinator.handleOpenURL($0) }
         .environment(\.freezesMotion, isScenario)
         .overlay(alignment: .topLeading) { scenarioSettledMarker }
         .transaction { if isScenario { $0.animation = nil; $0.disablesAnimations = true } }
