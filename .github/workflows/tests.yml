@@ -1,10 +1,12 @@
 name: Tests
 
-# Manual only, to save GitHub Actions minutes (macOS runners are billed at a
-# high rate). Tests run locally before every push; see AGENTS.md, Tests.
-# To run it anyway: Actions → Tests → Run workflow, or
-# `gh workflow run tests.yml --ref <branch>`.
+# Free while the repository is public: GitHub doesn't bill Actions minutes for
+# public repositories. If it ever goes private, macOS minutes are billed.
 on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -13,11 +15,18 @@ concurrency:
 
 jobs:
   unit-tests:
-    runs-on: macos-26
+    # The Xcode 27 image (macOS 27). Its default Xcode is older than the one
+    # the project is built with locally, so the next step picks 27.3.
+    runs-on: xcode-27
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Select Xcode 27.3
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.3.app
+          xcodebuild -version
 
       - name: Select simulator
         id: simulator
@@ -55,9 +64,9 @@ jobs:
       - name: Run unit tests
         run: |
           set -o pipefail
-          # UnitTests: the app and FileTransferTests only. The FileTransfer
-          # scheme also builds the UI tests, whose iPhone Duo snapshots need
-          # Xcode 27's hinge API and don't compile on this runner's Xcode.
+          # UnitTests: the app and FileTransferTests only, so CI doesn't spend
+          # time building the UI tests (screenshots, Duo snapshots), which it
+          # never runs.
           xcodebuild test \
             -project FileTransfer.xcodeproj \
             -scheme UnitTests \

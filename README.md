@@ -78,7 +78,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
 
 - Requires Xcode 27 and iOS 26 or later. Open `FileTransfer.xcodeproj` and run the `FileTransfer` scheme.
 - Architecture rules (MVVM with ports and adapters, layer boundaries, colors, concurrency) are in [AGENTS.md](AGENTS.md). Read them before changing code.
-- **Tests run locally, not on CI.** Run `scripts/test.sh` before every push and before opening a pull request, and push only when it ends with `TEST SUCCEEDED`. The GitHub workflow runs only when started by hand (Actions → Tests → Run workflow), to save Actions minutes.
+- Run the unit tests with `scripts/test.sh` before every push and before opening a pull request, and push only when it ends with `TEST SUCCEEDED`. CI runs the same tests on every pull request and push to `main`, with Xcode 27.3, and must pass before merging.
 - **Snapshot tests**: `scripts/snapshots.sh` compares every screen state with reference images, on two dedicated iOS 27.3 simulators the script creates:
   - "FileTransfer Snapshots" (iPhone 17 Pro): every scenario in light mode, and the busiest in dark mode (`FileTransferTests/Snapshots/__Snapshots__`).
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
