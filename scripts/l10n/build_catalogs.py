@@ -13,8 +13,8 @@ import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
 from translations import (LANGS, T, P, SUBST, DO_NOT_TRANSLATE, WIDGET_T, WIDGET_P,
-                          WIDGET_DNT, INFOPLIST)
-from translations_ar import AR_T, AR_P, AR_SUBST, AR_WIDGET_T, AR_INFOPLIST
+                          WIDGET_DNT, INFOPLIST, SHARE_T)
+from translations_ar import AR_T, AR_P, AR_SUBST, AR_WIDGET_T, AR_INFOPLIST, AR_SHARE_T
 
 # Plural keys used only by the Live Activity widget.
 WIDGET_ONLY = {"Receiving %lld items"}
@@ -72,6 +72,7 @@ def main():
     app_plurals = {k: v for k, v in P.items() if k not in WIDGET_ONLY}
     app = catalog(T, app_plurals, SUBST, DO_NOT_TRANSLATE, AR_T, AR_P, AR_SUBST)
     widget = catalog(WIDGET_T, WIDGET_P, {}, WIDGET_DNT, AR_WIDGET_T, AR_P, {})
+    share = catalog(SHARE_T, {}, {}, set(), AR_SHARE_T, {}, {})
     info = {"sourceLanguage": "en", "version": "1.0", "strings": {
         key: {"comment": "Info.plist", "extractionState": "manual",
               "localizations": {"en": unit(src), **{l: unit(v) for l, v in zip(LANGS, values)},
@@ -83,6 +84,7 @@ def main():
         missing = {
             "FileTransfer": sorted(set(extracted.get("FileTransfer", {})) - set(app["strings"])),
             "TransferWidget": sorted(set(extracted.get("TransferWidget", {})) - set(widget["strings"])),
+            "ShareExtension": sorted(set(extracted.get("ShareExtension", {})) - set(share["strings"])),
         }
         stale = sorted(set(app["strings"]) - set(extracted.get("FileTransfer", {})))
         if stale:
@@ -94,7 +96,9 @@ def main():
     write("FileTransfer/Localizable.xcstrings", app)
     write("FileTransfer/InfoPlist.xcstrings", info)
     write("TransferWidget/Localizable.xcstrings", widget)
+    write("ShareExtension/Localizable.xcstrings", share)
     print(f"wrote {len(app['strings'])} app, {len(widget['strings'])} widget, "
+          f"{len(share['strings'])} share extension, "
           f"{len(info['strings'])} Info.plist strings × {len(LANGS) + 1} languages")
 
 

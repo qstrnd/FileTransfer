@@ -17,5 +17,10 @@
 	<!-- Saving received photos and videos to Photos. -->
 	<key>com.apple.security.personal-information.photos-library</key>
 	<true/>
+	<!-- Shared with the share extension, which leaves shared items here. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.com.qstrnd.FileTransfer</string>
+	</array>
 </dict>
 </plist>

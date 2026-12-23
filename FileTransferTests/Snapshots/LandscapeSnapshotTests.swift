@@ -54,14 +54,23 @@ struct LandscapeSnapshotTests {
         try await assertScreen(phone, peerCount: count, showsAd: true, named: "\(phone.rawValue)-\(count)-ad")
     }
 
-    private func assertScreen(_ phone: Phone, peerCount: Int, showsAd: Bool, named name: String) async throws {
+    /// Items shared from another app: devices stay in reach above the card,
+    /// with the ad below it.
+    @Test(arguments: Phone.allCases)
+    func sharedItems(_ phone: Phone) async throws {
+        try await assertScreen(phone, scenario: .sharedItems, peerCount: 4, showsAd: true, named: "\(phone.rawValue)-shared-ad")
+    }
+
+    private func assertScreen(
+        _ phone: Phone, scenario: AppScenario.ID = .connected, peerCount: Int, showsAd: Bool, named name: String
+    ) async throws {
         let scene = try #require(
             UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
             "The test host has no window scene"
         )
         UIView.setAnimationsEnabled(false)
         defer { UIView.setAnimationsEnabled(true) }
-        let coordinator = AppCoordinator(scenario: AppScenario(id: .connected, language: "en"))
+        let coordinator = AppCoordinator(scenario: AppScenario(id: scenario, language: "en"))
         let viewModel = try #require(coordinator.searchViewModel)
         let adBanner = AdBannerViewModel(gate: FixedAdGate(adFree: !showsAd))
         let screen = UIHostingController(rootView: Screen(viewModel: viewModel, adBanner: adBanner))

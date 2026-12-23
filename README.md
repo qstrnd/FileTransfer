@@ -29,6 +29,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Files**: any document from the Files app, with its original name.
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
+- **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a card; select devices and tap Send, or Discard. Items not sent within a day, or replaced by a newer share, are deleted.
 - Progress shows per item and in bytes. If some items fail, the app says how many.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).
@@ -86,7 +87,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
   Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them; check the new images in the diff.
-- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending` and `quickResend` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend` and `sharedItems` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

@@ -1,7 +1,8 @@
 # Translations for the app's String Catalogs. Edit here, then run
 #   python3 scripts/l10n/build_catalogs.py
 # which regenerates FileTransfer/Localizable.xcstrings,
-# FileTransfer/InfoPlist.xcstrings and TransferWidget/Localizable.xcstrings.
+# FileTransfer/InfoPlist.xcstrings, TransferWidget/Localizable.xcstrings and
+# ShareExtension/Localizable.xcstrings.
 #
 # Keys are the English source strings exactly as Swift extracts them.
 
@@ -46,6 +47,10 @@ T = {
     "Device is unreachable": ["Gerät nicht erreichbar", "El dispositivo no está disponible", "Appareil injoignable", "Dispositivo non raggiungibile", "Dispositivo inacessível", "Устройство недоступно", "デバイスに接続できません", "기기에 연결할 수 없습니다", "无法访问设备"],
     "Device rejected the transfer (%lld)": ["Gerät hat die Übertragung abgelehnt (%lld)", "El dispositivo rechazó la transferencia (%lld)", "L’appareil a refusé le transfert (%lld)", "Il dispositivo ha rifiutato il trasferimento (%lld)", "O dispositivo recusou a transferência (%lld)", "Устройство отклонило передачу (%lld)", "デバイスが転送を拒否しました（%lld）", "기기가 전송을 거부했습니다(%lld)", "设备拒绝了传输（%lld）"],
     "Disconnect All": ["Alle trennen", "Desconectar todo", "Tout déconnecter", "Disconnetti tutti", "Desconectar todos", "Отключить все", "すべて切断", "모두 연결 해제", "全部断开"],
+    "Discard": ["Verwerfen", "Descartar", "Ignorer", "Scarta", "Descartar", "Убрать", "破棄", "폐기", "放弃"],
+    "Select devices to send to": ["Wähle Geräte zum Senden", "Selecciona los dispositivos de destino", "Sélectionnez les appareils destinataires", "Seleziona i dispositivi a cui inviare", "Selecione os dispositivos de destino", "Выберите устройства для отправки", "送信先のデバイスを選択してください", "보낼 기기를 선택하세요", "选择要发送到的设备"],
+    "Shared from another app": ["Aus einer anderen App geteilt", "Compartido desde otra app", "Partagé depuis une autre app", "Condiviso da un’altra app", "Compartilhado de outro app", "Из другого приложения", "他のアプリから共有", "다른 앱에서 공유됨", "从其他 App 共享"],
+    "The shared items are no longer available": ["Die geteilten Objekte sind nicht mehr verfügbar", "Los elementos compartidos ya no están disponibles", "Les éléments partagés ne sont plus disponibles", "Gli elementi condivisi non sono più disponibili", "Os itens compartilhados não estão mais disponíveis", "Отправленные объекты больше недоступны", "共有された項目は利用できなくなりました", "공유된 항목을 더 이상 사용할 수 없습니다", "共享的项目已不可用"],
     "Display name": ["Anzeigename", "Nombre visible", "Nom affiché", "Nome visualizzato", "Nome de exibição", "Отображаемое имя", "表示名", "표시 이름", "显示名称"],
     "Done": ["Fertig", "OK", "OK", "Fine", "OK", "Готово", "完了", "완료", "完成"],
     "Drag up for full history": ["Nach oben ziehen für den Verlauf", "Desliza hacia arriba para ver el historial", "Glissez vers le haut pour l’historique", "Trascina in alto per la cronologia", "Arraste para cima para ver o histórico", "Потяните вверх, чтобы увидеть историю", "上にドラッグして履歴を表示", "위로 드래그하여 전체 기록 보기", "向上拖移查看完整记录"],
@@ -349,6 +354,16 @@ WIDGET_T = {
 }
 WIDGET_P = {k: P[k] for k in ("Sending %lld items", "Receiving %lld items")}
 WIDGET_DNT = {"%lld%% · %lld/%lld"}
+
+# Share extension (ShareExtension target)
+SHARE_T = {
+    "Close": T["Close"],
+    "Couldn’t prepare these items": ["Diese Objekte konnten nicht vorbereitet werden", "No se pudieron preparar estos elementos", "Impossible de préparer ces éléments", "Impossibile preparare questi elementi", "Não foi possível preparar estes itens", "Не удалось подготовить эти объекты", "これらの項目を準備できませんでした", "이 항목을 준비할 수 없습니다", "无法准备这些项目"],
+    "Done": T["Done"],
+    "Open FileTransfer to choose devices and send.": ["Öffne FileTransfer, um Geräte zu wählen und zu senden.", "Abre FileTransfer para elegir dispositivos y enviar.", "Ouvrez FileTransfer pour choisir les appareils et envoyer.", "Apri FileTransfer per scegliere i dispositivi e inviare.", "Abra o FileTransfer para escolher os dispositivos e enviar.", "Откройте FileTransfer, чтобы выбрать устройства и отправить.", "FileTransferを開いてデバイスを選択し、送信してください。", "FileTransfer를 열어 기기를 선택하고 보내세요.", "打开 FileTransfer 选择设备并发送。"],
+    "Preparing items…": ["Objekte werden vorbereitet …", "Preparando elementos…", "Préparation des éléments…", "Preparazione degli elementi…", "Preparando itens…", "Подготовка объектов…", "項目を準備中…", "항목 준비 중…", "正在准备项目…"],
+    "Ready to send": ["Bereit zum Senden", "Listo para enviar", "Prêt à envoyer", "Pronto per l’invio", "Pronto para enviar", "Готово к отправке", "送信の準備ができました", "보낼 준비 완료", "已准备好发送"],
+}
 
 # Info.plist strings (FileTransfer target)
 INFOPLIST = {
