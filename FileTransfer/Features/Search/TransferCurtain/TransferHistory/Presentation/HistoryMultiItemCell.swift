@@ -1,44 +1,34 @@
 import UIKit
 
-// Horizontal gradient that fades from the curtain background (opaque) on one edge to clear.
-// The opaque side is the cell's outer edge: left/right swap in right-to-left languages.
-private final class EdgeGradientView: UIView {
-    override class var layerClass: AnyClass { CAGradientLayer.self }
-    private var gradientLayer: CAGradientLayer { layer as! CAGradientLayer }
-    private let isLeading: Bool
+/// Fades its content out at the left and right edges. Uses an alpha mask, so
+/// it works over the glass sheet as well as over an opaque one.
+private final class EdgeFadeView: UIView {
+    private let fadeWidth: CGFloat
+    private let fade = CAGradientLayer()
 
-    init(isLeading: Bool) {
-        self.isLeading = isLeading
+    init(fadeWidth: CGFloat) {
+        self.fadeWidth = fadeWidth
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        isUserInteractionEnabled = false
-        gradientLayer.locations  = [0, 1]
-        NotificationCenter.default.addObserver(self,
-            selector: #selector(appWillEnterForeground),
-            name: UIApplication.willEnterForegroundNotification,
-            object: nil)
+        // Only the alpha counts in a mask, so these need no dark variants.
+        fade.colors = [UIColor.clear, .black, .black, .clear].map(\.cgColor)
+        fade.startPoint = CGPoint(x: 0, y: 0.5)
+        fade.endPoint = CGPoint(x: 1, y: 0.5)
+        layer.mask = fade
     }
 
     required init?(coder: NSCoder) { fatalError() }
 
-    func updateColors(for tc: UITraitCollection) {
-        let bg = UIColor.transferCurtainBackground.resolvedColor(with: tc)
-        // Disable the implicit action on `colors` so this always applies as a
-        // plain, immediate change rather than an implicit fade.
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        gradientLayer.colors = [bg.cgColor, bg.withAlphaComponent(0).cgColor]
-        CATransaction.commit()
-    }
-
     override func layoutSubviews() {
         super.layoutSubviews()
-        let opaqueOnLeft = isLeading == (effectiveUserInterfaceLayoutDirection == .leftToRight)
-        gradientLayer.startPoint = CGPoint(x: opaqueOnLeft ? 0 : 1, y: 0.5)
-        gradientLayer.endPoint   = CGPoint(x: opaqueOnLeft ? 1 : 0, y: 0.5)
+        guard bounds.width > 0 else { return }
+        let edge = NSNumber(value: Double(min(0.5, fadeWidth / bounds.width)))
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        fade.frame = bounds
+        fade.locations = [0, edge, NSNumber(value: 1 - edge.doubleValue), 1]
+        CATransaction.commit()
     }
-
-    @objc private func appWillEnterForeground() { updateColors(for: traitCollection) }
 }
 
 /// Multi-item horizontal strip cell — supports both photo thumbnails and document cards.
@@ -57,7 +47,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     private static let scrollLeadingInset:  CGFloat = 72
     private static let scrollTrailingInset: CGFloat = 106
     private static let itemSpacing:      CGFloat = 4
-    private static let edgeGradientWidth: CGFloat = 32
+    private static let edgeFadeWidth: CGFloat = 32
 
     /// Called when an item is tapped. Argument is the index within `record.attachmentURLs`.
     var onItemTap: ((Int) -> Void)?
@@ -68,8 +58,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     private var currentURLs: [URL] = []
     private var imageViews:  [UIImageView] = []   // photo image views only
 
-    private let leftGradient  = EdgeGradientView(isLeading: true)
-    private let rightGradient = EdgeGradientView(isLeading: false)
+    private let stripFade = EdgeFadeView(fadeWidth: HistoryMultiItemCell.edgeFadeWidth)
 
     private let scrollView: UIScrollView = {
         let sv = UIScrollView()
@@ -125,6 +114,8 @@ final class HistoryMultiItemCell: HistoryBaseCell {
         metaLabel.text = metaText(for: record, count: allURLs.count)
 
         let twoItems = urls.count == 2
+        // Two items fit beside the time; a longer strip scrolls under it.
+        showsGlassBehindTime = !twoItems
 
         for (idx, url) in urls.enumerated() {
             let itemView: UIView
@@ -283,18 +274,21 @@ final class HistoryMultiItemCell: HistoryBaseCell {
 
     private func setupContent() {
         scrollView.addSubview(thumbsStack)
-        contentView.insertSubview(scrollView, belowSubview: avatarContainer)
-        contentView.insertSubview(leftGradient,  aboveSubview: scrollView)
-        contentView.insertSubview(rightGradient, aboveSubview: leftGradient)
+        stripFade.addSubview(scrollView)
+        contentView.insertSubview(stripFade, belowSubview: avatarContainer)
         contentContainer.addSubview(metaLabel)
 
-        let gw = Self.edgeGradientWidth
         NSLayoutConstraint.activate([
             // Top edge aligned to the mid-height of the Sent/Received badge.
-            scrollView.topAnchor.constraint(equalTo: statusBadge.centerYAnchor),
-            scrollView.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            scrollView.heightAnchor.constraint(equalToConstant: Self.fixedItemSize),
+            stripFade.topAnchor.constraint(equalTo: statusBadge.centerYAnchor),
+            stripFade.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
+            stripFade.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
+            stripFade.heightAnchor.constraint(equalToConstant: Self.fixedItemSize),
+
+            scrollView.topAnchor.constraint(equalTo: stripFade.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: stripFade.bottomAnchor),
+            scrollView.leadingAnchor.constraint(equalTo: stripFade.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: stripFade.trailingAnchor),
 
             thumbsStack.topAnchor.constraint(equalTo: scrollView.contentLayoutGuide.topAnchor),
             thumbsStack.bottomAnchor.constraint(equalTo: scrollView.contentLayoutGuide.bottomAnchor),
@@ -302,33 +296,12 @@ final class HistoryMultiItemCell: HistoryBaseCell {
             thumbsStack.trailingAnchor.constraint(equalTo: scrollView.contentLayoutGuide.trailingAnchor),
             thumbsStack.heightAnchor.constraint(equalTo: scrollView.frameLayoutGuide.heightAnchor),
 
-            leftGradient.topAnchor.constraint(equalTo: scrollView.topAnchor),
-            leftGradient.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
-            leftGradient.leadingAnchor.constraint(equalTo: contentView.leadingAnchor),
-            leftGradient.widthAnchor.constraint(equalToConstant: gw),
-
-            rightGradient.topAnchor.constraint(equalTo: scrollView.topAnchor),
-            rightGradient.bottomAnchor.constraint(equalTo: scrollView.bottomAnchor),
-            rightGradient.trailingAnchor.constraint(equalTo: contentView.trailingAnchor),
-            rightGradient.widthAnchor.constraint(equalToConstant: gw),
-
             // Gap leaves room for the overflow button in the meta row.
             metaLabel.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: 12),
             metaLabel.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
             metaLabel.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
             metaLabel.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -10),
         ])
-
-        leftGradient.updateColors(for: traitCollection)
-        rightGradient.updateColors(for: traitCollection)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: HistoryMultiItemCell, _: UITraitCollection) in
-            // The handler's second parameter is the *previous* trait collection
-            // (matching old traitCollectionDidChange(_:)), not the new one —
-            // read self.traitCollection, which is already updated by now.
-            guard let self else { return }
-            leftGradient.updateColors(for: traitCollection)
-            rightGradient.updateColors(for: traitCollection)
-        }
     }
 
     // MARK: - Photo view factory

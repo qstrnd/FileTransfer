@@ -95,6 +95,8 @@ extension TransferCurtainViewController {
         // 0 at the collapsed detent and below it, 1 fully expanded.
         let range = collapsedOffset - expandedOffset
         let progress = range > 0 ? max(0, 1.0 - (clamped - expandedOffset) / range) : 0.0
+        // A pinned sheet is always open, whatever its detents say.
+        let fillAlpha = isPinnedExpanded ? 1 : progress
         let scrimAlpha = scrimEnabled ? CGFloat(progress) * 0.45 : 0
 
         if animated {
@@ -103,16 +105,26 @@ extension TransferCurtainViewController {
             anim.addAnimations {
                 self.sheetView.transform = ty
                 self.scrimView.alpha = scrimAlpha
+                self.applyFill(alpha: fillAlpha)
                 self.applyTopAccessory(transform: ty, progress: progress)
             }
             anim.startAnimation()
         } else {
             sheetView.transform = ty
             scrimView.alpha = scrimAlpha
+            applyFill(alpha: fillAlpha)
             applyTopAccessory(transform: ty, progress: progress)
         }
 
         hintLabel.isHidden = isPinnedExpanded || progress > 0.5
+    }
+
+    /// Fades in the opaque surface. The list gets the same color: the system
+    /// picks the tone of its scroll edge effect from the list's own background,
+    /// and over a clear one a dark photo turns the edge dark in light mode.
+    private func applyFill(alpha: CGFloat) {
+        sheetFill.alpha = alpha
+        collectionView.backgroundColor = .transferCurtainBackground.withAlphaComponent(alpha)
     }
 
     /// The accessory rides on top of the sheet and fades out as the sheet
@@ -175,6 +187,8 @@ extension TransferCurtainViewController {
 
     // MARK: - View hierarchy
 
+    private static let sheetCornerRadius: CGFloat = 34
+
     func buildViewHierarchy() {
         // Scrim — full-screen dimming behind the sheet
         scrimView.backgroundColor = .black
@@ -184,13 +198,21 @@ extension TransferCurtainViewController {
         view.addSubview(scrimView)
 
         // Sheet card
-        sheetView.backgroundColor = .transferCurtainBackground
-        sheetView.layer.cornerRadius = 22
-        sheetView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
-        sheetView.layer.shadowColor = UIColor.black.cgColor
-        sheetView.layer.shadowOpacity = 0.10
-        sheetView.layer.shadowOffset = CGSize(width: 0, height: -2)
-        sheetView.layer.shadowRadius = 12
+        // No layer shadow: the sheet itself is clear and glass draws its own.
+        sheetGlass.cornerConfiguration = .corners(
+            topLeftRadius: .fixed(Self.sheetCornerRadius), topRightRadius: .fixed(Self.sheetCornerRadius),
+            bottomLeftRadius: nil, bottomRightRadius: nil
+        )
+        sheetFill.backgroundColor = .transferCurtainBackground
+        sheetFill.layer.cornerRadius = Self.sheetCornerRadius
+        sheetFill.layer.cornerCurve = .continuous
+        sheetFill.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
+        sheetFill.alpha = 0
+        for surface in [sheetGlass, sheetFill] {
+            surface.frame = sheetView.bounds
+            surface.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            sheetView.addSubview(surface)
+        }
         sheetView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(sheetView)
 
@@ -208,8 +230,12 @@ extension TransferCurtainViewController {
         countLabel.font = .systemFont(ofSize: 15, weight: .semibold)
         countLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        clearButton.setTitle(String(localized: "Disconnect All"), for: .normal)
-        clearButton.titleLabel?.font = .systemFont(ofSize: 14, weight: .medium)
+        var clearConfig = UIButton.Configuration.glass()
+        clearConfig.attributedTitle = AttributedString(String(localized: "Disconnect All"),
+            attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 14, weight: .medium)]))
+        clearConfig.cornerStyle = .capsule
+        clearConfig.contentInsets = NSDirectionalEdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12)
+        clearButton.configuration = clearConfig
         clearButton.translatesAutoresizingMaskIntoConstraints = false
         clearButton.addTarget(self, action: #selector(clearTapped), for: .touchUpInside)
 
@@ -247,7 +273,6 @@ extension TransferCurtainViewController {
         // below); brought back to front after the collection view is added so
         // it draws above scrolled content instead of being covered by it.
         historyHeaderView.translatesAutoresizingMaskIntoConstraints = false
-        historyHeaderView.backgroundColor = .transferCurtainBackground
         sheetView.addSubview(historyHeaderView)
 
         let historyTitle = UILabel()

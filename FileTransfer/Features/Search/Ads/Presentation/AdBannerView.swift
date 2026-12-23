@@ -44,12 +44,10 @@ struct AdBannerView: View {
             .buttonBorderShape(.capsule)
             .disabled(viewModel.isPurchasing)
         }
-        .padding(.horizontal, 12)
+        .padding(.leading, 18)
+        .padding(.trailing, 12)
         .frame(height: 52)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .strokeBorder(Color(.separator).opacity(0.4), lineWidth: 0.5))
+        .glassEffect(in: Capsule())
     }
 
     private var placeholder: some View {

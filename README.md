@@ -54,6 +54,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Portrait and landscape. On iPad, Mac and wide screens the history stays open in its own column next to the devices.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
+- Liquid Glass throughout: device bubbles, share buttons, Sent and Received labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable.
 
 **Languages**
 - English, German, Spanish, French, Italian, Portuguese (Brazil), Russian, Japanese, Korean, Chinese (Simplified) and Arabic, with a right-to-left layout.

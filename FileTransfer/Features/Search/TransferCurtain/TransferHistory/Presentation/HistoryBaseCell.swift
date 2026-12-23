@@ -16,11 +16,10 @@ class HistoryBaseCell: UICollectionViewCell {
         return b
     }()
 
-    private let timeLabelPill: UIView = {
-        let v = UIView()
-        // Matches cell background — only visible when content (image/doc) appears beneath it.
-        v.backgroundColor = .transferCurtainBackground
-        v.layer.cornerRadius = 7
+    /// Clear, so the time reads as plain text, unless `showsGlassBehindTime`.
+    private let timeLabelPill: UIVisualEffectView = {
+        let v = UIVisualEffectView()
+        v.cornerConfiguration = .capsule()
         v.translatesAutoresizingMaskIntoConstraints = false
         return v
     }()
@@ -46,6 +45,17 @@ class HistoryBaseCell: UICollectionViewCell {
     /// Whether this cell shows the ⋯ more-button. Off by default; media/document
     /// cells override to return `true`.
     func shouldDisplayMoreButton() -> Bool { false }
+
+    /// Puts the time on glass. For rows whose content runs under it.
+    var showsGlassBehindTime = false {
+        didSet {
+            guard showsGlassBehindTime != oldValue else { return }
+            guard showsGlassBehindTime else { timeLabelPill.effect = nil; return }
+            let glass = UIGlassEffect(style: .regular)
+            glass.tintColor = .historyTimeGlass
+            timeLabelPill.effect = glass
+        }
+    }
 
     // MARK: - Content area for subclasses
 
@@ -103,7 +113,7 @@ class HistoryBaseCell: UICollectionViewCell {
         // Added after content → rendered on top.
         let rightColumn = UIView()
         rightColumn.translatesAutoresizingMaskIntoConstraints = false
-        timeLabelPill.addSubview(timeLabel)
+        timeLabelPill.contentView.addSubview(timeLabel)
         rightColumn.addSubview(statusBadge)
         rightColumn.addSubview(timeLabelPill)
 
@@ -137,8 +147,8 @@ class HistoryBaseCell: UICollectionViewCell {
             // Time label insets inside pill
             timeLabel.topAnchor.constraint(equalTo: timeLabelPill.topAnchor, constant: 2),
             timeLabel.bottomAnchor.constraint(equalTo: timeLabelPill.bottomAnchor, constant: -2),
-            timeLabel.leadingAnchor.constraint(equalTo: timeLabelPill.leadingAnchor, constant: 5),
-            timeLabel.trailingAnchor.constraint(equalTo: timeLabelPill.trailingAnchor, constant: -5),
+            timeLabel.leadingAnchor.constraint(equalTo: timeLabelPill.leadingAnchor, constant: 7),
+            timeLabel.trailingAnchor.constraint(equalTo: timeLabelPill.trailingAnchor, constant: -7),
 
             // Content container: between avatar.trailing and rightColumn.leading
             contentContainer.topAnchor.constraint(equalTo: avatarContainer.topAnchor),

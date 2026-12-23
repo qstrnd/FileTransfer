@@ -41,7 +41,6 @@ struct SendingTransferAlert: View {
     /// Closes the failed state.
     var onClose: () -> Void = {}
 
-    private let cardCornerRadius: CGFloat = 20
 
     var body: some View {
         ZStack {
@@ -74,7 +73,7 @@ struct SendingTransferAlert: View {
                     .transition(.opacity)
             }
         }
-        .glassEffect(in: RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
         .animation(.spring(response: 0.45, dampingFraction: 0.68), value: transfer.isComplete)
         .frame(maxWidth: 400)
         .padding(.horizontal, 40)
@@ -107,14 +106,9 @@ struct SendingTransferAlert: View {
 
             Divider()
 
-            Button(role: .destructive, action: onCancel) {
-                Text("Cancel")
-                    .font(.body.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-            }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
+            Button("Cancel", action: onCancel)
+                .buttonStyle(.card(.destructive))
+                .padding(16)
         }
     }
 
@@ -155,27 +149,16 @@ struct SendingTransferAlert: View {
 
             Divider()
 
-            HStack(spacing: 0) {
-                alertButton(String(localized: "Close"), weight: transfer.canRetry ? .regular : .semibold, action: onClose)
+            HStack(spacing: 10) {
+                Button("Close", action: onClose)
+                    .buttonStyle(.card(transfer.canRetry ? .secondary : .primary))
                 if transfer.canRetry {
-                    Divider()
-                    alertButton(String(localized: "Retry"), weight: .semibold, action: onRetry)
+                    Button("Retry", action: onRetry)
+                        .buttonStyle(.card(.primary))
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
+            .padding(16)
         }
-    }
-
-    private func alertButton(_ title: String, weight: Font.Weight, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.body.weight(weight))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 16)
-                .contentShape(Rectangle())
-        }
-        .padding(.horizontal, 4)
-        .padding(.vertical, 2)
     }
 }
 
