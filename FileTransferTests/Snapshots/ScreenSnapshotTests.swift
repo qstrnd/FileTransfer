@@ -13,6 +13,7 @@ import UIKit
 @MainActor
 @Suite(
     .serialized,
+    .exclusiveScreen,
     .enabled(if: SnapshotDevice.isPinned, "Snapshots run only on the \(SnapshotDevice.name) simulator"),
     .snapshots(record: SnapshotDevice.recordMode)
 )
