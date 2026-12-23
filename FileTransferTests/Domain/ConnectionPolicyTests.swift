@@ -24,26 +24,26 @@ struct ConnectionPolicyTests {
         #expect(ConnectionPolicy.canInitiate(from: .connected) == false)
     }
 
-    // MARK: - qualifiesForAutoReconnect
+    // MARK: - isKnown
 
-    @Test func autoReconnect_returnsFalse_whenNoPeerDeviceID() {
+    @Test func isKnown_returnsFalse_whenNoPeerDeviceID() {
         let peer = Peer(displayName: "🐟 Fish", deviceID: nil)
         let history = InMemoryConnectionHistoryStore()
-        #expect(ConnectionPolicy.qualifiesForAutoReconnect(to: peer, history: history) == false)
+        #expect(ConnectionPolicy.isKnown(peer, history: history) == false)
     }
 
-    @Test func autoReconnect_returnsFalse_whenNotInHistory() {
+    @Test func isKnown_returnsFalse_whenNotInHistory() {
         let peer = Peer(displayName: "🐟 Fish", deviceID: UUID())
         let history = InMemoryConnectionHistoryStore()
-        #expect(ConnectionPolicy.qualifiesForAutoReconnect(to: peer, history: history) == false)
+        #expect(ConnectionPolicy.isKnown(peer, history: history) == false)
     }
 
-    @Test func autoReconnect_returnsTrue_whenInHistory() {
+    @Test func isKnown_returnsTrue_whenInHistory() {
         let id = UUID()
         let peer = Peer(displayName: "🐟 Fish", deviceID: id)
         let history = InMemoryConnectionHistoryStore()
         history.record(ConnectionRecord(deviceID: id, displayName: peer.displayName, lastConnected: .now))
-        #expect(ConnectionPolicy.qualifiesForAutoReconnect(to: peer, history: history) == true)
+        #expect(ConnectionPolicy.isKnown(peer, history: history) == true)
     }
 }
 

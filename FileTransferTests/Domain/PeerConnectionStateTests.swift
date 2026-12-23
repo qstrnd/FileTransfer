@@ -33,6 +33,15 @@ struct PeerConnectionStateTests {
         #expect(PeerConnectionState.connected.applying(.peerDisconnected) == .idle)
     }
 
+    @Test func connecting_cancelRequest_yieldsIdle() {
+        #expect(PeerConnectionState.connecting.applying(.cancelRequest) == .idle)
+    }
+
+    @Test(arguments: [PeerConnectionState.idle, .connected, .rejected])
+    func cancelRequest_isInvalidUnlessConnecting(state: PeerConnectionState) {
+        #expect(state.applying(.cancelRequest) == nil)
+    }
+
     // MARK: - Invalid transitions → nil
 
     @Test func connecting_initiateConnection_isInvalid() {

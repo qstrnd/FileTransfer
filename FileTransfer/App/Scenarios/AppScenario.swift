@@ -27,6 +27,8 @@ nonisolated struct AppScenario: Sendable {
         case receivedPhotos
         /// A nearby device asks to connect.
         case invitation
+        /// Waiting for a nearby device to answer a connection request.
+        case connecting
         /// Photos on their way to two devices.
         case sending
         /// "Send to <last device>" just connected and asks what to send.
@@ -40,6 +42,8 @@ nonisolated struct AppScenario: Sendable {
         case message(from: Int, text: String)
         case photos(from: Int, count: Int)
         case invitation(from: Int)
+        /// This device taps a device that doesn't answer.
+        case request(to: Int)
         /// This device sends photos to every connected device. The send
         /// stops part way, so the progress UI stays on screen.
         case sendPhotos(count: Int)
@@ -148,6 +152,11 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = []; history = shortHistory
             events = [.invitation(from: 2)]
+        case .connecting:
+            self.me = me
+            self.peers = peers
+            connected = [0]; history = shortHistory
+            events = [.request(to: 1)]
         case .sending:
             self.me = me
             self.peers = peers

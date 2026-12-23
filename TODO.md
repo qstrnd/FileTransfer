@@ -6,7 +6,7 @@ Open items from the December 2026 to-do pass. Done items shipped as PRs #1–#10
 
 Uploads need a per-session token and peer file names are sanitized (see the security PR). Left as is, on purpose:
 
-- **Multipeer identity**: sessions use `securityIdentity: nil` and accept any certificate. Traffic is encrypted, but a peer's name and emoji aren't proven. The user's accept tap is the trust decision. Real identity would need per-device certificates and pairing (e.g. a short code).
+- **Multipeer identity**: sessions use `securityIdentity: nil` and accept any certificate. Traffic is encrypted, but a peer's name and emoji aren't proven. The user's first accept tap is the trust decision: after it, a device with the same ID is let in without asking (unless Auto-connect is off), and a modified app could announce that ID. Real identity would need per-device certificates and pairing (e.g. a short code).
 - **Data at rest**: received files and attachments use iOS's default protection (`completeUntilFirstUserAuthentication`). Stricter `.complete` would break receiving while the phone is locked.
 
 ## Localization follow-ups

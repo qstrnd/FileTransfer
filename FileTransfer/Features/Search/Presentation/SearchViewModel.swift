@@ -145,6 +145,10 @@ final class SearchViewModel {
 
     /// Tracks peers we invited with isReconnect=true so peerConnected can show the toast.
     private var reconnectingPeers: Set<Peer.ID> = []
+    /// The current connection attempt per peer, so an older one's timer is ignored.
+    private var connectAttempts: [Peer.ID: UUID] = [:]
+    /// The request `pendingInvitationFrom` shows, so an older one's timer is ignored.
+    private var pendingInvitationID: UUID?
     /// Subset of reconnectingPeers: those initiated within 10 s of launch or foreground-return.
     /// Used to show "Connections are restored" on the relaunched side instead of "NAME is connected".
     private var recentlyLaunchedPeers: Set<Peer.ID> = []
@@ -429,11 +433,35 @@ final class SearchViewModel {
 
     func connect(to peer: Peer) {
         haptics.light()
-        initiateConnect(to: peer, isReconnect: false)
+        // The user asked for this device by name: lift a manual disconnect.
+        manuallyDisconnectedPeers.remove(peer.id)
+        // A device we've connected to before lets us in without a prompt.
+        initiateConnect(to: peer, isReconnect: ConnectionPolicy.isKnown(peer, history: connectionHistory))
+        // The "is connected" toast is for connections nobody tapped for.
+        reconnectingPeers.remove(peer.id)
+        recentlyLaunchedPeers.remove(peer.id)
+    }
+
+    /// Stops waiting for `peer` to answer, and tells it the request is off.
+    func cancelConnect(to peer: Peer) {
+        guard let next = (peerStates[peer] ?? .idle).applying(.cancelRequest) else { return }
+        log.info("cancelConnect — peer=\(peer.displayName, privacy: .public)")
+        haptics.light()
+        connectAttempts.removeValue(forKey: peer.id)
+        reconnectingPeers.remove(peer.id)
+        recentlyLaunchedPeers.remove(peer.id)
+        // Auto-connect must not start over what the user just stopped.
+        manuallyDisconnectedPeers.insert(peer.id)
+        quickResendUseCase.connectionFailed(peer)
+        withAnimation(.spring(duration: 0.4)) { peerStates[peer] = next }
+        service.cancelConnection(to: peer)
+        // It left while we were waiting (see peerLost).
+        if pendingLostPeers.remove(peer.id) != nil {
+            withAnimation(.spring(duration: 0.35)) { evictPeer(peer) }
+        }
     }
 
     private func initiateConnect(to peer: Peer, isReconnect: Bool) {
-        if !isReconnect { manuallyDisconnectedPeers.remove(peer.id) }
         let current = peerStates[peer] ?? .idle
         log.info("connect — peer=\(peer.displayName, privacy: .public) isReconnect=\(isReconnect) currentState=\(String(describing: current), privacy: .public)")
         guard ConnectionPolicy.canInitiate(from: current),
@@ -448,11 +476,14 @@ final class SearchViewModel {
         }
         service.connect(to: peer, isReconnect: isReconnect)
 
+        let attempt = UUID()
+        connectAttempts[peer.id] = attempt
         // Failsafe: fires 3 s after the MPC invitation timeout so MPC's own
         // didDisconnect has a chance to set the proper .rejected state first.
         Task {
             try? await Task.sleep(for: .seconds(mcInvitationTimeout + 3))
-            if peerStates[peer] == .connecting {
+            // A cancelled attempt's timer must not end the one after it.
+            if peerStates[peer] == .connecting, connectAttempts[peer.id] == attempt {
                 log.warning("connect — failsafe fired for \(peer.displayName, privacy: .public); resetting to idle")
                 quickResendUseCase.connectionFailed(peer)
                 haptics.heavy()
@@ -1051,6 +1082,19 @@ extension SearchViewModel: PeerSessionEvents {
             service.declineInvitation(from: peer)
             return
         }
+        // An older app version doesn't mark a known device's request. The name
+        // alone isn't enough here: another device may share it.
+        if settings.autoConnectOnStartup, peer.deviceID != nil, ConnectionPolicy.isKnown(peer, history: connectionHistory) {
+            acceptKnownDevice(peer)
+            return
+        }
+        askToAccept(peer)
+    }
+
+    /// Shows the accept/decline prompt.
+    private func askToAccept(_ peer: Peer) {
+        let requestID = UUID()
+        pendingInvitationID = requestID
         pendingInvitationFrom = peer
         haptics.warning()
 
@@ -1058,7 +1102,7 @@ extension SearchViewModel: PeerSessionEvents {
         // does not linger forever. Show a brief banner so the user knows why it disappeared.
         Task {
             try? await Task.sleep(for: .seconds(mcInvitationTimeout))
-            guard pendingInvitationFrom == peer else { return }
+            guard pendingInvitationFrom == peer, pendingInvitationID == requestID else { return }
             log.info("didReceiveInvitation — timeout; auto-dismissing alert for \(peer.displayName, privacy: .public)")
             withAnimation {
                 pendingInvitationFrom = nil
@@ -1077,34 +1121,34 @@ extension SearchViewModel: PeerSessionEvents {
             service.declineInvitation(from: peer)
             return
         }
-        // With auto-connect off, don't silently accept — let the user decide via
-        // the manual invitation alert.
-        guard settings.autoConnectOnStartup else {
-            log.info("reconnectInvitationReceived — auto-connect off, showing manual invite for \(peer.displayName, privacy: .public)")
-            invitationReceived(from: peer)
+        // With auto-connect off, don't silently accept — let the user decide.
+        guard settings.autoConnectOnStartup, ConnectionPolicy.isKnown(peer, history: connectionHistory) else {
+            log.info("reconnectInvitationReceived — auto-connect off or peer not in history, asking about \(peer.displayName, privacy: .public)")
+            askToAccept(peer)
             return
         }
-        // deviceID may be nil if the browser hasn't fired foundPeer yet; fall back to
-        // display-name matching so the race between advertiser and browser callbacks
-        // doesn't cause a reconnect to show the manual-accept alert.
-        let isKnown: Bool
-        if let peerDeviceID = peer.deviceID {
-            isKnown = connectionHistory.hasConnected(to: peerDeviceID)
-        } else {
-            isKnown = connectionHistory.allRecords().contains { $0.displayName == peer.displayName }
-        }
-        guard isKnown else {
-            log.info("reconnectInvitationReceived — peer not in history, falling back to manual invite for \(peer.displayName, privacy: .public)")
-            invitationReceived(from: peer)
-            return
-        }
-        log.info("reconnectInvitationReceived — auto-accepting for \(peer.displayName, privacy: .public)")
+        acceptKnownDevice(peer)
+    }
+
+    /// Lets in a device we've connected to before, without a prompt.
+    private func acceptKnownDevice(_ peer: Peer) {
+        log.info("acceptKnownDevice — \(peer.displayName, privacy: .public)")
         withAnimation { peerStates[peer] = .connected }
         service.acceptInvitation(from: peer)
         if isRecentlyLaunched {
             showConnectionsRestoredToast()
         } else {
             showReconnectedPeerToast(for: peer)
+        }
+    }
+
+    func invitationCancelled(by peer: Peer) {
+        log.info("invitationCancelled — by \(peer.displayName, privacy: .public)")
+        // Another device's request may have taken the prompt over since.
+        guard pendingInvitationFrom == peer else { return }
+        pendingInvitationFrom = nil
+        toastCenter.show(id: "cancelledRequest", duration: 4) {
+            PeerToastCapsule(peer: peer, message: String(localized: "canceled the request", comment: "Follows a device name in a toast: it no longer asks to connect"))
         }
     }
 

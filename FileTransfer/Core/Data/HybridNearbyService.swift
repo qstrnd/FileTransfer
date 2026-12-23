@@ -175,6 +175,7 @@ final class HybridNearbyService: NearbySessionService {
     }
 
     func connect(to peer: Peer, isReconnect: Bool) { mpc.connect(to: peer, isReconnect: isReconnect) }
+    func cancelConnection(to peer: Peer)           { mpc.cancelConnection(to: peer) }
     func disconnect(from peer: Peer)               { mpc.disconnect(from: peer) }
     func send(text: String, to peer: Peer)         { mpc.send(text: text, to: peer) }
     func sendContact(data: Data, to peer: Peer)    { mpc.sendContact(data: data, to: peer) }
@@ -234,6 +235,7 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     func didDisconnect(peer: Peer)                { delegate?.didDisconnect(peer: peer) }
     func didReceiveInvitation(from peer: Peer)    { delegate?.didReceiveInvitation(from: peer) }
     func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
+    func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }
     func didReceive(message: TransferMessage)     { delegate?.didReceive(message: message) }
     func didReceiveContact(data: Data, from peer: Peer) { delegate?.didReceiveContact(data: data, from: peer) }
     func didReceivePing(from peer: Peer)          { delegate?.didReceivePing(from: peer) }

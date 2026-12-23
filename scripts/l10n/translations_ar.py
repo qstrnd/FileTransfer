@@ -15,6 +15,7 @@ AR_T = {
     "Advertisement": "إعلان",
     "Auto-connect": "الاتصال التلقائي",
     "Can't reach\nother devices": "يتعذر الوصول\nإلى الأجهزة الأخرى",
+    "canceled the request": "ألغى الطلب",
     "Cancel": "إلغاء",
     "Change emoji": "تغيير الرمز التعبيري",
     "Choose how this device\nis visible to others": "اختر كيف يظهر\nهذا الجهاز للآخرين",

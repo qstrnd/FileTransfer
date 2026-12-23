@@ -15,6 +15,8 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Connecting**
 - Tap a bubble to ask that device to connect. It shows a connection request to accept or decline. A declined request shakes the bubble and shows a lock.
+- Devices that have connected before connect right away, without a request. With Auto-connect off, a device asks every time.
+- While a request waits for an answer, the × badge cancels it. The prompt on the other device closes, and a message there says who canceled.
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".

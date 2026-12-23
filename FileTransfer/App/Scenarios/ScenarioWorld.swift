@@ -90,6 +90,9 @@ final class ScenarioWorld {
                 service.deliverPhotos(ScenarioFiles.photos(count, in: folder, startingAt: 2), from: peers[from])
             case .invitation(let from):
                 service.deliverInvitation(from: peers[from])
+            case .request(let to):
+                service.unanswered.insert(peers[to].id)
+                viewModel.connect(to: peers[to])
             case .sendPhotos(let count):
                 let folder = ScenarioFiles.folder("outgoing")
                 let items = ScenarioFiles.photos(count, in: folder).map {
