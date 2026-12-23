@@ -1,9 +1,11 @@
 import UIKit
 
 /// Pill-shaped badge showing transfer direction.
-/// Green "↓ Received" or blue "↑ Sent", matching the mockup.
+/// Green "↓ Received" or blue "↑ Sent" on tinted glass, so a photo under it
+/// shows through.
 final class HistoryStatusBadge: UIView {
 
+    private let glassView = UIVisualEffectView()
     private let iconView = UIImageView()
     private let textLabel = UILabel()
     private var contentStack: UIStackView!
@@ -23,7 +25,9 @@ final class HistoryStatusBadge: UIView {
     func configure(direction: TransferDirection) {
         let received = direction == .received
         let tint: UIColor = received ? .historyReceivedTint : .historySentTint
-        backgroundColor = received ? .historyReceivedBG : .historySentBG
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = received ? .historyReceivedGlass : .historySentGlass
+        glassView.effect = glass
         // Diagonal call-direction arrows, matching the Phone app's recents list.
         let iconName = received ? "arrow.down.left" : "arrow.up.right"
         iconView.image = UIImage(systemName: iconName,
@@ -34,28 +38,11 @@ final class HistoryStatusBadge: UIView {
         invalidateIntrinsicContentSize()
     }
 
-    private func refreshBorderColor(for tc: UITraitCollection) {
-        layer.borderColor = UIColor.transferCurtainBackground.resolvedColor(with: tc).cgColor
-    }
-
-    @objc private func appWillEnterForeground() { refreshBorderColor(for: traitCollection) }
-
     private func setup() {
-        layer.cornerRadius = 12
-        layer.borderWidth = 1.5
-        layer.borderColor = UIColor.transferCurtainBackground.cgColor
-        clipsToBounds = true
-
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: HistoryStatusBadge, _: UITraitCollection) in
-            // The handler's second parameter is the *previous* trait collection,
-            // not the new one — read self.traitCollection, already updated by now.
-            guard let self else { return }
-            refreshBorderColor(for: traitCollection)
-        }
-        NotificationCenter.default.addObserver(self,
-            selector: #selector(appWillEnterForeground),
-            name: UIApplication.willEnterForegroundNotification,
-            object: nil)
+        glassView.cornerConfiguration = .capsule()
+        glassView.frame = bounds
+        glassView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(glassView)
 
         iconView.contentMode = .scaleAspectFit
         iconView.translatesAutoresizingMaskIntoConstraints = false
@@ -68,6 +55,7 @@ final class HistoryStatusBadge: UIView {
         stack.spacing = 4
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
+        // Above the glass, not in its content view (see `FileTypeLabel`).
         addSubview(stack)
         contentStack = stack
 

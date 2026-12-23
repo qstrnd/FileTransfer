@@ -20,11 +20,8 @@ struct SearchHeroSection: View {
                 }
                 Button { viewModel.goBack() } label: {
                     ZStack {
-                        Circle()
-                            .fill(Color.avatarBubbleBackground)
-                            .frame(width: circleSize, height: circleSize)
-                            .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 2)
                         EmojiGlyph(emoji: viewModel.emoji, size: emojiSize)
+                            .glassBubble(diameter: circleSize)
                     }
                     .matchedGeometryEffect(id: "heroCircle", in: namespace, isSource: false)
                 }

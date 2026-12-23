@@ -1,33 +1,29 @@
 import UIKit
 
-/// Tappable control showing a rounded-rect icon above a text label.
-/// Matches the action button style from the HTML reference design.
+/// Tappable control showing an icon on a round, tinted glass disc above a text label.
 final class TransferActionButton: UIControl {
 
-    private let iconContainer = UIView()
+    private let iconContainer = UIVisualEffectView()
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
 
-    private let normalBG:  UIColor
-    private let pressedBG: UIColor
-
-    init(icon: String, title: String, normalBG: UIColor, pressedBG: UIColor, iconTint: UIColor) {
-        self.normalBG  = normalBG
-        self.pressedBG = pressedBG
+    init(icon: String, title: String, tint: UIColor) {
         super.init(frame: .zero)
 
-        iconContainer.backgroundColor = normalBG
-        iconContainer.layer.cornerRadius = 16
+        let glass = UIGlassEffect(style: .regular)
+        glass.tintColor = tint.glassTint
+        iconContainer.effect = glass
+        iconContainer.cornerConfiguration = .capsule()
         iconContainer.isUserInteractionEnabled = false
         iconContainer.translatesAutoresizingMaskIntoConstraints = false
 
         let symbolConfig = UIImage.SymbolConfiguration(pointSize: 22, weight: .regular)
         iconView.image = UIImage(systemName: icon, withConfiguration: symbolConfig)
-        iconView.tintColor = iconTint
+        iconView.tintColor = tint
         iconView.contentMode = .scaleAspectFit
         iconView.isUserInteractionEnabled = false
         iconView.translatesAutoresizingMaskIntoConstraints = false
-        iconContainer.addSubview(iconView)
+        iconContainer.contentView.addSubview(iconView)
 
         titleLabel.text = title
         titleLabel.font = .systemFont(ofSize: 12, weight: .medium)
@@ -44,8 +40,8 @@ final class TransferActionButton: UIControl {
         addSubview(stack)
 
         NSLayoutConstraint.activate([
-            iconContainer.widthAnchor.constraint(equalToConstant: 54),
-            iconContainer.heightAnchor.constraint(equalToConstant: 54),
+            iconContainer.widthAnchor.constraint(equalToConstant: 58),
+            iconContainer.heightAnchor.constraint(equalToConstant: 58),
 
             iconView.centerXAnchor.constraint(equalTo: iconContainer.centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor),
@@ -67,7 +63,6 @@ final class TransferActionButton: UIControl {
                 self.iconContainer.transform = self.isHighlighted
                     ? CGAffineTransform(scaleX: 0.92, y: 0.92)
                     : .identity
-                self.iconContainer.backgroundColor = self.isHighlighted ? self.pressedBG : self.normalBG
             }
         }
     }

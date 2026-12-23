@@ -28,7 +28,11 @@ final class HistoryPeerBubbleClusterView: UIView {
 
         switch total {
         case 1:
-            addCircle(makePeerCircle(peer: peers[0], size: 44), slot: (44, 0, 0))
+            let circle = makePeerCircle(peer: peers[0], size: 44)
+            // The border only separates overlapping circles; alone it would
+            // show as a ring on the glass sheet.
+            circle.layer.borderWidth = 0
+            addCircle(circle, slot: (44, 0, 0))
 
         case 2:
             // Equal-size bubbles, diagonally offset. Primary (peers[0]) sits

@@ -39,14 +39,11 @@ struct TextShareView: View {
                 } label: {
                     Text("Send")
                         .font(.headline)
-                        .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                        .background(
-                            canSend ? Color.accentColor : Color.accentColor.opacity(0.35),
-                            in: RoundedRectangle(cornerRadius: 16)
-                        )
                 }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.capsule)
+                .controlSize(.extraLarge)
                 .disabled(!canSend)
                 .padding(.horizontal, 20)
                 .padding(.top, 12)

@@ -2,6 +2,7 @@ import UIKit
 
 final class HistoryMediaCell: HistoryBaseCell {
 
+    private static let previewCornerRadius: CGFloat = 16
 
     private var loadTask: Task<Void, Never>?
     private var currentURL: URL?
@@ -11,7 +12,8 @@ final class HistoryMediaCell: HistoryBaseCell {
         iv.contentMode = .scaleAspectFill
         iv.clipsToBounds = true
         iv.backgroundColor = .secondarySystemFill
-        iv.layer.cornerRadius = 8
+        iv.layer.cornerRadius = HistoryMediaCell.previewCornerRadius
+        iv.layer.cornerCurve = .continuous
         iv.translatesAutoresizingMaskIntoConstraints = false
         return iv
     }()
@@ -82,6 +84,7 @@ final class HistoryMediaCell: HistoryBaseCell {
 
     private func setupContent() {
         contentContainer.addSubview(thumbnailView)
+        PreviewRimView.cover(thumbnailView, cornerRadius: Self.previewCornerRadius)
         contentContainer.addSubview(metaLabel)
 
         NSLayoutConstraint.activate([

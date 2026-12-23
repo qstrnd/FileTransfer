@@ -18,7 +18,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All.
 - **Send to <device>** (in the ⋯ menu) goes back to the device you last sent something to: it connects to it if needed, then asks what to send (Text, Gallery, Files or Pasteboard) and sends only to that device. If the device isn't nearby, the app says so.
-- Auto-connect On Startup (in the ⋯ menu) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
+- Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
 
 **Sending**
@@ -57,6 +57,8 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Portrait and landscape. On iPad, Mac and wide screens the history stays open in its own column next to the devices.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
+- Liquid Glass throughout: device bubbles, share buttons, Sent, Received and file type labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable. Photo and document previews have a lit glass rim.
+- A Liquid Glass app icon, a file on a colourful disc with a glass transfer badge, that adapts to the light, dark, tinted and clear Home Screen styles.
 
 **Languages**
 - English, German, Spanish, French, Italian, Portuguese (Brazil), Russian, Japanese, Korean, Chinese (Simplified) and Arabic, with a right-to-left layout.
@@ -64,9 +66,6 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 **Feedback**
 - Haptics for taps, connections, disconnections and transfer results.
 - Toasts for connections, disconnections and copying.
-
-**Support**
-- Send Logs… (⋯ menu) exports the app's logs from recent launches to share with the developer.
 
 **Monetization**
 - An ad banner (currently a placeholder) above the curtain, removable with a one-time Remove Ads purchase. Restore Purchases is in the ⋯ menu.

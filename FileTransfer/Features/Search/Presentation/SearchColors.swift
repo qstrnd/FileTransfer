@@ -12,4 +12,8 @@ extension Color {
                 : UIColor(red: 0.53, green: 0.71, blue: 0.96, alpha: 1)
         })
     }
+
+    /// Tint of a connected peer's glass bubble. Follows the accent color, which
+    /// has its own light and dark values.
+    static var connectedPeerTint: Color { .accentColor.opacity(0.14) }
 }

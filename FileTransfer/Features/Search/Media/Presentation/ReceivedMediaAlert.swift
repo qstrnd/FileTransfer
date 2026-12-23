@@ -171,7 +171,7 @@ private struct LivePhotoBadge: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 7)
         .padding(.vertical, 4)
-        .background(.ultraThinMaterial, in: Capsule())
+        .glassEffect(.clear, in: Capsule())
     }
 }
 

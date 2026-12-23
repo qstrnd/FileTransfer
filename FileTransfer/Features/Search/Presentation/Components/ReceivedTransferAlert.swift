@@ -35,7 +35,6 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
 
     private var isCompactHeight: Bool { verticalSizeClass == .compact }
 
-    private let cardCornerRadius: CGFloat = 20
 
     private var retention: HistoryRetention { HistoryRetention(rawValue: retentionDays) ?? .month }
 
@@ -66,7 +65,7 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
                 portraitCard(for: transfer)
             }
         }
-        .glassEffect(in: RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
         .frame(maxWidth: isCompactHeight ? 720 : 400)
         .padding(.horizontal, 24)
         .padding(.vertical, isCompactHeight ? 8 : 24)
@@ -170,21 +169,12 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
     private func actionButtons(for transfer: Transfer) -> some View {
         let rows = actionRows(transfer)
         return VStack(spacing: 10) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(rows.enumerated()), id: \.offset) { rowIndex, row in
                 HStack(spacing: 10) {
-                    ForEach(row) { action in
-                        Button(action: action.action) {
-                            Text(action.title)
-                                .font(.body.weight(.semibold))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 14)
-                                .background(.regularMaterial, in: Capsule())
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
+                    ForEach(Array(row.enumerated()), id: \.element.id) { column, action in
+                        // The first action is the one most people want.
+                        Button(action.title, action: action.action)
+                            .buttonStyle(.card(rowIndex == 0 && column == 0 ? .primary : .secondary))
                     }
                 }
             }

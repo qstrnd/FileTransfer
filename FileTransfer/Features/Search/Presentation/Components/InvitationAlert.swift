@@ -17,7 +17,6 @@ struct InvitationAlert: View {
     let onDecline: () -> Void
 
     // Matches the squircle radius visible in Apple's Liquid Glass alert guidelines.
-    private let cardCornerRadius: CGFloat = 20
 
     var body: some View {
         ZStack {
@@ -67,30 +66,16 @@ struct InvitationAlert: View {
 
             // Buttons — capsule shape matches Apple's reference corner radius.
             HStack(spacing: 12) {
-                Button(action: onDecline) {
-                    Text("Decline")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.red, in: Capsule())
-                }
-
-                Button(action: onAccept) {
-                    Text("Accept")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Color.accentColor, in: Capsule())
-                }
+                Button("Decline", action: onDecline)
+                    .buttonStyle(.card(.destructive))
+                Button("Accept", action: onAccept)
+                    .buttonStyle(.card(.primary))
             }
-            .buttonStyle(.plain)
             .padding(16)
         }
         // Liquid Glass card background (iOS 26). glassEffect clips to the shape
         // and composites the underlying content through the glass material.
-        .glassEffect(in: RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
         .frame(maxWidth: 400)
         .padding(.horizontal, 36)
     }
