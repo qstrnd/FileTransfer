@@ -14,7 +14,8 @@ final class DuoSnapshotTests: XCTestCase {
     /// Every `AppScenario.ID` (the UI test target can't see the app's types).
     private static let scenarios = [
         "onboarding", "searching", "nearby", "connected",
-        "receivedText", "receivedPhotos", "invitation", "sending",
+        "receivedText", "receivedLink", "receivedPhotos", "invitation", "sending",
+        "quickResend",
     ]
 
     private enum Posture: String {

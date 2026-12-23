@@ -30,13 +30,18 @@ enum PasteboardShareImporter {
             if !urls.isEmpty { return .images(urls) }
         }
 
-        // 2. Plain text (including a copied URL string) → text.
+        // 2. Plain text → text, or a link when it is a single web URL.
         if pb.hasStrings, let string = pb.string,
            !string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return .text(string)
+            return .fromText(string)
         }
 
-        // 3. Anything else / a mix of unrelated data → files.
+        // 3. A URL copied without a string representation → link.
+        if pb.hasURLs, let url = pb.url, let link = SharedLink.url(in: url.absoluteString) {
+            return .link(link)
+        }
+
+        // 4. Anything else / a mix of unrelated data → files.
         let files = writeItemsAsFiles(pb, in: dir)
         return files.isEmpty ? nil : .files(files)
     }

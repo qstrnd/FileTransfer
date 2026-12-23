@@ -17,6 +17,7 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 ## Needs real devices
 
 - **Cancel, Retry and background transfers** (roadmap items 2 and 3): shipped with unit tests only, never run on two devices. Follow [docs/testing/cancel-retry-background.md](docs/testing/cancel-retry-background.md), on real iPhones for the background tests.
+- **Links and Send to <device>** (roadmap item 6): never run between two devices, not even simulators. On real devices, send a link from Safari's copied address (Pasteboard) and from Text, and check Open in Browser opens Safari on the receiver (and the default browser on Mac). Check that an older app build shows the link as plain text. For Send to <device>, check it reconnects to the last device after both apps were relaunched, with Auto-connect On Startup on (no prompt on the other device) and off (the other device gets a request).
 - **Three-peer disconnect** (#1): connect to 2 peers, connect a third, then disconnect one of the first two. The others should stay connected. Passed on four simulators (2026-12-16): after the disconnect both remaining peers stayed connected on both ends and received a text. Simulators share the Mac's network, so confirm once on real devices.
 - **Connect speed**: per-peer sessions (#1) should be faster than the old mesh. Measure it.
 - **Mac ↔ iOS transfer**: file transfer from the Mac failed and the connection broke repeatedly. #1 added explicit certificate acceptance, which may fix it. Re-test both directions.
