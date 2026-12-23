@@ -18,7 +18,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All.
 - **Send to <device>** (in the ⋯ menu) goes back to the device you last sent something to: it connects to it if needed, then asks what to send (Text, Gallery, Files or Pasteboard) and sends only to that device. If the device isn't nearby, the app says so.
-- Auto-connect (in the ⋯ menu, on by default) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
+- Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
 
 **Sending**

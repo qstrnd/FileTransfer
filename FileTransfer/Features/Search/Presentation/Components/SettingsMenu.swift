@@ -33,9 +33,9 @@ struct SettingsMenu: View {
             }
             Section {
                 choiceMenu("Auto-connect", systemImage: "link",
-                           current: Self.onOffTitle(viewModel.autoConnectOnStartup),
+                           current: Self.autoConnectTitle(viewModel.autoConnectOnStartup),
                            selection: $viewModel.autoConnectOnStartup) {
-                    ForEach([true, false], id: \.self) { Text(Self.onOffTitle($0)).tag($0) }
+                    ForEach([true, false], id: \.self) { Text(Self.autoConnectTitle($0)).tag($0) }
                 }
                 choiceMenu("Keep History", systemImage: "clock.arrow.circlepath",
                            current: viewModel.historyRetention.title,
@@ -83,7 +83,9 @@ struct SettingsMenu: View {
         }
     }
 
-    private static func onOffTitle(_ isOn: Bool) -> String {
-        isOn ? String(localized: "On") : String(localized: "Off")
+    /// Says what it connects to instead of "On": only devices connected before.
+    private static func autoConnectTitle(_ isOn: Bool) -> String {
+        isOn ? String(localized: "Known Devices", comment: "Auto-connect choice: connect by itself to devices connected before")
+             : String(localized: "Off")
     }
 }
