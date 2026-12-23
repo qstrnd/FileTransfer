@@ -80,8 +80,12 @@ final class HistoryTextCell: HistoryBaseCell {
         // here, which would crash because the cell hasn't been returned yet.
         isSizingPass = true
         defer { isSizingPass = false }
-        setNeedsLayout()
-        layoutIfNeeded()
+        // Twice: the text sits several views deep and only has its width after
+        // the first pass. The second decides whether "more" shows.
+        for _ in 0..<2 {
+            setNeedsLayout()
+            layoutIfNeeded()
+        }
         return super.preferredLayoutAttributesFitting(layoutAttributes)
     }
 
