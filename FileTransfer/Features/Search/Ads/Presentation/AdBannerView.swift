@@ -7,10 +7,14 @@ import SwiftUI
 /// "Ad" card. An ad SDK's banner view would replace `placeholder` and nothing
 /// else. The trailing button buys the one-time "Remove Ads" purchase.
 struct AdBannerView: View {
+    static let height: CGFloat = 52
+
     @Bindable var viewModel: AdBannerViewModel
 
     var body: some View {
-        Group {
+        // Not a Group: an empty one has no view to run the task on, and the
+        // banner only shows once the task has run.
+        ZStack {
             if viewModel.showsBanner {
                 banner.transition(.opacity.combined(with: .move(edge: .bottom)))
             }
@@ -38,6 +42,8 @@ struct AdBannerView: View {
                 } else {
                     Text(viewModel.price.map { String(localized: "Remove Ads · \($0)") } ?? String(localized: "Remove Ads"))
                         .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .fixedSize()
                 }
             }
             .buttonStyle(.bordered)
@@ -46,7 +52,7 @@ struct AdBannerView: View {
         }
         .padding(.leading, 18)
         .padding(.trailing, 12)
-        .frame(height: 52)
+        .frame(height: Self.height)
         .glassEffect(in: Capsule())
     }
 
@@ -54,14 +60,20 @@ struct AdBannerView: View {
         HStack(spacing: 8) {
             Text("AD")
                 .font(.caption2.weight(.bold))
+                .fixedSize()
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 5)
                 .padding(.vertical, 2)
                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 4))
-            Text("Your ad could be here")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            // Left out where the button needs the room (small iPhones in
+            // landscape).
+            ViewThatFits(in: .horizontal) {
+                Text("Your ad could be here")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Color.clear.frame(width: 0, height: 0)
+            }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Advertisement")
