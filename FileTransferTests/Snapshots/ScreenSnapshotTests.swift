@@ -17,12 +17,15 @@ import UIKit
     .snapshots(record: SnapshotDevice.recordMode)
 )
 struct ScreenSnapshotTests {
-    @Test(arguments: AppScenario.ID.allCases)
+    /// All but `quickResend`: its system dialog opens a window that `render`
+    /// draws as solid black. `DuoSnapshotTests` captures the real screen and
+    /// covers it.
+    @Test(arguments: AppScenario.ID.allCases.filter { $0 != .quickResend })
     func light(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .light)
     }
 
-    @Test(arguments: [AppScenario.ID.nearby, .connected, .receivedText, .sending])
+    @Test(arguments: [AppScenario.ID.nearby, .connected, .receivedText, .receivedLink, .sending])
     func dark(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .dark)
     }

@@ -197,21 +197,6 @@ struct SearchView: View {
                 onCancel: { showFilePicker = false }
             )
         }
-        .confirmationDialog(
-            quickSendDialogTitle,
-            isPresented: Binding(
-                get: { viewModel.quickSendPeer != nil },
-                set: { if !$0 { viewModel.quickSendPeer = nil } }
-            ),
-            titleVisibility: .visible,
-            presenting: viewModel.quickSendPeer
-        ) { peer in
-            Button("Text") { startQuickSend(to: peer) { showTextShare = true } }
-            Button("Gallery") { startQuickSend(to: peer) { showMediaPicker = true } }
-            Button("Files") { startQuickSend(to: peer) { showFilePicker = true } }
-            Button("Pasteboard") { viewModel.beginPasteboardShare(to: peer) }
-            Button("Cancel", role: .cancel) {}
-        }
         .fullScreenCover(isPresented: $showContactPicker) {
             ContactPickerView(
                 onComplete: { contacts in
@@ -316,6 +301,23 @@ struct SearchView: View {
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
             insetFromCorner: insetFromCorner
         )
+        // On the button, not the screen: a wide screen shows the dialog as a
+        // popover pointing at the view it is attached to.
+        .confirmationDialog(
+            quickSendDialogTitle,
+            isPresented: Binding(
+                get: { viewModel.quickSendPeer != nil },
+                set: { if !$0 { viewModel.quickSendPeer = nil } }
+            ),
+            titleVisibility: .visible,
+            presenting: viewModel.quickSendPeer
+        ) { peer in
+            Button("Text") { startQuickSend(to: peer) { showTextShare = true } }
+            Button("Gallery") { startQuickSend(to: peer) { showMediaPicker = true } }
+            Button("Files") { startQuickSend(to: peer) { showFilePicker = true } }
+            Button("Pasteboard") { viewModel.beginPasteboardShare(to: peer) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 
     /// Width of a column at the trailing edge that the safe area leaves out

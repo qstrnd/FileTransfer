@@ -40,6 +40,9 @@ final class ScenarioWorld {
         UserDefaults().removePersistentDomain(forName: suite)
         settingsDefaults = UserDefaults(suiteName: suite)!
         seedHistory()
+        if let index = scenario.lastRecipient {
+            connectionHistory.recordSend(to: [scenario.peers[index]])
+        }
         isSettled = scenario.me == nil
     }
 
@@ -84,6 +87,9 @@ final class ScenarioWorld {
                     MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: $0.deletingPathExtension().lastPathComponent)
                 }
                 viewModel.sendMedia(items)
+            case .quickResend:
+                viewModel.quickResend()
+                await waitUntil { viewModel.quickSendPeer != nil }
             }
         }
         isSettled = true
