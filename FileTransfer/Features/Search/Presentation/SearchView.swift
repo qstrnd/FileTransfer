@@ -41,7 +41,7 @@ struct SearchView: View {
     /// Bottom of the portrait hero (circle and name), from the top of the
     /// safe area. Peers start just below it and scroll up behind it.
     @State private var portraitHeroBottom: CGFloat = 255
-    /// The same as `portraitCurtainCover`, for Duo's landscape curtain.
+    /// The same as `portraitCurtainCover`, for the open Duo's landscape curtain.
     @State private var landscapeCurtainCover: CGFloat = 208
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -411,7 +411,7 @@ struct SearchView: View {
                     SearchPeerGrid(
                         viewModel: viewModel,
                         topPadding: portraitHeroBottom + 24,
-                        bottomInset: portraitCurtainCover + 16,
+                        curtainCover: portraitCurtainCover,
                         fadeUnderHeroBottom: portraitHeroBottom
                     )
                     .transition(.opacity)
@@ -457,7 +457,7 @@ struct SearchView: View {
         return ZStack(alignment: .leading) {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
-            landscapePeers(style: style, menuAbovePeers: style == .heroOverCurtain && !menuInSideColumn, safeAreaBottom: safeAreaBottom)
+            landscapePeers(style: style, menuAbovePeers: style == .heroOverCurtain && !menuInSideColumn, adMargin: leftWidth < 250 ? 8 : 16, safeAreaBottom: safeAreaBottom)
                 .frame(width: leftWidth)
         }
         .overlay(alignment: .trailing) {
@@ -503,7 +503,9 @@ struct SearchView: View {
     ///
     /// - Parameter menuAbovePeers: the ⋯ button is in this column's top corner
     ///   with nothing else beside it, so the peers start below it.
-    private func landscapePeers(style: LandscapeStyle, menuAbovePeers: Bool, safeAreaBottom: CGFloat) -> some View {
+    /// - Parameter adMargin: smaller on a closed Duo, whose column is only just
+    ///   wide enough for the ad.
+    private func landscapePeers(style: LandscapeStyle, menuAbovePeers: Bool, adMargin: CGFloat, safeAreaBottom: CGFloat) -> some View {
         // The home indicator's inset is already a margin, so none is added to it.
         let bottomMargin = max(12, safeAreaBottom)
         let showsAd = adBanner?.showsBanner == true
@@ -537,7 +539,7 @@ struct SearchView: View {
             if let adBanner {
                 AdBannerView(viewModel: adBanner)
                     .frame(maxWidth: 520)
-                    .padding(.horizontal, style == .heroOverCurtain ? 8 : 16)
+                    .padding(.horizontal, adMargin)
                     .padding(.bottom, bottomMargin)
             }
         }

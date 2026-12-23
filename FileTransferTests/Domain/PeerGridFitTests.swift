@@ -65,15 +65,20 @@ struct PeerGridFitTests {
         #expect(fit.contentHeight > Self.areas[1].height)
     }
 
+    @Test func `two peers sit side by side, also where a column would fit`() {
+        // A closed Duo without the ad.
+        #expect(PeerGridFit(count: 2, in: CGSize(width: 222, height: 372)).rows == [2])
+    }
+
     @Test func `the largest iPhones get the iPhone layout, not the iPad one`() {
         func style(_ width: CGFloat, _ height: CGFloat, phone: Bool, regular: Bool) -> LandscapeStyle {
             LandscapeStyle(isPhone: phone, isRegularWidth: regular, screenSize: CGSize(width: width, height: height))
         }
         #expect(style(956, 440, phone: true, regular: true) == .phone)
         #expect(style(667, 375, phone: true, regular: false) == .phone)
-        // iPhone Duo: inner and outer screen.
+        // iPhone Duo: closed it is an iPhone like any other.
+        #expect(style(678, 466, phone: true, regular: false) == .phone)
         #expect(style(951, 669, phone: true, regular: true) == .heroOverCurtain)
-        #expect(style(678, 466, phone: true, regular: false) == .heroOverCurtain)
         #expect(style(1194, 834, phone: false, regular: true) == .wide)
     }
 }

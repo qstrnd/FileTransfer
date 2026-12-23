@@ -5,10 +5,10 @@ import SwiftUI
 struct SearchPeerGrid: View {
     var viewModel: SearchViewModel
     var cellSize: CGFloat = 100
-    var columnsPerRow: Int = 2
     var topPadding: CGFloat
-    /// Extra space below the last row, to keep it clear of the curtain peek.
-    var bottomInset: CGFloat
+    /// Height of screen bottom the collapsed curtain covers. The last row can
+    /// scroll clear of it.
+    var curtainCover: CGFloat
     /// The y (in the grid's own space) of the hero's bottom edge. Peers
     /// scrolled above it fade out as they pass under the hero instead of
     /// being cut off at an edge.
@@ -19,6 +19,8 @@ struct SearchPeerGrid: View {
     /// …to fully shown this far below it, where the first row starts.
     var heroFadeEndBelowBottom: CGFloat = 24
 
+    private let columnsPerRow = 2
+
     private var rows: [[Peer]] {
         stride(from: 0, to: viewModel.discoveredPeers.count, by: columnsPerRow).map { i in
             Array(viewModel.discoveredPeers[i..<min(i + columnsPerRow, viewModel.discoveredPeers.count)])
@@ -26,8 +28,14 @@ struct SearchPeerGrid: View {
     }
 
     var body: some View {
-        scrollContent
-            .mask { heroFadeMask(heroBottom: fadeUnderHeroBottom) }
+        GeometryReader { geo in
+            scrollContent(spacing: PortraitPeerSpacing(
+                cellSize: cellSize,
+                width: geo.size.width,
+                height: geo.size.height + geo.safeAreaInsets.bottom - topPadding - curtainCover
+            ))
+        }
+        .mask { heroFadeMask(heroBottom: fadeUnderHeroBottom) }
     }
 
     /// Clear above the fade, opaque below the hero. Built from frames rather
@@ -43,39 +51,28 @@ struct SearchPeerGrid: View {
         .allowsHitTesting(false)
     }
 
-    private var scrollContent: some View {
+    private func scrollContent(spacing: PortraitPeerSpacing) -> some View {
         ScrollView {
-            LazyVStack(spacing: 32) {
+            LazyVStack(spacing: spacing.rowGap) {
                 ForEach(rows, id: \.first?.id) { row in
-                    peerRowView(row)
+                    peerRowView(row, spacing: spacing)
                 }
             }
             .padding(.top, topPadding)
-            .padding(.bottom, bottomInset)
+            .padding(.bottom, curtainCover + 16)
+            // The curtain's height changes as devices connect.
+            .animation(.spring(duration: 0.4), value: spacing)
         }
     }
 
-    @ViewBuilder
-    private func peerRowView(_ row: [Peer]) -> some View {
-        HStack(spacing: 0) {
-            if row.count == 1 {
-                Spacer()
-                peerCell(row[0])
-                Spacer()
-            } else {
-                ForEach(0..<columnsPerRow, id: \.self) { col in
-                    Group {
-                        if col < row.count {
-                            peerCell(row[col])
-                        } else {
-                            Color.clear
-                        }
-                    }
-                    .frame(maxWidth: .infinity)
-                }
+    /// A single peer sits in the middle.
+    private func peerRowView(_ row: [Peer], spacing: PortraitPeerSpacing) -> some View {
+        HStack(spacing: cellSize + spacing.columnGap - spacing.columnWidth) {
+            ForEach(row) { peer in
+                peerCell(peer).frame(width: spacing.columnWidth)
             }
         }
-        .padding(.horizontal, 16)
+        .frame(maxWidth: .infinity)
     }
 
     private func peerCell(_ peer: Peer) -> some View {

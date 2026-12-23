@@ -53,7 +53,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Platforms and layout**
 - iPhone, iPad and Mac (Mac Catalyst).
-- Portrait and landscape. In landscape the history has its own column next to the devices: open on iPhone, iPad and Mac, and pulled up when you want it on iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
+- Portrait and landscape. In landscape the history has its own column next to the devices: open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
 - Liquid Glass throughout: device bubbles, share buttons, Sent, Received and file type labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable. Photo and document previews have a lit glass rim.

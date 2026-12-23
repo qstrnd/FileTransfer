@@ -40,10 +40,12 @@ nonisolated struct PeerGridFit: Equatable {
             let rows = Self.distribute(count, over: rowCount)
             let columns = rows.max() ?? 1
             guard columns <= maxColumns else { continue }
+            // Two peers sit side by side wherever that fits, on every screen.
+            if columns == 1, count > 1, maxColumns > 1 { continue }
             let size = size(columns: columns, rows: rowCount)
             guard size >= Self.minCellSize else { continue }
-            // The larger cells win. Between equals, fewer rows (two peers sit
-            // side by side), unless they'd stretch clearly closer to the edges.
+            // The larger cells win. Between equals, fewer rows,
+            // unless they'd stretch clearly closer to the edges.
             let fill = max(
                 CGFloat(columns) * (size + Self.columnGap) / area.width,
                 CGFloat(rowCount) * (size + Self.labelHeight + Self.rowGap.lowerBound) / area.height
