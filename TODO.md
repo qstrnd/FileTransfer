@@ -12,7 +12,7 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 ## Localization follow-ups
 
 - Arabic translations were written without a native-speaker review. Have one check `scripts/l10n/translations_ar.py` and the Arabic names in `NameGenerator+Localized.swift`. The other languages' generated names need the same check.
-- The contact history cell's strip isn't mirrored for right-to-left. Contact sharing is suspended, so it was left as is; mirror it like `HistoryMultiItemCell` if contacts come back.
+- The contact history cell's strip isn't mirrored for right-to-left. Contact sharing is suspended, so it was left as is; mirror it like `HistoryMosaicView` if contacts come back.
 
 ## Needs real devices
 

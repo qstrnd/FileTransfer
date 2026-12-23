@@ -231,7 +231,7 @@ private func records() -> [TransferRecord] {
 
 private final class HistoryListPreviewController: UIViewController {
 
-    private enum CellKind { case text, contact, singleMedia, multiItem, document }
+    private enum CellKind { case text, contact, mosaic }
 
     private lazy var collectionView = UICollectionView(
         frame: .zero,
@@ -292,18 +292,7 @@ private final class HistoryListPreviewController: UIViewController {
         switch record.type {
         case .text, .document: return .text
         case .contact: return .contact
-        case .photo:
-            switch record.attachmentURLs.count {
-            case 0:    return .text
-            case 1:    return .singleMedia
-            default:   return .multiItem
-            }
-        case .file:
-            switch record.attachmentURLs.count {
-            case 0:    return .text
-            case 1:    return .document
-            default:   return .multiItem
-            }
+        case .photo, .file: return record.attachmentURLs.isEmpty ? .text : .mosaic
         }
     }
 
@@ -319,15 +308,7 @@ private final class HistoryListPreviewController: UIViewController {
             guard let self, let record = byID[id] else { return }
             cell.configure(with: record)
         }
-        let imageReg = UICollectionView.CellRegistration<HistoryMediaCell, UUID> { [weak self] cell, _, id in
-            guard let self, let record = byID[id] else { return }
-            cell.configure(with: record, gate: gate)
-        }
-        let multiReg = UICollectionView.CellRegistration<HistoryMultiItemCell, UUID> { [weak self] cell, _, id in
-            guard let self, let record = byID[id] else { return }
-            cell.configure(with: record, gate: gate)
-        }
-        let docReg = UICollectionView.CellRegistration<HistoryDocumentCell, UUID> { [weak self] cell, _, id in
+        let mosaicReg = UICollectionView.CellRegistration<HistoryMosaicCell, UUID> { [weak self] cell, _, id in
             guard let self, let record = byID[id] else { return }
             cell.configure(with: record, gate: gate)
         }
@@ -347,12 +328,8 @@ private final class HistoryListPreviewController: UIViewController {
                 return cv.dequeueConfiguredReusableCell(using: textReg, for: indexPath, item: id)
             case .contact:
                 return cv.dequeueConfiguredReusableCell(using: contactReg, for: indexPath, item: id)
-            case .singleMedia:
-                return cv.dequeueConfiguredReusableCell(using: imageReg, for: indexPath, item: id)
-            case .multiItem:
-                return cv.dequeueConfiguredReusableCell(using: multiReg, for: indexPath, item: id)
-            case .document:
-                return cv.dequeueConfiguredReusableCell(using: docReg, for: indexPath, item: id)
+            case .mosaic:
+                return cv.dequeueConfiguredReusableCell(using: mosaicReg, for: indexPath, item: id)
             }
         }
         diffDataSource.supplementaryViewProvider = { cv, _, indexPath in

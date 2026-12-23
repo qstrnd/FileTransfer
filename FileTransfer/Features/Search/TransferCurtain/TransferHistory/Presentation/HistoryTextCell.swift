@@ -50,6 +50,15 @@ final class HistoryTextCell: HistoryBaseCell {
         return b
     }()
 
+    private let bubble: UIView = {
+        let v = UIView()
+        v.backgroundColor = .historyTextBubbleFill
+        v.layer.cornerRadius = 16
+        v.layer.cornerCurve = .continuous
+        v.translatesAutoresizingMaskIntoConstraints = false
+        return v
+    }()
+
     // UIStackView collapses hidden arranged subviews including their spacing.
     private let bodyStack: UIStackView = {
         let sv = UIStackView()
@@ -103,7 +112,6 @@ final class HistoryTextCell: HistoryBaseCell {
     override func layoutSubviews() {
         super.layoutSubviews()
         guard bodyLabel.bounds.width > 0 else { return }
-        updateTextVerticalCentering()
         guard !isExpanded else { return }
         let shouldHide = !textOverflows(bodyLabel.text ?? "", width: bodyLabel.bounds.width)
         guard shouldHide != lastHiddenState else { return }
@@ -151,13 +159,19 @@ final class HistoryTextCell: HistoryBaseCell {
     private func setupContent() {
         bodyStack.addArrangedSubview(bodyLabel)
         bodyStack.addArrangedSubview(moreButton)
-        contentContainer.addSubview(bodyStack)
+        bubble.addSubview(bodyStack)
+        contentContainer.addSubview(bubble)
 
         NSLayoutConstraint.activate([
-            bodyStack.topAnchor.constraint(equalTo: contentContainer.topAnchor, constant: 4),
-            bodyStack.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
-            bodyStack.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
-            bodyStack.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -12),
+            bubble.topAnchor.constraint(equalTo: contentContainer.topAnchor),
+            bubble.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
+            bubble.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
+            bubble.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -14),
+
+            bodyStack.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 10),
+            bodyStack.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 14),
+            bodyStack.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -14),
+            bodyStack.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -10),
 
             bodyLabel.widthAnchor.constraint(equalTo: bodyStack.widthAnchor),
         ])
@@ -178,24 +192,6 @@ final class HistoryTextCell: HistoryBaseCell {
             updateMoreButtonTitle()
         }
         onSizeChange?()
-    }
-
-    /// When collapsed, the row is often taller than the 1–2 lines of text it
-    /// holds (e.g. to fit the 44pt avatar), and bodyLabel — the flexible
-    /// element in bodyStack — absorbs that slack, growing past its text's own
-    /// height. UITextView top-aligns by default, so without this the text
-    /// sits high in the extra space instead of centered in it. Only applies
-    /// pre-expand: once expanded, the row grows to fit all the text, so
-    /// there's no slack left to center within.
-    private func updateTextVerticalCentering() {
-        guard !isExpanded else {
-            bodyLabel.textContainerInset = .zero
-            return
-        }
-        bodyLabel.layoutManager.ensureLayout(for: bodyLabel.textContainer)
-        let textHeight = bodyLabel.layoutManager.usedRect(for: bodyLabel.textContainer).height
-        let topInset = max(0, (bodyLabel.bounds.height - textHeight) / 2)
-        bodyLabel.textContainerInset = UIEdgeInsets(top: topInset, left: 0, bottom: 0, right: 0)
     }
 
     private func setLineLimit(_ maxLines: Int) {

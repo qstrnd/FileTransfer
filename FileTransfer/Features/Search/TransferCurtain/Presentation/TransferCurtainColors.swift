@@ -37,4 +37,19 @@ extension UIColor {
                 : UIColor(red: 244/255, green: 244/255, blue: 245/255, alpha: 1)
         }
     }
+
+    /// Behind a history row's text or link. The avatar's fill, for the same
+    /// contrast with the curtain.
+    static var historyTextBubbleFill: UIColor { .historyAvatarBubbleFill }
+
+    /// Over the picture under "+N". Sits on a photo, not on the curtain, so
+    /// it's dark in both appearances.
+    static var historyHiddenCountDim: UIColor {
+        UIColor { traits in
+            UIColor(white: 0, alpha: traits.userInterfaceStyle == .dark ? 0.6 : 0.55)
+        }
+    }
+
+    /// "+N" on `historyHiddenCountDim`.
+    static var historyHiddenCountText: UIColor { .white }
 }

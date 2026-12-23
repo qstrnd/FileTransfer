@@ -73,7 +73,7 @@ final class FilePreviewStripUIView: UIView {
         ])
     }
 
-    // MARK: - Multi-file horizontal scroll (matches HistoryMultiItemCell pattern)
+    // MARK: - Multi-file horizontal scroll
 
     private func setupStrip() {
         let scrollView = UIScrollView()

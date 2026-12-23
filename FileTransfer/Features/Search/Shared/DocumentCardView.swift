@@ -1,18 +1,23 @@
 import UIKit
 import UniformTypeIdentifiers
 
-/// Reusable document-preview tile used by HistoryDocumentCell, HistoryMultiItemCell,
-/// and the received-file alert. Shows an async thumbnail (via HistoryThumbnailGate)
+/// Reusable document-preview tile used by the history mosaic and the
+/// received-file alert. Shows an async thumbnail (via HistoryThumbnailGate)
 /// with a glass rim, and the file type on a tinted glass label in the
-/// bottom-leading corner (the top-trailing one is where a history row's
-/// "Sent" label and time lie over the strip).
+/// bottom-leading corner.
 final class DocumentCardView: UIView {
 
     // MARK: - Public
 
-    private(set) var url: URL
+    let url: URL
     let index: Int
     var onTap: ((Int) -> Void)?
+    /// Whether the file type label shows.
+    var showsType: Bool {
+        get { !badge.isHidden }
+        set { badge.isHidden = !newValue }
+    }
+    private(set) var rim: PreviewRimView!
 
     // MARK: - Private
 
@@ -51,31 +56,28 @@ final class DocumentCardView: UIView {
 
     private var loadTask: Task<Void, Never>?
 
+    /// See `init`. Kept so a new thumbnail can replace its proportions.
+    private let showsPageTop: Bool
+    private var pageProportions: NSLayoutConstraint?
+
     // MARK: - Init
 
     /// - Parameters:
     ///   - url: File whose extension drives the badge colour; thumbnail loaded on demand.
     ///   - index: Forwarded to `onTap`. Use the item's position in its parent list.
     ///   - cornerRadius: 14 (multi-item strip) or 16 (full-width card).
-    init(url: URL, index: Int = 0, cornerRadius: CGFloat = 14) {
+    ///   - showsPageTop: Crops a page taller than the card from its top, where the
+    ///     title is, instead of from the middle.
+    init(url: URL, index: Int = 0, cornerRadius: CGFloat = 14, showsPageTop: Bool = false) {
         self.url = url
         self.index = index
+        self.showsPageTop = showsPageTop
         super.init(frame: .zero)
         setup(cornerRadius: cornerRadius)
         applyBadge()
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    // MARK: - Reconfigure (cell-reuse pattern used by HistoryDocumentCell)
-
-    func reconfigure(for newURL: URL) {
-        cancelLoad()
-        imageView.image = nil
-        url = newURL
-        applyBadge()
-        placeholderIcon.isHidden = false
-    }
 
     // MARK: - Thumbnail loading
 
@@ -88,10 +90,22 @@ final class DocumentCardView: UIView {
             guard let self, self.url == target else { return }
             UIView.transition(with: self.imageView, duration: 0.2,
                               options: .transitionCrossDissolve) {
-                self.imageView.image = img
+                self.show(img)
                 self.placeholderIcon.isHidden = true
             }
         }
+    }
+
+    private func show(_ image: UIImage) {
+        imageView.image = image
+        guard showsPageTop, image.size.width > 0 else { return }
+        pageProportions?.isActive = false
+        pageProportions = imageView.heightAnchor.constraint(
+            equalTo: imageView.widthAnchor, multiplier: image.size.height / image.size.width
+        )
+        // Gives way to filling the card when the page is wider than it.
+        pageProportions?.priority = .defaultHigh
+        pageProportions?.isActive = true
     }
 
     func cancelLoad() {
@@ -114,17 +128,23 @@ final class DocumentCardView: UIView {
         addSubview(placeholderIcon)
         addSubview(imageView)
         addSubview(veil)
-        PreviewRimView.cover(self, cornerRadius: cornerRadius)
+        rim = PreviewRimView.cover(self, cornerRadius: cornerRadius)
         addSubview(badge)
+        let iconCenter = placeholderIcon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8)
+        iconCenter.priority = .defaultHigh
         NSLayoutConstraint.activate([
             placeholderIcon.centerXAnchor.constraint(equalTo: centerXAnchor),
-            placeholderIcon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8),
+            iconCenter,
+            // In a small tile the icon moves up, clear of the label.
+            placeholderIcon.bottomAnchor.constraint(lessThanOrEqualTo: badge.topAnchor, constant: -2),
             placeholderIcon.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5),
             placeholderIcon.heightAnchor.constraint(lessThanOrEqualTo: heightAnchor, multiplier: 0.5),
             imageView.topAnchor.constraint(equalTo: topAnchor),
             imageView.leadingAnchor.constraint(equalTo: leadingAnchor),
             imageView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            imageView.bottomAnchor.constraint(equalTo: bottomAnchor),
+            showsPageTop
+                ? imageView.bottomAnchor.constraint(greaterThanOrEqualTo: bottomAnchor)
+                : imageView.bottomAnchor.constraint(equalTo: bottomAnchor),
             veil.topAnchor.constraint(equalTo: topAnchor),
             veil.leadingAnchor.constraint(equalTo: leadingAnchor),
             veil.trailingAnchor.constraint(equalTo: trailingAnchor),

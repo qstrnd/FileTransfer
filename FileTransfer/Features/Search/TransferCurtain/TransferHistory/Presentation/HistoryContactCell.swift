@@ -177,7 +177,7 @@ final class HistoryContactCell: HistoryBaseCell {
         sv.showsVerticalScrollIndicator = false
         sv.clipsToBounds = true
         sv.alwaysBounceHorizontal = true
-        sv.contentInset = UIEdgeInsets(top: 0, left: 72, bottom: 0, right: 106)
+        sv.contentInset = UIEdgeInsets(top: 0, left: 72, bottom: 0, right: 16)
         sv.translatesAutoresizingMaskIntoConstraints = false
         return sv
     }()
