@@ -13,7 +13,23 @@ final class SearchViewModel {
     let name: String
 
     var discoveredPeers: [Peer] = []
-    var peerStates: [Peer: PeerConnectionState] = [:]
+    /// Notifies observers after the new states are stored, unlike a plain
+    /// observed property, which notifies just before. When another change is
+    /// still waiting to be drawn, SwiftUI redraws inside that notification: it
+    /// would read the old states and miss the new ones, leaving a connected
+    /// device drawn as connecting.
+    var peerStates: [Peer: PeerConnectionState] {
+        get {
+            _ = peerStatesRevision
+            return storedPeerStates
+        }
+        set {
+            storedPeerStates = newValue
+            peerStatesRevision += 1
+        }
+    }
+    @ObservationIgnored private var storedPeerStates: [Peer: PeerConnectionState] = [:]
+    private var peerStatesRevision = 0
     var pendingInvitationFrom: Peer? = nil
     /// Set briefly when an incoming invitation expires before the user responds.
     var expiredInvitationFrom: Peer? = nil

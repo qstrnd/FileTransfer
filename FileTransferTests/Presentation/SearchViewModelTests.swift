@@ -375,6 +375,27 @@ struct SearchViewModelTests {
         #expect(!vm.discoveredPeers.contains(p))
     }
 
+    // MARK: - peerStates observation
+
+    /// SwiftUI may redraw from inside the change notification, so by then the
+    /// new state must already be readable. Otherwise the redraw shows the old
+    /// one and nothing corrects it: a connected device stayed "connecting".
+    @Test func peerStateChange_isReadableWhenObserversAreNotified() {
+        let (vm, _) = makeVM()
+        let fish = peer()
+        vm.peerStates[fish] = .connecting
+        var seen: PeerConnectionState?
+        withObservationTracking {
+            _ = vm.peerStates
+        } onChange: {
+            MainActor.assumeIsolated { seen = vm.peerStates[fish] }
+        }
+
+        vm.peerConnected(fish)
+
+        #expect(seen == .connected)
+    }
+
     // MARK: - peerDisconnected
 
     @Test func peerDisconnected_withoutPriorLostPeer_peerRemainsInGrid() {
