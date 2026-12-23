@@ -457,7 +457,7 @@ struct SearchView: View {
         return ZStack(alignment: .leading) {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
-            landscapePeers(style: style, safeAreaBottom: safeAreaBottom)
+            landscapePeers(style: style, menuAbovePeers: style == .heroOverCurtain && !menuInSideColumn, safeAreaBottom: safeAreaBottom)
                 .frame(width: leftWidth)
         }
         .overlay(alignment: .trailing) {
@@ -500,7 +500,10 @@ struct SearchView: View {
     /// The left column: the hero (unless it's above the curtain), the peers,
     /// and the ad. The curtain owns the right column, so nothing ever covers
     /// the ad here.
-    private func landscapePeers(style: LandscapeStyle, safeAreaBottom: CGFloat) -> some View {
+    ///
+    /// - Parameter menuAbovePeers: the ⋯ button is in this column's top corner
+    ///   with nothing else beside it, so the peers start below it.
+    private func landscapePeers(style: LandscapeStyle, menuAbovePeers: Bool, safeAreaBottom: CGFloat) -> some View {
         // The home indicator's inset is already a margin, so none is added to it.
         let bottomMargin = max(12, safeAreaBottom)
         let showsAd = adBanner?.showsBanner == true
@@ -521,7 +524,8 @@ struct SearchView: View {
                 } else {
                     FittedPeerGrid(
                         viewModel: viewModel,
-                        bottomInset: bottomMargin + (showsAd ? AdBannerView.height + 12 : 0)
+                        bottomInset: bottomMargin + (showsAd ? AdBannerView.height + 12 : 0),
+                        topInset: menuAbovePeers ? 56 : 8
                     )
                     .transition(.opacity)
                 }
@@ -533,7 +537,7 @@ struct SearchView: View {
             if let adBanner {
                 AdBannerView(viewModel: adBanner)
                     .frame(maxWidth: 520)
-                    .padding(.horizontal, 16)
+                    .padding(.horizontal, style == .heroOverCurtain ? 8 : 16)
                     .padding(.bottom, bottomMargin)
             }
         }

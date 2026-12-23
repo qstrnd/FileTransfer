@@ -31,9 +31,9 @@ struct AdBannerView: View {
     }
 
     private var banner: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 0) {
             placeholder
-            Spacer(minLength: 8)
+            Spacer(minLength: 10)
             Button {
                 Task { await viewModel.removeAds() }
             } label: {
@@ -43,12 +43,14 @@ struct AdBannerView: View {
                     Text(viewModel.price.map { String(localized: "Remove Ads · \($0)") } ?? String(localized: "Remove Ads"))
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
-                        .fixedSize()
+                        .minimumScaleFactor(0.7)
                 }
             }
             .buttonStyle(.bordered)
             .buttonBorderShape(.capsule)
             .disabled(viewModel.isPurchasing)
+            // Takes the room it needs before the placeholder text does.
+            .layoutPriority(1)
         }
         .padding(.leading, 18)
         .padding(.trailing, 12)
@@ -57,7 +59,7 @@ struct AdBannerView: View {
     }
 
     private var placeholder: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 0) {
             Text("AD")
                 .font(.caption2.weight(.bold))
                 .fixedSize()
@@ -72,6 +74,7 @@ struct AdBannerView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                    .padding(.leading, 8)
                 Color.clear.frame(width: 0, height: 0)
             }
         }

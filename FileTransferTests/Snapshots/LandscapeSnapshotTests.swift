@@ -5,9 +5,9 @@ import UIKit
 @testable import FileTransfer
 
 /// The device screen in landscape at the size, safe area and size classes of
-/// the smallest, a regular and the largest iPhone. One pinned simulator covers
-/// them all: the screen is laid out at that size and scaled down to fit clear
-/// of the simulator's own safe area. The size classes matter because only the
+/// the smallest, a regular and the largest iPhone, and a closed iPhone Duo. One
+/// pinned simulator covers them all: the screen is laid out at that size and
+/// scaled down to fit clear of the simulator's own safe area. The size classes matter because only the
 /// largest iPhones are regular width.
 @MainActor
 @Suite(
@@ -18,17 +18,24 @@ import UIKit
 struct LandscapeSnapshotTests {
     enum Phone: String, CaseIterable, Sendable {
         case se, pro, proMax
+        /// iPhone Duo's outer screen turned sideways.
+        case duoClosed
 
         var size: CGSize {
             switch self {
             case .se:     CGSize(width: 667, height: 375)
             case .pro:    CGSize(width: 874, height: 402)
             case .proMax: CGSize(width: 956, height: 440)
+            case .duoClosed: CGSize(width: 678, height: 466)
             }
         }
 
         var safeArea: UIEdgeInsets {
-            self == .se ? .zero : UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+            switch self {
+            case .se:           .zero
+            case .pro, .proMax: UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+            case .duoClosed:    UIEdgeInsets(top: 0, left: 84, bottom: 34, right: 0)
+            }
         }
 
         var widthClass: UIUserInterfaceSizeClass { self == .proMax ? .regular : .compact }
@@ -112,7 +119,10 @@ private struct Screen: View {
     let adBanner: AdBannerViewModel
     @Namespace private var hero
 
-    var body: some View { SearchView(viewModel: viewModel, namespace: hero, adBanner: adBanner) }
+    var body: some View {
+        SearchView(viewModel: viewModel, namespace: hero, adBanner: adBanner)
+            .environment(\.freezesMotion, true)
+    }
 }
 
 private struct FixedAdGate: AdRemovalGate {

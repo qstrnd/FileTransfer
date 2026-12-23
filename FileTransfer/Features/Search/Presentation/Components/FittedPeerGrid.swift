@@ -6,15 +6,15 @@ struct FittedPeerGrid: View {
     var viewModel: SearchViewModel
     /// Space at the bottom to keep clear at rest; scrolled peers pass behind it.
     var bottomInset: CGFloat
+    var topInset: CGFloat = 8
 
-    private static let topInset: CGFloat = 8
     private static let sideInset: CGFloat = 8
 
     var body: some View {
         GeometryReader { geo in
             let area = CGSize(
                 width: geo.size.width - 2 * Self.sideInset,
-                height: max(0, geo.size.height - bottomInset - Self.topInset)
+                height: max(0, geo.size.height - bottomInset - topInset)
             )
             let peers = viewModel.discoveredPeers
             let fit = PeerGridFit(count: peers.count, in: area)
@@ -32,7 +32,7 @@ struct FittedPeerGrid: View {
                 }
                 .frame(width: area.width, height: height)
                 .frame(maxWidth: .infinity)
-                .padding(.top, Self.topInset)
+                .padding(.top, topInset)
                 .padding(.bottom, bottomInset)
                 .animation(.spring(duration: 0.4), value: peers)
             }
