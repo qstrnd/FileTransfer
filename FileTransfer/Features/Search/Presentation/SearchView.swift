@@ -75,8 +75,7 @@ struct SearchView: View {
                                 safeAreaBottom: geo.safeAreaInsets.bottom)
             } else {
                 portraitLayout(maxSheetWidth: portraitMaxSheetWidth,
-                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing),
-                               safeAreaBottom: geo.safeAreaInsets.bottom)
+                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing))
             }
         }
         .background(ToastHost())
@@ -396,7 +395,7 @@ struct SearchView: View {
 
     nonisolated private static let portraitSpace = "searchPortrait"
 
-    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat, safeAreaBottom: CGFloat) -> some View {
+    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat) -> some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
@@ -409,12 +408,10 @@ struct SearchView: View {
                         .padding(.top, portraitHeroBottom)
                         .padding(.bottom, portraitCurtainCover)
                 } else {
-                    FittedPeerGrid(
+                    SearchPeerGrid(
                         viewModel: viewModel,
-                        // The cover counts from the screen's edge, the grid
-                        // ends at the safe area.
-                        bottomInset: portraitCurtainCover - safeAreaBottom + 12,
-                        topInset: portraitHeroBottom + 20,
+                        topPadding: portraitHeroBottom + 24,
+                        bottomInset: portraitCurtainCover + 16,
                         fadeUnderHeroBottom: portraitHeroBottom
                     )
                     .transition(.opacity)
@@ -427,7 +424,7 @@ struct SearchView: View {
             // depend on the peer list.
             VStack(spacing: 0) {
                 SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
-                    .padding(.top, 36)
+                    .padding(.top, 60)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .named(Self.portraitSpace)).maxY
                     } action: { portraitHeroBottom = $0 }
