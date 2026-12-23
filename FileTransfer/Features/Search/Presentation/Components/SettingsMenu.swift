@@ -32,22 +32,15 @@ struct SettingsMenu: View {
                 Button("Edit Profile", systemImage: "person.crop.circle") { onEditProfile() }
             }
             Section {
-                Toggle("Auto-connect", systemImage: "link", isOn: $viewModel.autoConnectOnStartup)
-                // The current choice shows under the title. An inline picker
-                // draws the checkmark in a column of its own, so the choices
-                // stay aligned.
-                Menu {
-                    Picker("Keep History", selection: $viewModel.historyRetention) {
-                        ForEach(HistoryRetention.allCases) { retention in
-                            Text(retention.title).tag(retention)
-                        }
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                } label: {
-                    Text("Keep History")
-                    Text(viewModel.historyRetention.title)
-                    Image(systemName: "clock.arrow.circlepath")
+                choiceMenu("Auto-connect", systemImage: "link",
+                           current: Self.onOffTitle(viewModel.autoConnectOnStartup),
+                           selection: $viewModel.autoConnectOnStartup) {
+                    ForEach([true, false], id: \.self) { Text(Self.onOffTitle($0)).tag($0) }
+                }
+                choiceMenu("Keep History", systemImage: "clock.arrow.circlepath",
+                           current: viewModel.historyRetention.title,
+                           selection: $viewModel.historyRetention) {
+                    ForEach(HistoryRetention.allCases) { Text($0.title).tag($0) }
                 }
             }
             if let onRestorePurchases {
@@ -66,5 +59,31 @@ struct SettingsMenu: View {
         .buttonBorderShape(.circle)
         .padding(.top, insetFromCorner ? 8 : 0)
         .padding(.trailing, insetFromCorner ? 20 : 0)
+    }
+
+    /// A setting as a submenu, with the current choice under its title. Used
+    /// for on/off settings too: a toggle in a menu is a lone checkmark that
+    /// indents every other row. The inline picker draws the checkmark in a
+    /// column of its own, so the choices stay aligned.
+    private func choiceMenu<Value: Hashable, Choices: View>(
+        _ title: LocalizedStringKey,
+        systemImage: String,
+        current: String,
+        selection: Binding<Value>,
+        @ViewBuilder choices: () -> Choices
+    ) -> some View {
+        Menu {
+            Picker(title, selection: selection, content: choices)
+                .pickerStyle(.inline)
+                .labelsHidden()
+        } label: {
+            Text(title)
+            Text(current)
+            Image(systemName: systemImage)
+        }
+    }
+
+    private static func onOffTitle(_ isOn: Bool) -> String {
+        isOn ? String(localized: "On") : String(localized: "Off")
     }
 }

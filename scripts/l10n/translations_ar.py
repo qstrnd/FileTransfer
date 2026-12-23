@@ -53,6 +53,7 @@ AR_T = {
     "Nothing on the pasteboard to share": "لا يوجد شيء في الحافظة للمشاركة",
     "OK": "حسنًا",
     "Off": "إيقاف",
+    "On": "تشغيل",
     "Open FileTransfer in Settings": "فتح FileTransfer في الإعدادات",
     "Other instances of this app on the same network will discover you.": "ستعثر عليك الأجهزة الأخرى التي تستخدم هذا التطبيق على الشبكة نفسها.",
     "Pasteboard": "الحافظة",
