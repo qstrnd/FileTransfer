@@ -21,4 +21,8 @@ nonisolated enum TransferFeatureFlags {
     /// no longer supported — its entry point is hidden while this is off. Do
     /// not build on it or reintroduce contact-send UI without re-enabling here.
     static let contactSharing = false
+
+    /// "Send to <last device>" in the ⋯ menu. SUSPENDED: the entry was unclear
+    /// among the settings there, so it is hidden while this is off.
+    static let quickResend = false
 }

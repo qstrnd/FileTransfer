@@ -9,8 +9,8 @@ struct SearchHeroSection: View {
     /// Kept switchable for easy side-by-side comparison; pick one and drop the rest.
     var nameStyle: HeroNameStyle = .caption
 
-    private var circleSize: CGFloat { compact ? 72 : 128 }
-    private var emojiSize: CGFloat { compact ? 36 : 64 }
+    private var circleSize: CGFloat { compact ? 44 : 128 }
+    private var emojiSize: CGFloat { compact ? 22 : 64 }
 
     var body: some View {
         VStack(spacing: nameStyle.spacing) {
