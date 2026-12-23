@@ -47,6 +47,7 @@ struct FittedPeerGrid: View {
         return PeerCell(
             peer: peer, state: state,
             onTap: { state == .connected ? viewModel.disconnect(from: peer) : viewModel.connect(to: peer) },
+            onCancel: { viewModel.cancelConnect(to: peer) },
             size: size
         )
         .transition(.scale(scale: 0.8).combined(with: .opacity))

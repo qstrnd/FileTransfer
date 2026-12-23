@@ -25,6 +25,8 @@ private final class SpyNearbyService: NearbySessionService {
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
     func acceptInvitation(from peer: Peer) { acceptCallCount += 1 }
     func declineInvitation(from peer: Peer) { declineCallCount += 1 }
+    private(set) var cancelCalls: [Peer] = []
+    func cancelConnection(to peer: Peer) { cancelCalls.append(peer) }
     func sendPing(to peer: Peer) { pingCalls.append(peer) }
     func disconnect(from peer: Peer) { disconnectCalls.append(peer) }
     /// Runs when the view model rescans; stands in for the peers still nearby.
@@ -477,6 +479,146 @@ struct SearchViewModelTests {
         vm.invitationReceived(from: p)
 
         #expect(service.declineCallCount == 1)
+    }
+
+    @Test func invitationReceived_knownDevice_connectsWithoutAlert() {
+        // An older app version sends a plain request even to a known device.
+        let p = peer()
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: p)
+        let (vm, service) = makeVM(history: history)
+        vm.peerDiscovered(p)
+
+        vm.invitationReceived(from: p)
+
+        #expect(service.acceptCallCount == 1)
+        #expect(vm.peerStates[p] == .connected)
+        #expect(vm.pendingInvitationFrom == nil)
+    }
+
+    @Test func invitationReceived_onlyTheNameIsKnown_showsAlert() {
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: peer("🐟 Fish"))
+        let (vm, service) = makeVM(history: history)
+        let p = Peer(displayName: "🐟 Fish")
+
+        vm.invitationReceived(from: p)
+
+        #expect(service.acceptCallCount == 0)
+        #expect(vm.pendingInvitationFrom == p)
+    }
+
+    // MARK: - Tapping a known device
+
+    @Test func connect_marksTheRequestOnlyForAKnownDevice() {
+        let known = peer("🦊 Fox"), new = peer("🐬 Dolphin")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: known)
+        let (vm, service) = makeVM(history: history)
+        vm.peerDiscovered(known)
+        vm.peerDiscovered(new)
+
+        vm.connect(to: known)
+        vm.connect(to: new)
+
+        #expect(service.connectCalls.map(\.isReconnect) == [true, false])
+    }
+
+    @Test func connect_toAKnownDevice_showsNoToast() {
+        let p = peer()
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: p)
+        let (vm, _, toasts) = makeVMWithToast(history: history)
+        vm.peerDiscovered(p)
+
+        vm.connect(to: p)
+        vm.peerConnected(p)
+
+        #expect(vm.peerStates[p] == .connected)
+        #expect(toasts.shownIDs.isEmpty)
+    }
+
+    // MARK: - Cancelling a request
+
+    @Test func cancelConnect_whileWaiting_returnsToIdleAndTellsThePeer() {
+        let (vm, service) = makeVM()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.connect(to: p)
+
+        vm.cancelConnect(to: p)
+
+        #expect(vm.peerStates[p] == .idle)
+        #expect(service.cancelCalls == [p])
+        // The bubble works again straight away.
+        vm.connect(to: p)
+        #expect(vm.peerStates[p] == .connecting)
+    }
+
+    @Test func cancelConnect_onceConnected_doesNothing() {
+        let (vm, service) = makeVM()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.connect(to: p)
+        vm.peerConnected(p)
+
+        vm.cancelConnect(to: p)
+
+        #expect(vm.peerStates[p] == .connected)
+        #expect(service.cancelCalls.isEmpty)
+    }
+
+    @Test func cancelConnect_thenALateAnswer_staysDisconnected() {
+        let (vm, _) = makeVM()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.connect(to: p)
+        vm.cancelConnect(to: p)
+
+        vm.peerConnected(p)
+
+        #expect(vm.peerStates[p] == .idle)
+    }
+
+    @Test func cancelConnect_afterThePeerLeft_removesIt() {
+        let (vm, _) = makeVM()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.connect(to: p)
+        vm.peerLost(p)
+        #expect(vm.discoveredPeers == [p])
+
+        vm.cancelConnect(to: p)
+
+        #expect(vm.discoveredPeers.isEmpty)
+    }
+
+    @Test func invitationCancelled_closesTheAlertAndSaysSo() {
+        let (vm, service, toasts) = makeVMWithToast()
+        let p = peer()
+        vm.peerDiscovered(p)
+        vm.invitationReceived(from: p)
+
+        vm.invitationCancelled(by: p)
+
+        #expect(vm.pendingInvitationFrom == nil)
+        #expect(toasts.shownIDs == ["cancelledRequest"])
+        #expect(service.acceptCallCount == 0)
+        // The next request from the same device prompts again.
+        vm.invitationReceived(from: p)
+        #expect(vm.pendingInvitationFrom == p)
+    }
+
+    @Test func invitationCancelled_byAnotherDevice_keepsTheAlert() {
+        let (vm, _, toasts) = makeVMWithToast()
+        let first = peer("🦊 Fox"), second = peer("🐬 Dolphin")
+        vm.invitationReceived(from: first)
+        vm.invitationReceived(from: second)
+
+        vm.invitationCancelled(by: first)
+
+        #expect(vm.pendingInvitationFrom == second)
+        #expect(toasts.shownIDs.isEmpty)
     }
 
     // MARK: - reconnectInvitationReceived

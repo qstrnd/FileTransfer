@@ -13,6 +13,8 @@ protocol PeerSessionEvents: AnyObject {
     func invitationReceived(from peer: Peer)
     /// Called when a reconnect-flagged invitation arrives; should auto-accept if peer is in history.
     func reconnectInvitationReceived(from peer: Peer)
+    /// The sender withdrew an invitation that was still waiting for an answer.
+    func invitationCancelled(by peer: Peer)
     func messageReceived(_ message: TransferMessage)
     func mediaTransferStarted(transferID: String, totalCount: Int, from peer: Peer)
     func mediaItemReceived(
@@ -46,6 +48,7 @@ final class PeerSessionAdapter: NearbySessionServiceDelegate {
     func didDisconnect(peer: Peer)                  { events?.peerDisconnected(peer) }
     func didReceiveInvitation(from peer: Peer)      { events?.invitationReceived(from: peer) }
     func didReceiveReconnectInvitation(from peer: Peer) { events?.reconnectInvitationReceived(from: peer) }
+    func didCancelInvitation(from peer: Peer)       { events?.invitationCancelled(by: peer) }
     func didReceive(message: TransferMessage)       { events?.messageReceived(message) }
     func didReceivePing(from peer: Peer)            { events?.peerPinged(peer) }
     func didReceivePong(from peer: Peer)            { events?.peerPonged(peer) }

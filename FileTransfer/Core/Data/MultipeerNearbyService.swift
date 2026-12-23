@@ -10,6 +10,10 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "MPC")
     private static let serviceType = "ft-demo"
     nonisolated private static let discoveryKey: String = "deviceID"
+    /// Announces that this version understands `cancelContext`. Older versions
+    /// would take a cancellation for a second connection request, so they are
+    /// never sent one; their prompt times out as before.
+    nonisolated private static let cancelKey: String = "cancel"
 
     weak var delegate: (any NearbySessionServiceDelegate)?
 
@@ -22,6 +26,8 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     /// Per-peer sessions make each link independent: adding or removing one
     /// peer never touches the others.
     private var sessions: [String: MCSession] = [:]
+    /// Carriers of the last cancellation sent to each peer; see `cancelConnection`.
+    private var cancelSessions: [String: MCSession] = [:]
     private var advertiser: MCNearbyServiceAdvertiser?
     private var browser: MCNearbyServiceBrowser?
 
@@ -51,7 +57,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         let peerID = MCPeerID(displayName: displayName)
         myPeerID = peerID
 
-        let info = [Self.discoveryKey: deviceID.uuidString]
+        let info = [Self.discoveryKey: deviceID.uuidString, Self.cancelKey: "1"]
         let newAdvertiser = MCNearbyServiceAdvertiser(peer: peerID, discoveryInfo: info, serviceType: Self.serviceType)
         newAdvertiser.delegate = self
         newAdvertiser.startAdvertisingPeer()
@@ -70,6 +76,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         browser?.stopBrowsingForPeers()
         sessions.values.forEach { $0.disconnect() }
         sessions = [:]
+        cancelSessions = [:]
         advertiser = nil; browser = nil; retiredBrowser = nil; myPeerID = nil
         invitationHandlers.values.forEach { $0.respond(false, nil) }
         invitationHandlers = [:]
@@ -138,6 +145,31 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         browser.invitePeer(peerID, to: session, withContext: context, timeout: mcInvitationTimeout)
     }
 
+    /// There is no link to a peer that hasn't answered, and MPC can't recall an
+    /// invitation. An invitation is the only thing that reaches it, so the
+    /// cancellation travels as one, marked by its context.
+    func cancelConnection(to peer: Peer) {
+        MultipeerNearbyService.log.info("cancelConnection — \(peer.displayName, privacy: .public)")
+        // Forgotten first, so its late `.notConnected` isn't taken for an answer.
+        // If the peer accepted a moment ago, this also breaks that link.
+        sessions.removeValue(forKey: peer.id)?.disconnect()
+        guard let browser, let myPeerID, registry.understandsCancel(peer.id),
+              let peerID = registry.mcPeerID(for: peer.id) else { return }
+        // Never connects: the peer always refuses it. MPC needs it alive until then.
+        let session = MCSession(peer: myPeerID, securityIdentity: nil, encryptionPreference: .required)
+        cancelSessions[peer.id] = session
+        browser.invitePeer(peerID, to: session, withContext: Self.cancelContext, timeout: mcInvitationTimeout)
+    }
+
+    /// The inviting peer withdrew: refuses its pending invitation and reports
+    /// it, unless it was already answered.
+    private func invitationCancelled(by peer: Peer) {
+        pendingInviterIDs.removeValue(forKey: peer.id)
+        guard let pending = invitationHandlers.removeValue(forKey: peer.id) else { return }
+        pending.respond(false, nil)
+        delegate?.didCancelInvitation(from: peer)
+    }
+
     func sendPing(to peer: Peer) { sendControlBytes(Self.pingMagic, to: peer) }
 
     /// Gives the newly connected peer a fresh secret for uploading to this
@@ -198,6 +230,8 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     nonisolated private static let abandonMagic: [UInt8] = [0xFF, 0x61, 0x62]  // 'a','b'
     // Context byte sent with reconnect invitations so the receiver can auto-accept.
     nonisolated private static let reconnectContext = Data([0xFE, 0x52])        // 0xFE + 'R'
+    /// Context bytes of an invitation that withdraws the previous one.
+    nonisolated private static let cancelContext = Data([0xFE, 0x43])           // 0xFE + 'C'
 
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
         // One transferID per batch — hyphens stripped so "_" stays an unambiguous delimiter.
@@ -453,11 +487,17 @@ extension MultipeerNearbyService: MCNearbyServiceAdvertiserDelegate {
     nonisolated func advertiser(_ advertiser: MCNearbyServiceAdvertiser, didReceiveInvitationFromPeer peerID: MCPeerID, withContext context: Data?, invitationHandler: @escaping (Bool, MCSession?) -> Void) {
         let peer = registry.peer(for: peerID)
         let isReconnect = context == Self.reconnectContext
-        MultipeerNearbyService.log.info("didReceiveInvitation from \(peerID.displayName, privacy: .public) isReconnect=\(isReconnect)")
+        let isCancel = context == Self.cancelContext
+        MultipeerNearbyService.log.info("didReceiveInvitation from \(peerID.displayName, privacy: .public) isReconnect=\(isReconnect) isCancel=\(isCancel)")
         let handler = InvitationHandler(respond: invitationHandler)
         nonisolated(unsafe) let inviterID = peerID
         Task { @MainActor [weak self] in
             guard let self else { return handler.respond(false, nil) }
+            if isCancel {
+                handler.respond(false, nil)
+                invitationCancelled(by: peer)
+                return
+            }
             // A newer invite from the same peer supersedes the old one.
             invitationHandlers.updateValue(handler, forKey: peer.id)?.respond(false, nil)
             pendingInviterIDs[peer.id] = inviterID
@@ -480,7 +520,7 @@ extension MultipeerNearbyService: MCNearbyServiceBrowserDelegate {
     nonisolated func browser(_ browser: MCNearbyServiceBrowser, foundPeer peerID: MCPeerID, withDiscoveryInfo info: [String: String]?) {
         let deviceID = info?[MultipeerNearbyService.discoveryKey].flatMap(UUID.init(uuidString:))
         MultipeerNearbyService.log.info("foundPeer \(peerID.displayName, privacy: .public) deviceID=\(deviceID?.uuidString ?? "nil", privacy: .public)")
-        registry.peerFound(peerID, deviceID: deviceID)
+        registry.peerFound(peerID, deviceID: deviceID, understandsCancel: info?[MultipeerNearbyService.cancelKey] != nil)
         let peer = registry.peer(for: peerID)
         Task { @MainActor [weak self] in self?.delegate?.didDiscover(peer: peer) }
     }

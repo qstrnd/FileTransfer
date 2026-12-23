@@ -6,6 +6,8 @@ struct PeerCell: View {
     let peer: Peer
     let state: PeerConnectionState
     let onTap: () -> Void
+    /// Stops a connection request that is still waiting for an answer.
+    var onCancel: () -> Void = {}
     var size: CGFloat = 100
 
     // Both are driven by local state so they can fade independently
@@ -58,7 +60,7 @@ struct PeerCell: View {
                 }
                 .overlay(alignment: .topLeading) {
                     if state == .connected {
-                        disconnectBadge
+                        badge("minus", action: onTap)
                             .offset(x: -4, y: -4)
                             .transition(
                                 .scale(scale: 0.5).combined(with: .opacity)
@@ -76,6 +78,19 @@ struct PeerCell: View {
         }
         .buttonStyle(.plain)
         .disabled(state == .connecting)
+        // Outside the button: a disabled button's label takes no taps.
+        .overlay(alignment: .top) {
+            if state == .connecting {
+                badge("xmark", action: onCancel)
+                    .accessibilityLabel(Text("Cancel"))
+                    .frame(width: size, height: size, alignment: .topLeading)
+                    .offset(x: -4, y: -4)
+                    .transition(
+                        .scale(scale: 0.5).combined(with: .opacity)
+                        .animation(.spring(duration: 0.3))
+                    )
+            }
+        }
         .onChange(of: state) { old, new in
             switch new {
             case .rejected:
@@ -97,11 +112,12 @@ struct PeerCell: View {
         }
     }
 
-    // MARK: - Disconnect badge
+    // MARK: - Badge
 
-    private var disconnectBadge: some View {
-        Button(action: onTap) {
-            Image(systemName: "minus")
+    /// The small glass button at the bubble's corner: minus disconnects, × cancels.
+    private func badge(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.secondary)
                 .glassBubble(diameter: 28)
@@ -126,6 +142,7 @@ private struct SpinnerRing: View {
     let diameter: CGFloat
     private let lineWidth: CGFloat = 3
     @State private var rotation: Double = 0
+    @Environment(\.freezesMotion) private var freezesMotion
 
     var body: some View {
         Circle()
@@ -135,6 +152,7 @@ private struct SpinnerRing: View {
             .frame(width: diameter, height: diameter)
             .rotationEffect(.degrees(rotation - 90))
             .onAppear {
+                guard !freezesMotion else { return }
                 withAnimation(.linear(duration: 1.0).repeatForever(autoreverses: false)) {
                     rotation = 360
                 }

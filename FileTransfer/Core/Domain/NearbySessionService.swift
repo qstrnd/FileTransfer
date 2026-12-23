@@ -10,6 +10,8 @@ protocol NearbySessionServiceDelegate: AnyObject {
     /// Called instead of `didReceiveInvitation` when the sender flagged the invite as a reconnect.
     /// Implementations should auto-accept if the peer is in connection history.
     func didReceiveReconnectInvitation(from peer: Peer)
+    /// The sender withdrew an invitation that was still waiting for an answer.
+    func didCancelInvitation(from peer: Peer)
     func didReceive(message: TransferMessage)
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer)
     func didReceiveMediaItem(
@@ -33,6 +35,7 @@ protocol NearbySessionServiceDelegate: AnyObject {
 
 extension NearbySessionServiceDelegate {
     func didReceiveReconnectInvitation(from peer: Peer) {}
+    func didCancelInvitation(from peer: Peer) {}
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {}
     func didReceiveMediaItem(
         transferID: String, index: Int, totalCount: Int,
@@ -59,6 +62,8 @@ protocol NearbySessionService: AnyObject {
     func start(displayName: String, deviceID: UUID)
     func stop()
     func connect(to peer: Peer, isReconnect: Bool)
+    /// Withdraws an invitation `peer` hasn't answered yet and tells it so.
+    func cancelConnection(to peer: Peer)
     func disconnect(from peer: Peer)
     func send(text: String, to peer: Peer)
     /// `onItemCompleted` fires once per file with the item's terminal outcome —
@@ -80,6 +85,7 @@ protocol NearbySessionService: AnyObject {
 
 extension NearbySessionService {
     var isReceiving: Bool { false }
+    func cancelConnection(to peer: Peer) {}
     func disconnect(from peer: Peer) {}
     func refreshDiscovery() {}
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
