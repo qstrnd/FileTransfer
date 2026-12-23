@@ -10,6 +10,14 @@ extension TransferCurtainViewController {
         sheetView.addGestureRecognizer(pan)
     }
 
+    /// A pinned sheet can't be dragged, so a swipe on its header, nearly half of
+    /// the sheet on an iPhone in landscape, scrolls the list instead of doing
+    /// nothing.
+    func updateScrollArea() {
+        let area: UIView = isPinnedExpanded ? sheetView : collectionView
+        area.addGestureRecognizer(collectionView.panGestureRecognizer)
+    }
+
     @objc func handlePan(_ pan: UIPanGestureRecognizer) {
         let y = pan.location(in: view).y
         switch pan.state {

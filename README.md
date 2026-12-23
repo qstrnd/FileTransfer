@@ -17,7 +17,6 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Tap a bubble to ask that device to connect. It shows a connection request to accept or decline. A declined request shakes the bubble and shows a lock.
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All.
-- **Send to <device>** (in the ⋯ menu) goes back to the device you last sent something to: it connects to it if needed, then asks what to send (Text, Gallery, Files or Pasteboard) and sends only to that device. If the device isn't nearby, the app says so.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
 
@@ -54,7 +53,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Platforms and layout**
 - iPhone, iPad and Mac (Mac Catalyst).
-- Portrait and landscape. On iPad, Mac and wide screens the history stays open in its own column next to the devices.
+- Portrait and landscape. In landscape the history has its own column next to the devices: open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
 - Liquid Glass throughout: device bubbles, share buttons, Sent, Received and file type labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable. Photo and document previews have a lit glass rim.

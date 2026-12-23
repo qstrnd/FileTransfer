@@ -1,0 +1,145 @@
+import SnapshotTesting
+import SwiftUI
+import Testing
+import UIKit
+@testable import FileTransfer
+
+/// The device screen in landscape at the size, safe area and size classes of
+/// the smallest, a regular and the largest iPhone, and a closed iPhone Duo. One
+/// pinned simulator covers them all: the screen is laid out at that size and
+/// scaled down to fit clear of the simulator's own safe area. The size classes matter because only the
+/// largest iPhones are regular width.
+@MainActor
+@Suite(
+    .serialized,
+    .exclusiveScreen,
+    .enabled(if: SnapshotDevice.isPinned, "Snapshots run only on the \(SnapshotDevice.name) simulator"),
+    .snapshots(record: SnapshotDevice.recordMode)
+)
+struct LandscapeSnapshotTests {
+    enum Phone: String, CaseIterable, Sendable {
+        case se, pro, proMax
+        /// iPhone Duo's outer screen turned sideways.
+        case duoClosed
+
+        var size: CGSize {
+            switch self {
+            case .se:     CGSize(width: 667, height: 375)
+            case .pro:    CGSize(width: 874, height: 402)
+            case .proMax: CGSize(width: 956, height: 440)
+            case .duoClosed: CGSize(width: 678, height: 466)
+            }
+        }
+
+        var safeArea: UIEdgeInsets {
+            switch self {
+            case .se:           .zero
+            case .pro, .proMax: UIEdgeInsets(top: 0, left: 62, bottom: 21, right: 62)
+            case .duoClosed:    UIEdgeInsets(top: 0, left: 84, bottom: 34, right: 0)
+            }
+        }
+
+        var widthClass: UIUserInterfaceSizeClass { self == .proMax ? .regular : .compact }
+    }
+
+    @Test(arguments: Phone.allCases)
+    func connected(_ phone: Phone) async throws {
+        try await assertScreen(phone, peerCount: 4, showsAd: false, named: phone.rawValue)
+    }
+
+    /// Few and many peers, above the ad: as many as possible show at once,
+    /// centred in the space that is left.
+    @Test(arguments: Phone.allCases, [1, 2, 3, 5, 6, 7, 8, 10])
+    func peers(_ phone: Phone, count: Int) async throws {
+        try await assertScreen(phone, peerCount: count, showsAd: true, named: "\(phone.rawValue)-\(count)-ad")
+    }
+
+    /// Items shared from another app: devices stay in reach above the card,
+    /// with the ad below it.
+    @Test(arguments: Phone.allCases)
+    func sharedItems(_ phone: Phone) async throws {
+        try await assertScreen(phone, scenario: .sharedItems, peerCount: 4, showsAd: true, named: "\(phone.rawValue)-shared-ad")
+    }
+
+    private func assertScreen(
+        _ phone: Phone, scenario: AppScenario.ID = .connected, peerCount: Int, showsAd: Bool, named name: String
+    ) async throws {
+        let scene = try #require(
+            UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first,
+            "The test host has no window scene"
+        )
+        UIView.setAnimationsEnabled(false)
+        defer { UIView.setAnimationsEnabled(true) }
+        let coordinator = AppCoordinator(scenario: AppScenario(id: scenario, language: "en"))
+        let viewModel = try #require(coordinator.searchViewModel)
+        let adBanner = AdBannerViewModel(gate: FixedAdGate(adFree: !showsAd))
+        let screen = UIHostingController(rootView: Screen(viewModel: viewModel, adBanner: adBanner))
+        screen.additionalSafeAreaInsets = phone.safeArea
+        screen.traitOverrides.horizontalSizeClass = phone.widthClass
+        screen.traitOverrides.verticalSizeClass = .compact
+        let window = UIWindow(windowScene: scene)
+        window.overrideUserInterfaceStyle = .light
+        let container = UIViewController()
+        window.rootViewController = container
+        container.addChild(screen)
+        container.view.addSubview(screen.view)
+        screen.view.bounds = CGRect(origin: .zero, size: phone.size)
+        screen.view.center = CGPoint(x: window.bounds.midX, y: window.bounds.midY)
+        let scale = window.bounds.width / phone.size.width
+        screen.view.transform = CGAffineTransform(scaleX: scale, y: scale)
+        screen.didMove(toParent: container)
+        window.makeKeyAndVisible()
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+        }
+
+        // Counted polls, not a clock (see ScreenSnapshotTests).
+        for _ in 0..<300 where !(coordinator.scenarioWorld?.isSettled ?? true) {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        let devices = try #require(coordinator.scenarioWorld?.service.delegate)
+        for peer in viewModel.discoveredPeers.dropFirst(peerCount) {
+            viewModel.disconnect(from: peer)
+            devices.didLose(peer: peer)
+        }
+        for index in viewModel.discoveredPeers.count..<max(peerCount, viewModel.discoveredPeers.count) {
+            devices.didDiscover(peer: Peer(displayName: "🐢 Extra Turtle \(index)"))
+        }
+        for _ in 0..<100 { try? await Task.sleep(for: .milliseconds(20)) }
+
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.preferredRange = .standard
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: phone.size, format: format).image { _ in
+            screen.view.drawHierarchy(in: CGRect(origin: .zero, size: phone.size), afterScreenUpdates: true)
+        }
+        assertSnapshot(
+            of: image,
+            as: .image(precision: 0.995, perceptualPrecision: 0.98),
+            named: name,
+            testName: "landscape"
+        )
+    }
+}
+
+private struct Screen: View {
+    let viewModel: SearchViewModel
+    let adBanner: AdBannerViewModel
+    @Namespace private var hero
+
+    var body: some View {
+        SearchView(viewModel: viewModel, namespace: hero, adBanner: adBanner)
+            .environment(\.freezesMotion, true)
+    }
+}
+
+private struct FixedAdGate: AdRemovalGate {
+    let adFree: Bool
+    func isAdFree() async -> Bool { adFree }
+    func displayPrice() async -> String? { "$1.99" }
+    func purchase() async throws(AdRemovalError) -> Bool { false }
+    func restore() async -> Bool { false }
+    func entitlementUpdates() -> AsyncStream<Bool> { AsyncStream { $0.finish() } }
+}

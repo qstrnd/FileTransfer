@@ -317,6 +317,8 @@ extension TransferCurtainViewController {
         disabledBanner.isHidden = true
         sheetView.addSubview(disabledBanner)
 
+        let sheetTop = sheetView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: topMargin)
+        sheetTopConstraint = sheetTop
         NSLayoutConstraint.activate([
             // Scrim — full screen
             scrimView.topAnchor.constraint(equalTo: view.topAnchor),
@@ -325,7 +327,7 @@ extension TransferCurtainViewController {
             scrimView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
 
             // Sheet — below status bar, extends to screen bottom
-            sheetView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            sheetTop,
             sheetView.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
 

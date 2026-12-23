@@ -46,10 +46,16 @@ final class TransferCurtainViewController: UIViewController {
         didSet {
             guard isPinnedExpanded != oldValue else { return }
             grabPill.isHidden = isPinnedExpanded
+            updateScrollArea()
             computeDetents()
             setOffset(isPinnedExpanded ? expandedOffset : collapsedOffset, animated: false)
         }
     }
+    /// Space between the safe area's top and the fully open sheet.
+    var topMargin: CGFloat = 0 {
+        didSet { sheetTopConstraint?.constant = topMargin }
+    }
+    var sheetTopConstraint: NSLayoutConstraint?
     var expandedOffset: CGFloat = 0
     /// Lowest detent: only the actions and the history header show. Equals
     /// `collapsedOffset` when collapsed shows no history row.
@@ -184,7 +190,9 @@ final class TransferCurtainViewController: UIViewController {
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         let sb = view.safeAreaInsets.bottom
-        collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: sb + 20, right: 0)
+        // At least the history header's height: the list grows by that much
+        // once it scrolls, and would otherwise spring back from its last rows.
+        collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: max(sb + 20, historyHeaderHeight), right: 0)
         computeDetents()
     }
 
