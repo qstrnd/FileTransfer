@@ -1,6 +1,22 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+/// Who the content chosen in an open picker goes to.
+private enum SendDestination: Identifiable {
+    case everyConnected
+    /// Opened from "Send to <last device>".
+    case only(Peer)
+
+    var target: Peer? {
+        switch self {
+        case .everyConnected: nil
+        case .only(let peer): peer
+        }
+    }
+
+    var id: String { target?.id ?? "" }
+}
+
 struct SearchView: View {
     var viewModel: SearchViewModel
     var namespace: Namespace.ID
@@ -9,13 +25,14 @@ struct SearchView: View {
 
     @State private var showRings = false
     @State private var showText = false
-    @State private var showFilePicker = false
-    @State private var showTextShare = false
-    @State private var showMediaPicker = false
+    /// Each picker is open while it has a destination. The destination comes
+    /// with the presentation instead of from separate state: a sheet's closures
+    /// can hold an old copy of the view, and a target lost that way would send
+    /// to every connected device.
+    @State private var filePicker: SendDestination?
+    @State private var textShare: SendDestination?
+    @State private var mediaPicker: SendDestination?
     @State private var showContactPicker = false
-    /// The only device the open picker sends to, when it was opened from
-    /// "Send to <last device>". Nil (every connected device) otherwise.
-    @State private var quickSendTarget: Peer?
     @State private var didBackground = false
     @State private var isDropTargeted = false
     /// Height of screen bottom the collapsed portrait curtain covers, ad banner
@@ -168,33 +185,33 @@ struct SearchView: View {
             isInteractive: true,
             hideDelay: 0.2
         ))
-        .sheet(isPresented: $showTextShare, onDismiss: { quickSendTarget = nil }) {
+        .sheet(item: $textShare) { destination in
             TextShareView(
-                onSend: { [quickSendTarget] text in
+                onSend: { text in
                     HapticFeedbackService.shared.light()
-                    viewModel.sendText(text, to: quickSendTarget)
-                    showTextShare = false
+                    viewModel.sendText(text, to: destination.target)
+                    textShare = nil
                 },
-                onCancel: { showTextShare = false },
+                onCancel: { textShare = nil },
                 hasConnections: !viewModel.connectedPeers.isEmpty
             )
         }
-        .fullScreenCover(isPresented: $showMediaPicker, onDismiss: { quickSendTarget = nil }) {
+        .fullScreenCover(item: $mediaPicker) { destination in
             MediaPickerView(
-                onComplete: { [quickSendTarget] items in
-                    showMediaPicker = false
-                    viewModel.sendMedia(items, to: quickSendTarget)
+                onComplete: { items in
+                    mediaPicker = nil
+                    viewModel.sendMedia(items, to: destination.target)
                 },
-                onCancel: { showMediaPicker = false }
+                onCancel: { mediaPicker = nil }
             )
         }
-        .fullScreenCover(isPresented: $showFilePicker, onDismiss: { quickSendTarget = nil }) {
+        .fullScreenCover(item: $filePicker) { destination in
             FilePickerView(
-                onComplete: { [quickSendTarget] urls in
-                    showFilePicker = false
-                    viewModel.sendFiles(urls, to: quickSendTarget)
+                onComplete: { urls in
+                    filePicker = nil
+                    viewModel.sendFiles(urls, to: destination.target)
                 },
-                onCancel: { showFilePicker = false }
+                onCancel: { filePicker = nil }
             )
         }
         .fullScreenCover(isPresented: $showContactPicker) {
@@ -281,12 +298,6 @@ struct SearchView: View {
         return String(localized: "Send to \(name)", comment: "Sends to the device something was last sent to; followed by its emoji and name")
     }
 
-    /// Opens a picker whose result goes only to `peer`.
-    private func startQuickSend(to peer: Peer, open: () -> Void) {
-        quickSendTarget = peer
-        open()
-    }
-
     // MARK: - Menu
 
     private var menuButton: some View { menuButton(insetFromCorner: true) }
@@ -312,9 +323,9 @@ struct SearchView: View {
             titleVisibility: .visible,
             presenting: viewModel.quickSendPeer
         ) { peer in
-            Button("Text") { startQuickSend(to: peer) { showTextShare = true } }
-            Button("Gallery") { startQuickSend(to: peer) { showMediaPicker = true } }
-            Button("Files") { startQuickSend(to: peer) { showFilePicker = true } }
+            Button("Text") { textShare = .only(peer) }
+            Button("Gallery") { mediaPicker = .only(peer) }
+            Button("Files") { filePicker = .only(peer) }
             Button("Pasteboard") { viewModel.beginPasteboardShare(to: peer) }
             Button("Cancel", role: .cancel) {}
         }
@@ -500,9 +511,9 @@ struct SearchView: View {
         TransferCurtainView(
             viewModel: viewModel,
             maxSheetWidth: maxSheetWidth,
-            onShareText:       tapShare { showTextShare = true },
-            onSharePhoto:      tapShare { showMediaPicker = true },
-            onShareFile:       tapShare { showFilePicker = true },
+            onShareText:       tapShare { textShare = .everyConnected },
+            onSharePhoto:      tapShare { mediaPicker = .everyConnected },
+            onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },
             onSharePasteboard: tapShare { viewModel.beginPasteboardShare() },
             topAccessory: adBanner.map { AnyView(AdBannerView(viewModel: $0)) },
@@ -517,9 +528,9 @@ struct SearchView: View {
             viewModel: viewModel,
             disableScrim: true,
             pinnedExpanded: pinnedExpanded,
-            onShareText:       tapShare { showTextShare = true },
-            onSharePhoto:      tapShare { showMediaPicker = true },
-            onShareFile:       tapShare { showFilePicker = true },
+            onShareText:       tapShare { textShare = .everyConnected },
+            onSharePhoto:      tapShare { mediaPicker = .everyConnected },
+            onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },
             onSharePasteboard: tapShare { viewModel.beginPasteboardShare() }
         )
