@@ -8,6 +8,9 @@ struct ConnectionRecord: Codable, Equatable, Sendable {
     /// Display name at the time of the last connection; stored for human-readable lookup.
     let displayName: String
     let lastConnected: Date
+    /// When this device last sent something to it; nil if it never has.
+    /// Optional so records saved before it existed still decode.
+    var lastSent: Date? = nil
 }
 
 // MARK: - Protocol
@@ -27,10 +30,37 @@ extension ConnectionHistoryStore {
     /// a record for this device already exists.
     func record(peer: Peer, connectedAt: Date = .now) {
         guard let id = peer.deviceID else { return }
+        let previous = allRecords().first { $0.deviceID == id }
         record(ConnectionRecord(
             deviceID: id,
             displayName: peer.displayName,
-            lastConnected: connectedAt
+            lastConnected: connectedAt,
+            lastSent: previous?.lastSent
         ))
+    }
+
+    /// Notes that something was sent to `peers` at `date`, so the most recent
+    /// recipient can be offered for a quick resend. Peers without a device ID
+    /// (legacy apps) can't be found again and are skipped.
+    func recordSend(to peers: [Peer], at date: Date = .now) {
+        let existing = allRecords()
+        for peer in peers {
+            guard let id = peer.deviceID else { continue }
+            let previous = existing.first { $0.deviceID == id }
+            record(ConnectionRecord(
+                deviceID: id,
+                displayName: peer.displayName,
+                lastConnected: previous?.lastConnected ?? date,
+                lastSent: date
+            ))
+        }
+    }
+
+    /// The device something was most recently sent to. When one send went to
+    /// several devices, the one connected most recently wins.
+    func lastSendRecord() -> ConnectionRecord? {
+        allRecords()
+            .filter { $0.lastSent != nil }
+            .max { ($0.lastSent!, $0.lastConnected) < ($1.lastSent!, $1.lastConnected) }
     }
 }

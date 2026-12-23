@@ -5,6 +5,9 @@ import UIKit
 /// `ReceivedTransferAlert` chrome (header, history-retention notice, button
 /// style) so it matches the media / file / contact alerts, with a selectable
 /// message body and Copy / Close actions.
+///
+/// A message that is a single web URL is shown as a link, with Open in
+/// Browser, Copy and Share. Nothing opens until the user taps Open.
 struct ReceivedTextAlert: View {
     let message: TransferMessage?
     let onDismiss: () -> Void
@@ -13,27 +16,56 @@ struct ReceivedTextAlert: View {
     /// window so it isn't torn down along with this alert's window — see
     /// `CopiedToast` and its `PinnedWindow` in `SearchView`.
     let onCopied: () -> Void
+    /// Opens a received link. Called only from the Open button.
+    var onOpenLink: (URL) -> Void = { _ in }
+    var onShareLink: (URL) -> Void = { _ in }
 
     var body: some View {
         ReceivedTransferAlert(
             transfer: message,
             senderName: { $0.senderName },
-            subtitle: { _ in String(localized: "sent you a message") },
+            subtitle: { message in
+                message.link == nil
+                    ? String(localized: "sent you a message")
+                    : String(localized: "sent you a link")
+            },
             content: { message in
-                // UITextView-backed view for reliable text selection.
-                // isScrollEnabled=false lets UITextView report true content height
-                // so the card sizes dynamically. SwiftUI ScrollView handles overflow.
-                ScrollView {
-                    SelectableTextView(text: message.text)
-                        .padding(.horizontal, 4)
+                if let link = message.link {
+                    LinkPreviewRow(url: link)
+                        .padding(16)
+                } else {
+                    // UITextView-backed view for reliable text selection.
+                    // isScrollEnabled=false lets UITextView report true content height
+                    // so the card sizes dynamically. SwiftUI ScrollView handles overflow.
+                    ScrollView {
+                        SelectableTextView(text: message.text)
+                            .padding(.horizontal, 4)
+                    }
+                    .frame(maxHeight: 320)
                 }
-                .frame(maxHeight: 320)
             },
             actionRows: { message in
-                [
-                    [ReceivedAlertAction(title: String(localized: "Copy")) { copyAndDismiss(message.text) }],
-                    [ReceivedAlertAction(title: String(localized: "Close")) { onDismiss() }],
-                ]
+                if let link = message.link {
+                    [
+                        [ReceivedAlertAction(title: String(localized: "Open in Browser")) {
+                            onOpenLink(link)
+                            onDismiss()
+                        }],
+                        [
+                            ReceivedAlertAction(title: String(localized: "Copy")) { copyAndDismiss(link.absoluteString) },
+                            ReceivedAlertAction(title: String(localized: "Share")) {
+                                onShareLink(link)
+                                onDismiss()
+                            },
+                        ],
+                        [ReceivedAlertAction(title: String(localized: "Close")) { onDismiss() }],
+                    ]
+                } else {
+                    [
+                        [ReceivedAlertAction(title: String(localized: "Copy")) { copyAndDismiss(message.text) }],
+                        [ReceivedAlertAction(title: String(localized: "Close")) { onDismiss() }],
+                    ]
+                }
             }
         )
     }
@@ -88,6 +120,17 @@ private struct SelectableTextView: UIViewRepresentable {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedTextAlert(
             message: TransferMessage(senderName: "🦒 Cunning Giraffe", text: "Hey, on my way! Should be there in about 10 minutes. See you soon 👋"),
+            onDismiss: {},
+            onCopied: {}
+        )
+    }
+}
+
+#Preview("Link") {
+    ZStack {
+        Color(.systemGroupedBackground).ignoresSafeArea()
+        ReceivedTextAlert(
+            message: TransferMessage(senderName: "🦊 Clever Fox", text: "https://www.apple.com/iphone/"),
             onDismiss: {},
             onCopied: {}
         )
