@@ -41,7 +41,7 @@ struct LandscapeSnapshotTests {
 
     /// Few and many peers, above the ad: as many as possible show at once,
     /// centred in the space that is left.
-    @Test(arguments: Phone.allCases, [1, 2, 3, 6, 9])
+    @Test(arguments: Phone.allCases, [1, 2, 3, 5, 6, 7, 8, 10])
     func peers(_ phone: Phone, count: Int) async throws {
         try await assertScreen(phone, peerCount: count, showsAd: true, named: "\(phone.rawValue)-\(count)-ad")
     }

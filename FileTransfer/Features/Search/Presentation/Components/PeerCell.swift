@@ -71,6 +71,7 @@ struct PeerCell: View {
                     .font(.system(size: 14))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.8)
             }
         }
         .buttonStyle(.plain)

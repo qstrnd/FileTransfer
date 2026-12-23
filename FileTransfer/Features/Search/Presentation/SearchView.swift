@@ -41,17 +41,18 @@ struct SearchView: View {
     /// Bottom of the portrait hero (circle and name), from the top of the
     /// safe area. Peers start just below it and scroll up behind it.
     @State private var portraitHeroBottom: CGFloat = 255
+    /// The same as `portraitCurtainCover`, for Duo's landscape curtain.
+    @State private var landscapeCurtainCover: CGFloat = 208
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-    @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     var body: some View {
         GeometryReader { geo in
             let isLandscape = geo.size.width > geo.size.height
             let isIPad = horizontalSizeClass == .regular
             let landscapeStyle = LandscapeStyle(
+                isPhone: UIDevice.current.userInterfaceIdiom == .phone,
                 isRegularWidth: isIPad,
-                isCompactHeight: verticalSizeClass == .compact,
                 screenSize: CGSize(
                     width: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
                     height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
@@ -70,10 +71,12 @@ struct SearchView: View {
                                 curtainPanelWidth: curtainPanelWidth,
                                 curtainRightMargin: curtainRightMargin,
                                 style: landscapeStyle,
+                                sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing),
                                 safeAreaBottom: geo.safeAreaInsets.bottom)
             } else {
                 portraitLayout(maxSheetWidth: portraitMaxSheetWidth,
-                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing))
+                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing),
+                               safeAreaBottom: geo.safeAreaInsets.bottom)
             }
         }
         .background(ToastHost())
@@ -343,10 +346,15 @@ struct SearchView: View {
         trailingInset >= 44 ? trailingInset : 0
     }
 
-    /// Top of the ⋯ button in a side column: just below the status items
-    /// (time, Wi-Fi) the system draws at the top of that column. Measured on
-    /// iPhone Duo's outer screen, where they end about 150 pt down.
-    private static let sideColumnMenuTop: CGFloat = 164
+    /// The ⋯ button in a side column: at its bottom, within the thumb's reach
+    /// and clear of the time and Wi-Fi the system draws at its top.
+    private func sideColumnMenuButton(width: CGFloat) -> some View {
+        menuButton(insetFromCorner: false)
+            .frame(width: width)
+            .padding(.bottom, 16)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            .offset(x: width)
+    }
 
     /// The ⋯ button in portrait: in the side column when there is one, so it
     /// sits at the screen edge instead of over the hero's rings; otherwise in
@@ -354,10 +362,7 @@ struct SearchView: View {
     @ViewBuilder
     private func portraitMenuButton(sideColumnWidth: CGFloat) -> some View {
         if sideColumnWidth > 0 {
-            menuButton(insetFromCorner: false)
-                .frame(width: sideColumnWidth)
-                .padding(.top, Self.sideColumnMenuTop)
-                .offset(x: sideColumnWidth)
+            sideColumnMenuButton(width: sideColumnWidth)
         } else {
             menuButton
         }
@@ -391,7 +396,7 @@ struct SearchView: View {
 
     nonisolated private static let portraitSpace = "searchPortrait"
 
-    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat) -> some View {
+    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat, safeAreaBottom: CGFloat) -> some View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
@@ -404,10 +409,12 @@ struct SearchView: View {
                         .padding(.top, portraitHeroBottom)
                         .padding(.bottom, portraitCurtainCover)
                 } else {
-                    SearchPeerGrid(
+                    FittedPeerGrid(
                         viewModel: viewModel,
-                        topPadding: portraitHeroBottom + 24,
-                        bottomInset: portraitCurtainCover + 16,
+                        // The cover counts from the screen's edge, the grid
+                        // ends at the safe area.
+                        bottomInset: portraitCurtainCover - safeAreaBottom + 12,
+                        topInset: portraitHeroBottom + 20,
                         fadeUnderHeroBottom: portraitHeroBottom
                     )
                     .transition(.opacity)
@@ -420,7 +427,7 @@ struct SearchView: View {
             // depend on the peer list.
             VStack(spacing: 0) {
                 SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
-                    .padding(.top, 60)
+                    .padding(.top, 36)
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .named(Self.portraitSpace)).maxY
                     } action: { portraitHeroBottom = $0 }
@@ -438,35 +445,33 @@ struct SearchView: View {
     ///
     /// See `LandscapeStyle` for how the two columns are used on each device.
     ///
-    /// Either way the ⋯ menu sits at the top-trailing corner of the left
-    /// column: free space the curtain can never cover, even when expanded.
+    /// The ⋯ menu sits where the curtain can never cover it, even when
+    /// expanded: at the top-trailing corner of the left column, or on Duo in
+    /// the side column with the system's items.
     private func landscapeLayout(leftWidth: CGFloat,
                                  curtainPanelWidth: CGFloat,
                                  curtainRightMargin: CGFloat,
                                  style: LandscapeStyle,
+                                 sideColumnWidth: CGFloat,
                                  safeAreaBottom: CGFloat) -> some View {
-        ZStack(alignment: .leading) {
+        // Ordinary iPhones have side insets in landscape too, for the camera;
+        // only Duo keeps system items there.
+        let menuInSideColumn = style == .heroOverCurtain && sideColumnWidth > 0
+        return ZStack(alignment: .leading) {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
-            Group {
-                if style == .phone {
-                    phoneLandscapePeers(safeAreaBottom: safeAreaBottom)
-                } else {
-                    landscapePeers(heroOnTop: style == .wide)
-                }
-            }
-            .frame(width: leftWidth)
+            landscapePeers(style: style, safeAreaBottom: safeAreaBottom)
+                .frame(width: leftWidth)
         }
         .overlay(alignment: .trailing) {
             ZStack {
                 if style == .heroOverCurtain {
                     // Hero centred vertically between the top edge and the curtain peek.
-                    // VStack distributes space: Spacer / hero / Spacer / 208pt peek reserve.
                     VStack(spacing: 0) {
                         Spacer()
                         SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
                         Spacer()
-                        Color.clear.frame(height: 208)
+                        Color.clear.frame(height: landscapeCurtainCover)
                     }
                 }
 
@@ -484,62 +489,34 @@ struct SearchView: View {
                     menuButton(insetFromCorner: false)
                         .padding(.top, LandscapeStyle.phoneTopMargin)
                         .padding(.trailing, 14)
-                } else {
+                } else if !menuInSideColumn {
                     menuButton
                 }
             }
             .frame(width: leftWidth, alignment: .trailing)
         }
-    }
-
-    private func landscapePeers(heroOnTop: Bool) -> some View {
-        VStack(spacing: 0) {
-            if heroOnTop {
-                SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
-                    .padding(.top, 48)
-                    .zIndex(1)
-            }
-            ZStack {
-                if viewModel.discoveredPeers.isEmpty {
-                    emptyStateContent()
-                } else {
-                    SearchPeerGrid(viewModel: viewModel, bottomInset: adBanner == nil ? 40 : 16)
-                        .transition(.opacity)
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
-
-            // The curtain owns the right column in landscape, so the
-            // banner sits under the peers, where nothing ever covers it.
-            if let adBanner {
-                AdBannerView(viewModel: adBanner)
-                    .frame(maxWidth: 520)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
-            }
+        .overlay(alignment: .trailing) {
+            if menuInSideColumn { sideColumnMenuButton(width: sideColumnWidth) }
         }
     }
 
-    /// An iPhone in landscape is low, so the hero shrinks into a bar level with
-    /// the ⋯ button and the peers get everything below it.
-    private func phoneLandscapePeers(safeAreaBottom: CGFloat) -> some View {
+    /// The left column: the hero (unless it's above the curtain), the peers,
+    /// and the ad. The curtain owns the right column, so nothing ever covers
+    /// the ad here.
+    private func landscapePeers(style: LandscapeStyle, safeAreaBottom: CGFloat) -> some View {
         // The home indicator's inset is already a margin, so none is added to it.
         let bottomMargin = max(12, safeAreaBottom)
         let showsAd = adBanner?.showsBanner == true
         return VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings, compact: true)
-                Text(viewModel.name)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+            switch style {
+            case .wide:
+                SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
+                    .padding(.top, 48)
+            case .phone:
+                phoneHeroBar
+            case .heroOverCurtain:
+                EmptyView()
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, 16)
-            // Clear of the ⋯ button at the other end of the bar.
-            .padding(.trailing, 72)
-            .padding(.top, LandscapeStyle.phoneTopMargin)
 
             ZStack {
                 if viewModel.discoveredPeers.isEmpty {
@@ -558,11 +535,29 @@ struct SearchView: View {
         .overlay(alignment: .bottom) {
             if let adBanner {
                 AdBannerView(viewModel: adBanner)
+                    .frame(maxWidth: 520)
                     .padding(.horizontal, 16)
                     .padding(.bottom, bottomMargin)
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
+    }
+
+    /// An iPhone in landscape is low, so the hero shrinks into a bar level with
+    /// the ⋯ button and the peers get everything below it.
+    private var phoneHeroBar: some View {
+        HStack(spacing: 10) {
+            SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings, compact: true)
+            Text(viewModel.name)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.leading, 16)
+        // Clear of the ⋯ button at the other end of the bar.
+        .padding(.trailing, 72)
+        .padding(.top, LandscapeStyle.phoneTopMargin)
     }
 
     /// Wraps a share-button action with a light tap haptic — every curtain
@@ -597,7 +592,8 @@ struct SearchView: View {
             onSharePhoto:      tapShare { mediaPicker = .everyConnected },
             onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },
-            onSharePasteboard: tapShare { viewModel.beginPasteboardShare() }
+            onSharePasteboard: tapShare { viewModel.beginPasteboardShare() },
+            onCoveredHeightChange: { landscapeCurtainCover = $0 }
         )
     }
 }
