@@ -314,7 +314,7 @@ struct SearchView: View {
         SettingsMenu(
             viewModel: viewModel.settings,
             onEditProfile: { viewModel.goBack() },
-            lastRecipientName: viewModel.lastRecipientName,
+            lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
             insetFromCorner: insetFromCorner
