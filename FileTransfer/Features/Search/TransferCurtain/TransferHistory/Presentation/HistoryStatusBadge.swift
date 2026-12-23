@@ -55,7 +55,8 @@ final class HistoryStatusBadge: UIView {
         stack.spacing = 4
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
-        glassView.contentView.addSubview(stack)
+        // Above the glass, not in its content view (see `FileTypeLabel`).
+        addSubview(stack)
         contentStack = stack
 
         NSLayoutConstraint.activate([

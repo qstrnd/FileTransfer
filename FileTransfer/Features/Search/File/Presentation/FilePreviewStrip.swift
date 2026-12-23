@@ -53,7 +53,7 @@ final class FilePreviewStripUIView: UIView {
     // MARK: - Single-file layout (wide card + filename label)
 
     private func setupSingle(_ file: ReceivedFile) {
-        let card = DocumentCardView(url: file.url, index: 0, cornerRadius: 10)
+        let card = DocumentCardView(url: file.url, index: 0, cornerRadius: 16)
         cards.append(card)
 
         let nameLabel = makeNameLabel(file.name)
@@ -111,7 +111,7 @@ final class FilePreviewStripUIView: UIView {
         ])
 
         for (idx, file) in files.enumerated() {
-            let card = DocumentCardView(url: file.url, index: idx, cornerRadius: 8)
+            let card = DocumentCardView(url: file.url, index: idx, cornerRadius: 14)
             card.widthAnchor.constraint(equalToConstant: Self.cardSize).isActive = true
             cards.append(card)
             stack.addArrangedSubview(card)

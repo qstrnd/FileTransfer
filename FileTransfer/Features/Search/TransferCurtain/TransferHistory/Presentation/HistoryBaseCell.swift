@@ -113,9 +113,10 @@ class HistoryBaseCell: UICollectionViewCell {
         // Added after content → rendered on top.
         let rightColumn = UIView()
         rightColumn.translatesAutoresizingMaskIntoConstraints = false
-        timeLabelPill.contentView.addSubview(timeLabel)
         rightColumn.addSubview(statusBadge)
         rightColumn.addSubview(timeLabelPill)
+        // Above the glass, not in its content view (see `FileTypeLabel`).
+        rightColumn.addSubview(timeLabel)
 
         contentView.addSubview(avatarContainer)
         contentView.addSubview(rightColumn)

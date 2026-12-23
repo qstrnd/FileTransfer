@@ -48,6 +48,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     private static let scrollTrailingInset: CGFloat = 106
     private static let itemSpacing:      CGFloat = 4
     private static let edgeFadeWidth: CGFloat = 32
+    private static let itemCornerRadius: CGFloat = 14
 
     /// Called when an item is tapped. Argument is the index within `record.attachmentURLs`.
     var onItemTap: ((Int) -> Void)?
@@ -133,7 +134,7 @@ final class HistoryMultiItemCell: HistoryBaseCell {
                                       options: .transitionCrossDissolve) { iv.image = img }
                 })
             case .document:
-                let card = DocumentCardView(url: url, index: idx)
+                let card = DocumentCardView(url: url, index: idx, cornerRadius: Self.itemCornerRadius)
                 card.onTap = { [weak self] i in self?.onItemTap?(i) }
                 documentCards.append(card)
                 itemView = card
@@ -171,7 +172,8 @@ final class HistoryMultiItemCell: HistoryBaseCell {
     private func makeShowAllTile(hiddenCount: Int, firstHiddenIndex: Int) -> UIView {
         let tile = UIControl()
         tile.backgroundColor = .secondarySystemFill
-        tile.layer.cornerRadius = 6
+        tile.layer.cornerRadius = Self.itemCornerRadius
+        tile.layer.cornerCurve = .continuous
         tile.tag = firstHiddenIndex
         tile.translatesAutoresizingMaskIntoConstraints = false
         tile.accessibilityLabel = String(localized: "Show all, \(hiddenCount) more")
@@ -311,12 +313,14 @@ final class HistoryMultiItemCell: HistoryBaseCell {
         iv.contentMode = .scaleAspectFill
         iv.clipsToBounds = true
         iv.backgroundColor = .secondarySystemFill
-        iv.layer.cornerRadius = 6
+        iv.layer.cornerRadius = Self.itemCornerRadius
+        iv.layer.cornerCurve = .continuous
         iv.translatesAutoresizingMaskIntoConstraints = false
         iv.isUserInteractionEnabled = true
         iv.tag = index
         iv.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(didTapPhoto(_:))))
         addVeil(to: iv)
+        PreviewRimView.cover(iv, cornerRadius: Self.itemCornerRadius)
         return (iv, iv)
     }
 
