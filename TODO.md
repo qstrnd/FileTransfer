@@ -17,12 +17,15 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 ## Needs real devices
 
 - **Cancel, Retry and background transfers** (roadmap items 2 and 3): shipped with unit tests only, never run on two devices. Follow [docs/testing/cancel-retry-background.md](docs/testing/cancel-retry-background.md), on real iPhones for the background tests.
+- **Share extension** (roadmap item 4): checked in the simulator up to the card in the app, never sent to another device. On a real iPhone, share from Photos (photos and a video), Files (a PDF), Safari (a link) and Notes (selected text, which should arrive as a text message, not an .rtf file), select a device and tap Send; confirm the receiver gets the original names and that the App Group folder is empty afterwards. Also check that the extension opens the app (it does so through the responder chain, which isn't public API; if it stops working, the items wait and the app offers them the next time it comes to the front). On Mac, check that FileTransfer appears in the Share menu and that sharing opens the app.
 - **Links** (roadmap item 6): never run between two devices, not even simulators. On real devices, send a link from Safari's copied address (Pasteboard) and from Text, and check Open in Browser opens Safari on the receiver (and the default browser on Mac). Check that an older app build shows the link as plain text.
 - **Three-peer disconnect** (#1): connect to 2 peers, connect a third, then disconnect one of the first two. The others should stay connected. Passed on four simulators (2026-12-16): after the disconnect both remaining peers stayed connected on both ends and received a text. Simulators share the Mac's network, so confirm once on real devices.
 - **Connect speed**: per-peer sessions (#1) should be faster than the old mesh. Measure it.
 - **Mac ↔ iOS transfer**: file transfer from the Mac failed and the connection broke repeatedly. #1 added explicit certificate acceptance, which may fix it. Re-test both directions.
 
 ## Needs a signed build
+
+- **App Group for the share extension**: register `group.com.qstrnd.FileTransfer` in the Apple Developer portal and add it to the App IDs `com.qstrnd.FileTransfer` and `com.qstrnd.FileTransfer.ShareExtension` (Xcode's automatic signing may do this when you build to a device). Without it the extension shows "Couldn’t prepare these items". For the Mac App Store build, check the Mac profiles accept the same group identifier.
 
 - **Ad banner on Mac**: in an ad-hoc build StoreKit never answers, so the banner stays hidden by design. Check it shows in a TestFlight build. iPhone and iPad already show it.
 

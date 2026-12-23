@@ -23,6 +23,9 @@ final class ScenarioWorld {
     /// Settings (retention, auto-connect) in their own suite, reset each run,
     /// so the user's real settings never leak in or get changed.
     let settingsDefaults: UserDefaults
+    /// The share extension's inbox, in a temporary folder instead of the App
+    /// Group, so a real pending share never shows.
+    let shareInbox: AppGroupShareHandoffStore
     /// True once the script has played and the screen shows its final state.
     /// Onboarding has no script, so it's settled from the start.
     private(set) var isSettled = false
@@ -39,6 +42,11 @@ final class ScenarioWorld {
         let suite = "FileTransfer.Scenario"
         UserDefaults().removePersistentDomain(forName: suite)
         settingsDefaults = UserDefaults(suiteName: suite)!
+        let shared = ScenarioFiles.folder("shared")
+        shareInbox = AppGroupShareHandoffStore(
+            root: shared.appendingPathComponent("inbox", isDirectory: true),
+            claimRoot: shared.appendingPathComponent("claimed", isDirectory: true)
+        )
         seedHistory()
         if let index = scenario.lastRecipient {
             connectionHistory.recordSend(to: [scenario.peers[index]])
@@ -58,6 +66,7 @@ final class ScenarioWorld {
             historyStore: historyStore,
             haptics: ScenarioHaptics(),
             settingsDefaults: settingsDefaults,
+            shareInbox: shareInbox,
             onBack: onBack
         )
     }
@@ -93,9 +102,23 @@ final class ScenarioWorld {
             case .quickResend:
                 viewModel.quickResend()
                 await waitUntil { viewModel.quickSendPeer != nil }
+            case .sharePhotos(let count):
+                sharePhotos(count)
+                viewModel.refreshSharedItems()
             }
         }
         isSettled = true
+    }
+
+    /// Leaves photos in the inbox the way the share extension does.
+    private func sharePhotos(_ count: Int) {
+        let id = UUID()
+        guard let folder = try? shareInbox.makeFolder(id: id) else { return }
+        let photos = ScenarioFiles.photos(count, in: folder)
+        try? shareInbox.commit(ShareHandoffManifest(
+            id: id, createdAt: .now,
+            items: photos.map { .image($0.lastPathComponent) }
+        ))
     }
 
     /// Yields until `condition` holds, for at most `maxPolls` short sleeps.

@@ -19,6 +19,9 @@ final class AppCoordinator {
     /// Set only by scenario mode (Debug builds).
     private let searchViewModelFactory: SearchViewModelFactory?
     private let attachmentCache: any AttachmentCacheGate = TransferAttachmentCache()
+    /// Items the share extension leaves in the App Group. Nil without the
+    /// App Group entitlement.
+    private let shareInbox: (any ShareHandoffInboxGate)? = AppGroupShareHandoffStore()
 
     /// The device name and emoji onboarding offers; nil reads the device's.
     /// Set by scenario mode, so screenshots don't show "Simulator".
@@ -90,6 +93,16 @@ final class AppCoordinator {
         }
     }
 
+    // MARK: - Links
+
+    /// The share extension opens the app with a share link after saving the
+    /// items. Before onboarding is done there's no Search screen yet; it
+    /// picks the items up when it starts.
+    func handleOpenURL(_ url: URL) {
+        guard ShareHandoffLink.isShareLink(url) else { return }
+        searchViewModel?.refreshSharedItems()
+    }
+
     // MARK: - Factory
 
     private func makeSearchViewModel(emoji: String, name: String) -> SearchViewModel {
@@ -105,6 +118,7 @@ final class AppCoordinator {
             connectionHistory: connectionHistory,
             historyStore: historyStore,
             attachmentCache: attachmentCache,
+            shareInbox: shareInbox,
             onBack: onBack
         )
     }
