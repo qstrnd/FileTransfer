@@ -9,6 +9,8 @@ final class ScenarioNearbyService: NearbySessionService {
 
     private let scenario: AppScenario
     private(set) var isStarted = false
+    /// Devices that leave a connection request waiting.
+    var unanswered: Set<Peer.ID> = []
     private var startWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(scenario: AppScenario) {
@@ -39,6 +41,7 @@ final class ScenarioNearbyService: NearbySessionService {
     }
 
     func connect(to peer: Peer, isReconnect: Bool) {
+        guard !unanswered.contains(peer.id) else { return }
         Task { self.delegate?.didConnect(peer: peer) }
     }
 

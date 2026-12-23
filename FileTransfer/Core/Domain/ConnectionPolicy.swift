@@ -12,25 +12,18 @@ enum ConnectionPolicy {
         state.applying(.initiateConnection) != nil
     }
 
-    // MARK: - Auto-reconnect (infrastructure only — behaviour deferred)
+    // MARK: - Known devices
 
-    /// Returns `true` when the two devices have successfully connected before
-    /// and therefore qualify for automatic re-connection.
+    /// Returns `true` when the two devices have connected before, so the
+    /// request needs no confirmation.
     ///
-    /// - Important: Calling this method does **not** initiate any connection.
-    ///   Auto-reconnect behaviour is intentionally **not wired up** pending a
-    ///   security review (see Rule 5 in AGENTS.md). Concerns include:
-    ///   - UUID spoofing: any device can claim a known UUID; MPC encryption
-    ///     provides transport security but no cryptographic identity proof.
-    ///   - Implicit consent: silently accepting invitations removes user agency.
-    ///   - Recommended mitigations before enabling: store the peer display name
-    ///     alongside the UUID, show a confirmation dialog on the first auto-
-    ///     reconnect attempt, and consider a TOFU (trust-on-first-use) model.
-    static func qualifiesForAutoReconnect(
-        to peer: Peer,
-        history: some ConnectionHistoryStore
-    ) -> Bool {
-        guard let id = peer.deviceID else { return false }
-        return history.hasConnected(to: id)
+    /// The ID isn't cryptographic proof: a modified app could announce another
+    /// device's ID (see "Multipeer identity" in TODO.md). Turning Auto-connect
+    /// off makes this device ask every time.
+    static func isKnown(_ peer: Peer, history: some ConnectionHistoryStore) -> Bool {
+        if let id = peer.deviceID { return history.hasConnected(to: id) }
+        // The ID is missing when the invitation arrives before the browser has
+        // reported its sender; the name has to do then.
+        return history.allRecords().contains { $0.displayName == peer.displayName }
     }
 }

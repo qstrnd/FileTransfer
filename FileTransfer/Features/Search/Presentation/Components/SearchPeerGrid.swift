@@ -80,7 +80,7 @@ struct SearchPeerGrid: View {
         let action: () -> Void = (state == .connected)
             ? { viewModel.disconnect(from: peer) }
             : { viewModel.connect(to: peer) }
-        return PeerCell(peer: peer, state: state, onTap: action, size: cellSize)
+        return PeerCell(peer: peer, state: state, onTap: action, onCancel: { viewModel.cancelConnect(to: peer) }, size: cellSize)
             .transition(.scale(scale: 0.8).combined(with: .opacity))
     }
 }
