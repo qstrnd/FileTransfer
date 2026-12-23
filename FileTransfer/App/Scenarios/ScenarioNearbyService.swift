@@ -1,0 +1,106 @@
+#if DEBUG
+import Foundation
+
+/// Stands in for Multipeer Connectivity in scenario mode: the scenario's
+/// devices are always nearby, accept every connection, answer pings, and play
+/// the events `ScenarioWorld` asks for. Nothing touches the network.
+final class ScenarioNearbyService: NearbySessionService {
+    weak var delegate: (any NearbySessionServiceDelegate)?
+
+    private let scenario: AppScenario
+    private(set) var isStarted = false
+    private var startWaiters: [CheckedContinuation<Void, Never>] = []
+
+    init(scenario: AppScenario) {
+        self.scenario = scenario
+    }
+
+    /// Returns once the screen has started the session (on its first appearance).
+    func waitUntilStarted() async {
+        if isStarted { return }
+        await withCheckedContinuation { startWaiters.append($0) }
+    }
+
+    // MARK: - NearbySessionService
+
+    func start(displayName: String, deviceID: UUID) {
+        scenario.peers.forEach { delegate?.didDiscover(peer: $0) }
+        guard !isStarted else { return }
+        isStarted = true
+        startWaiters.forEach { $0.resume() }
+        startWaiters = []
+    }
+
+    func stop() {}
+
+    /// The presence sweep rescans every 20 s; every scripted device is still here.
+    func refreshDiscovery() {
+        scenario.peers.forEach { delegate?.didDiscover(peer: $0) }
+    }
+
+    func connect(to peer: Peer, isReconnect: Bool) {
+        Task { self.delegate?.didConnect(peer: peer) }
+    }
+
+    func disconnect(from peer: Peer) {
+        Task { self.delegate?.didDisconnect(peer: peer) }
+    }
+
+    func acceptInvitation(from peer: Peer) {
+        Task { self.delegate?.didConnect(peer: peer) }
+    }
+
+    func declineInvitation(from peer: Peer) {}
+
+    func send(text: String, to peer: Peer) {}
+
+    /// Keepalive: the scripted devices always answer.
+    func sendPing(to peer: Peer) {
+        Task { self.delegate?.didReceivePong(from: peer) }
+    }
+
+    /// Reports each file part way and never finishes, so the send stays on
+    /// screen with a fixed progress.
+    func sendMedia(
+        _ files: [MediaFileToSend], to peer: Peer,
+        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> [Progress] {
+        files.map { _ in stalledProgress() }
+    }
+
+    func sendFiles(
+        _ files: [FileToSend], to peer: Peer,
+        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> [Progress] {
+        files.map { _ in stalledProgress() }
+    }
+
+    private func stalledProgress() -> Progress {
+        let progress = Progress(totalUnitCount: 1_000)
+        progress.completedUnitCount = Int64(scenario.sendFraction * 1_000)
+        return progress
+    }
+
+    // MARK: - Scripted incoming events
+
+    func deliverMessage(_ text: String, from peer: Peer) {
+        delegate?.didReceive(message: TransferMessage(senderName: peer.displayName, text: text))
+    }
+
+    func deliverPhotos(_ urls: [URL], from peer: Peer) {
+        let transferID = "scenario-\(UUID().uuidString)"
+        delegate?.didStartReceivingMedia(transferID: transferID, totalCount: urls.count, from: peer)
+        for (index, url) in urls.enumerated() {
+            delegate?.didReceiveMediaItem(
+                transferID: transferID, index: index, totalCount: urls.count,
+                at: url, kind: .regular, fileName: url.deletingPathExtension().lastPathComponent,
+                from: peer
+            )
+        }
+    }
+
+    func deliverInvitation(from peer: Peer) {
+        delegate?.didReceiveInvitation(from: peer)
+    }
+}
+#endif

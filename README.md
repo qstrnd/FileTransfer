@@ -80,6 +80,13 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
 
 - Requires Xcode 27 and iOS 26 or later. Open `FileTransfer.xcodeproj` and run the `FileTransfer` scheme.
 - Architecture rules (MVVM with ports and adapters, layer boundaries, colors, concurrency) are in [AGENTS.md](AGENTS.md). Read them before changing code.
-- Run the unit tests with `scripts/test.sh` before opening a pull request. CI runs the same tests.
+- CI runs the unit tests on every pull request and push to `main`, with Xcode 27.3, and must pass before merging. `scripts/test.sh` runs the same tests locally when that's quicker.
+- **Snapshot tests**: `scripts/snapshots.sh` compares every screen state with reference images, on two dedicated iOS 27.3 simulators the script creates:
+  - "FileTransfer Snapshots" (iPhone 17 Pro): every scenario in light mode, and the busiest in dark mode (`FileTransferTests/Snapshots/__Snapshots__`).
+  - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
+
+  Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them; check the new images in the diff.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedPhotos`, `invitation` and `sending` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

@@ -58,3 +58,4 @@ playground.xcworkspace
 
 # Claude Code
 .claude/
+fastlane/screenshots/screenshots.html

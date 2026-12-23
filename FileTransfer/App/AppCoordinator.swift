@@ -8,14 +8,26 @@ import SwiftUI
 final class AppCoordinator {
     private(set) var searchViewModel: SearchViewModel?
     /// App-scoped: the ad-free entitlement outlives any one Search screen.
-    let adBanner = AdBannerViewModel(gate: StoreKitAdRemovalService())
+    let adBanner: AdBannerViewModel
 
     private let service: any NearbySessionService
     private let identityStore: any DeviceIdentityStore
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
     private let historyStore: TransferHistoryStore
+    /// Builds the Search screen's view model in place of the live wiring.
+    /// Set only by scenario mode (Debug builds).
+    private let searchViewModelFactory: SearchViewModelFactory?
     private let attachmentCache: any AttachmentCacheGate = TransferAttachmentCache()
+
+    /// The device name and emoji onboarding offers; nil reads the device's.
+    /// Set by scenario mode, so screenshots don't show "Simulator".
+    var onboardingDeviceInfo: (() -> DeviceInfo.Identity)?
+
+    #if DEBUG
+    /// Set when the app runs a scenario (snapshots, App Store screenshots).
+    var scenarioWorld: ScenarioWorld?
+    #endif
 
     /// The most recently saved profile, used to pre-fill the onboarding screen
     /// when the user navigates back from the search screen.
@@ -25,13 +37,18 @@ final class AppCoordinator {
         service: any NearbySessionService = HybridNearbyService(),
         identityStore: any DeviceIdentityStore = UserDefaultsDeviceIdentityStore(),
         connectionHistory: any ConnectionHistoryStore = UserDefaultsConnectionHistoryStore(),
-        profileStore: any UserProfileStore = UserDefaultsUserProfileStore()
+        profileStore: any UserProfileStore = UserDefaultsUserProfileStore(),
+        historyStore: TransferHistoryStore? = nil,
+        adBanner: AdBannerViewModel? = nil,
+        searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
         self.service = service
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
-        self.historyStore = Self.makeHistoryStore()
+        self.historyStore = historyStore ?? Self.makeHistoryStore()
+        self.adBanner = adBanner ?? AdBannerViewModel(gate: StoreKitAdRemovalService())
+        self.searchViewModelFactory = searchViewModelFactory
         // All stored properties are initialised — safe to reference self.
         // Skip onboarding if the user has already set up their profile.
         if let profile = profileStore.savedProfile {
@@ -76,7 +93,11 @@ final class AppCoordinator {
     // MARK: - Factory
 
     private func makeSearchViewModel(emoji: String, name: String) -> SearchViewModel {
-        SearchViewModel(
+        let onBack: () -> Void = { [weak self] in self?.backToOnboarding() }
+        if let searchViewModelFactory {
+            return searchViewModelFactory(emoji, name, onBack)
+        }
+        return SearchViewModel(
             emoji: emoji,
             name: name,
             deviceID: identityStore.deviceID,
@@ -84,7 +105,9 @@ final class AppCoordinator {
             connectionHistory: connectionHistory,
             historyStore: historyStore,
             attachmentCache: attachmentCache,
-            onBack: { [weak self] in self?.backToOnboarding() }
+            onBack: onBack
         )
     }
 }
+
+typealias SearchViewModelFactory = @MainActor (_ emoji: String, _ name: String, _ onBack: @escaping () -> Void) -> SearchViewModel
