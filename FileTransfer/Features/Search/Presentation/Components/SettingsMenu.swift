@@ -1,14 +1,13 @@
 import SwiftUI
 
-/// The ⋯ overflow button at the top of SearchView: a shortcut to edit the
-/// profile plus the transfer-history retention picker.
+/// The ⋯ overflow button at the top of SearchView, grouped by what the rows are
+/// for: sending again, the profile, behaviour settings, and purchases.
 ///
 /// The toggle-able settings live in `SettingsMenuViewModel`; the profile
 /// shortcut is a plain navigation callback owned by the screen.
 struct SettingsMenu: View {
     @Bindable var viewModel: SettingsMenuViewModel
-    var onUpdateProfile: () -> Void
-    var onSendLogs: () -> Void = {}
+    var onEditProfile: () -> Void
     /// Display name ("🦊 Clever Fox") of the device something was last sent
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
@@ -29,24 +28,32 @@ struct SettingsMenu: View {
                     ) { onQuickResend() }
                 }
             }
-            Button("Update Profile") { onUpdateProfile() }
-            Toggle("Auto-connect On Startup", isOn: $viewModel.autoConnectOnStartup)
-            Button("Send Logs…", systemImage: "doc.text.magnifyingglass") { onSendLogs() }
-            Section("Keep Transfer History") {
-                ForEach(HistoryRetention.allCases) { retention in
-                    Button {
-                        viewModel.historyRetention = retention
-                    } label: {
-                        if viewModel.historyRetention == retention {
-                            Label(retention.title, systemImage: "checkmark")
-                        } else {
-                            Text(retention.title)
+            Section {
+                Button("Edit Profile", systemImage: "person.crop.circle") { onEditProfile() }
+            }
+            Section {
+                Toggle("Auto-connect", systemImage: "link", isOn: $viewModel.autoConnectOnStartup)
+                // The current choice shows under the title. An inline picker
+                // draws the checkmark in a column of its own, so the choices
+                // stay aligned.
+                Menu {
+                    Picker("Keep History", selection: $viewModel.historyRetention) {
+                        ForEach(HistoryRetention.allCases) { retention in
+                            Text(retention.title).tag(retention)
                         }
                     }
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                } label: {
+                    Text("Keep History")
+                    Text(viewModel.historyRetention.title)
+                    Image(systemName: "clock.arrow.circlepath")
                 }
             }
             if let onRestorePurchases {
-                Button("Restore Purchases") { onRestorePurchases() }
+                Section {
+                    Button("Restore Purchases", systemImage: "arrow.clockwise") { onRestorePurchases() }
+                }
             }
         } label: {
             Image(systemName: "ellipsis")

@@ -305,8 +305,7 @@ struct SearchView: View {
     private func menuButton(insetFromCorner: Bool) -> some View {
         SettingsMenu(
             viewModel: viewModel.settings,
-            onUpdateProfile: { viewModel.goBack() },
-            onSendLogs: { viewModel.exportLogs() },
+            onEditProfile: { viewModel.goBack() },
             lastRecipientName: viewModel.lastRecipientName,
             onQuickResend: { viewModel.quickResend() },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
