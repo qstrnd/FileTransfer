@@ -13,7 +13,23 @@ final class SearchViewModel {
     let name: String
 
     var discoveredPeers: [Peer] = []
-    var peerStates: [Peer: PeerConnectionState] = [:]
+    /// Notifies observers after the new states are stored, unlike a plain
+    /// observed property, which notifies just before. When another change is
+    /// still waiting to be drawn, SwiftUI redraws inside that notification: it
+    /// would read the old states and miss the new ones, leaving a connected
+    /// device drawn as connecting.
+    var peerStates: [Peer: PeerConnectionState] {
+        get {
+            _ = peerStatesRevision
+            return storedPeerStates
+        }
+        set {
+            storedPeerStates = newValue
+            peerStatesRevision += 1
+        }
+    }
+    @ObservationIgnored private var storedPeerStates: [Peer: PeerConnectionState] = [:]
+    private var peerStatesRevision = 0
     var pendingInvitationFrom: Peer? = nil
     /// Set briefly when an incoming invitation expires before the user responds.
     var expiredInvitationFrom: Peer? = nil
@@ -72,6 +88,24 @@ final class SearchViewModel {
     /// Items shared in from another app's share sheet, waiting for devices.
     var pendingSharedItems: ShareSendPlan? { shareHandoffUseCase.pending }
 
+    /// The only device the pending pasteboard share goes to, when it was
+    /// started from "Send to <last device>"; nil sends to every connected one.
+    private var pendingPasteboardTarget: Peer?
+
+    // MARK: - Quick resend
+
+    /// Name of the device something was last sent to, for the ⋯ menu's
+    /// "Send to <device>". Its current name when it's nearby. Nil until
+    /// something has been sent.
+    var lastRecipientName: String? {
+        guard let record = quickResendUseCase.lastRecipient else { return nil }
+        return QuickResendPolicy.nearbyPeer(for: record, among: discoveredPeers)?.displayName
+            ?? record.displayName
+    }
+    /// Set when "Send to <last device>" is connected and ready: the screen
+    /// asks what to send to it. Cleared by the screen.
+    var quickSendPeer: Peer?
+
     /// Sorted by name: `peerStates` is a dictionary, whose order changes from
     /// launch to launch, and this order shows in history (a group send's avatars).
     var connectedPeers: [Peer] {
@@ -103,6 +137,8 @@ final class SearchViewModel {
     private let sendContactUseCase: SendContactUseCase
     private let sendFileUseCase: SendFileUseCase
     private let shareHandoffUseCase: ShareHandoffUseCase
+    private let quickResendUseCase: QuickResendUseCase
+    private let linkHandler: any LinkHandlingGate
     let fileSaveService = FileSaveService()
     private let toastCenter: any ToastPresenting
     private let haptics: any HapticsGate
@@ -160,8 +196,11 @@ final class SearchViewModel {
         settingsDefaults: UserDefaults = .standard,
         diagnosticLogs: any DiagnosticLogGate = OSLogDiagnosticLogService.shared,
         shareInbox: (any ShareHandoffInboxGate)? = nil,
+        linkHandler: any LinkHandlingGate = SystemLinkHandler(),
         onBack: @escaping () -> Void
     ) {
+        self.linkHandler = linkHandler
+        self.quickResendUseCase = QuickResendUseCase(history: connectionHistory)
         self.diagnosticLogs = diagnosticLogs
         self.emoji = emoji
         self.name = name
@@ -421,6 +460,7 @@ final class SearchViewModel {
             try? await Task.sleep(for: .seconds(mcInvitationTimeout + 3))
             if peerStates[peer] == .connecting {
                 log.warning("connect — failsafe fired for \(peer.displayName, privacy: .public); resetting to idle")
+                quickResendUseCase.connectionFailed(peer)
                 haptics.heavy()
                 withAnimation(.spring(duration: 0.4)) { peerStates[peer] = .idle }
                 reconnectingPeers.remove(peer.id)
@@ -432,14 +472,17 @@ final class SearchViewModel {
         connectedPeers.forEach { disconnect(from: $0) }
     }
 
-    func sendText(_ text: String) {
+    /// Sends text to every connected device, or only to `target` (a quick
+    /// resend). A message that is a single web URL arrives as a link; it
+    /// still travels as text, so older app versions show it as text.
+    func sendText(_ text: String, to target: Peer? = nil) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        let peers = connectedPeers
-        guard !peers.isEmpty else { return }
+        guard let peers = recipients(for: target), !peers.isEmpty else { return }
         for peer in peers {
             service.send(text: trimmed, to: peer)
         }
+        rememberRecipients(peers)
         addRecord(TransferRecord(
             peers: peers,
             direction: .sent,
@@ -448,8 +491,10 @@ final class SearchViewModel {
         ))
     }
 
-    func sendMedia(_ items: [MediaItem]) {
-        sendMediaUseCase.send(items, to: connectedPeers)
+    func sendMedia(_ items: [MediaItem], to target: Peer? = nil) {
+        guard let peers = recipients(for: target), !peers.isEmpty else { return }
+        rememberRecipients(peers)
+        sendMediaUseCase.send(items, to: peers)
     }
 
     /// Stops the photo send in flight. Connections stay up.
@@ -465,8 +510,77 @@ final class SearchViewModel {
         sendContactUseCase.abort()
     }
 
-    func sendFiles(_ urls: [URL]) {
-        sendFileUseCase.send(urls, to: connectedPeers)
+    func sendFiles(_ urls: [URL], to target: Peer? = nil) {
+        guard let peers = recipients(for: target), !peers.isEmpty else { return }
+        rememberRecipients(peers)
+        sendFileUseCase.send(urls, to: peers)
+    }
+
+    /// Who a send goes to: every connected device, or just `target` when it
+    /// is still connected. Nil (after a warning) when `target` isn't.
+    private func recipients(for target: Peer?) -> [Peer]? {
+        guard let target else { return connectedPeers }
+        guard connectedPeers.contains(target) else {
+            haptics.warning()
+            toastCenter.show(id: "quickSendNotConnected", duration: 3) {
+                PeerToastCapsule(peer: target, message: String(localized: "isn’t connected", comment: "Follows a device name in a toast"))
+            }
+            return nil
+        }
+        return [target]
+    }
+
+    /// Remembers the devices a send went to, for "Send to <last device>".
+    /// Uses the discovered entry of each, which carries its device ID.
+    private func rememberRecipients(_ peers: [Peer]) {
+        let known = peers.map { peer in discoveredPeers.first { $0 == peer } ?? peer }
+        quickResendUseCase.recordSend(to: known)
+    }
+
+    // MARK: - Quick resend
+
+    /// "Send to <last device>": connects to the device something was last
+    /// sent to when needed, then asks what to send (see `quickSendPeer`).
+    func quickResend() {
+        haptics.light()
+        switch quickResendUseCase.begin(discovered: discoveredPeers, states: peerStates) {
+        case .noRecipient:
+            break
+        case .notNearby(let displayName):
+            haptics.warning()
+            toastCenter.show(id: "quickSendNotNearby", duration: 3) {
+                PeerToastCapsule(peer: Peer(displayName: displayName), message: String(localized: "isn’t nearby", comment: "Follows a device name in a toast"))
+            }
+        case .ready(let peer):
+            quickSendPeer = peer
+        case .connect(let peer):
+            // The user asked for this device by name: lift a manual disconnect,
+            // and use the reconnect invitation, which a device that knows us
+            // accepts on its own when its auto-connect is on.
+            manuallyDisconnectedPeers.remove(peer.id)
+            initiateConnect(to: peer, isReconnect: true)
+            // No "is connected" / "Connections are restored" toast: the
+            // what-to-send dialog that follows is the confirmation.
+            reconnectingPeers.remove(peer.id)
+            recentlyLaunchedPeers.remove(peer.id)
+        case .waitForConnection:
+            break
+        }
+    }
+
+    // MARK: - Received links
+
+    /// Opens a received link in the browser, on the user's tap only. Anything
+    /// but an http(s) link is refused.
+    func openLink(_ url: URL) {
+        guard SharedLink.isOpenable(url) else { return }
+        haptics.light()
+        linkHandler.open(url)
+    }
+
+    func shareLink(_ url: URL) {
+        guard SharedLink.isOpenable(url) else { return }
+        linkHandler.share(url)
     }
 
     /// Stops the file send in flight. Connections stay up.
@@ -502,7 +616,7 @@ final class SearchViewModel {
 
     /// Reads and classifies the pasteboard, then asks for confirmation. Reading
     /// here is what surfaces the system paste banner — done only on explicit tap.
-    func beginPasteboardShare() {
+    func beginPasteboardShare(to target: Peer? = nil) {
         guard let content = PasteboardShareImporter.read() else {
             haptics.warning()
             toastCenter.show(
@@ -511,22 +625,27 @@ final class SearchViewModel {
             )
             return
         }
+        pendingPasteboardTarget = target
         pendingPasteboardShare = content
     }
 
     /// Confirmed by the user: routes the content to the matching send path.
     func confirmPasteboardShare() {
         guard let content = pendingPasteboardShare else { return }
+        let target = pendingPasteboardTarget
         pendingPasteboardShare = nil
+        pendingPasteboardTarget = nil
         haptics.light()
         switch content {
         case .text(let text):
-            sendText(text)
+            sendText(text, to: target)
+        case .link(let url):
+            sendText(url.absoluteString, to: target)
         case .images(let urls):
             let items = urls.map { MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: nil) }
-            sendMedia(items)
+            sendMedia(items, to: target)
         case .files(let files):
-            sendFiles(files.map(\.url))
+            sendFiles(files.map(\.url), to: target)
         }
     }
 
@@ -536,6 +655,7 @@ final class SearchViewModel {
             PasteboardShareImporter.cleanUp(content)
         }
         pendingPasteboardShare = nil
+        pendingPasteboardTarget = nil
     }
 
     // MARK: - Items shared from other apps
@@ -872,6 +992,9 @@ extension SearchViewModel: PeerSessionEvents {
         withAnimation { peerStates[peer] = next }
         connectionHistory.record(peer: peer)
         log.debug("didConnect — state → \(String(describing: next), privacy: .public); history updated")
+        if quickResendUseCase.connectionSucceeded(peer) {
+            quickSendPeer = peer
+        }
 
         if reconnectingPeers.remove(peer.id) != nil {
             if recentlyLaunchedPeers.remove(peer.id) != nil {
@@ -922,6 +1045,10 @@ extension SearchViewModel: PeerSessionEvents {
             toastCenter.show(id: "disconnectedPeer", duration: 3) {
                 PeerToastCapsule(peer: peer, message: String(localized: "disconnected", comment: "Follows a device name in a toast"))
             }
+        }
+
+        if next == .rejected || current == .connecting {
+            quickResendUseCase.connectionFailed(peer)
         }
 
         if next == .rejected {

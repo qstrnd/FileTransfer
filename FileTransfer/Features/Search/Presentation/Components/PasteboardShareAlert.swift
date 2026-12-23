@@ -65,6 +65,8 @@ struct PasteboardShareAlert: View {
         switch content {
         case .text:
             String(localized: "Text")
+        case .link:
+            String(localized: "Link")
         case .images(let urls):
             String(localized: "\(urls.count) images")
         case .files(let files):
@@ -85,6 +87,9 @@ struct PasteboardShareAlert: View {
                     .textSelection(.enabled)
             }
             .frame(maxHeight: 160)
+
+        case .link(let url):
+            LinkPreviewRow(url: url)
 
         case .images(let urls):
             ScrollView(.horizontal, showsIndicators: false) {

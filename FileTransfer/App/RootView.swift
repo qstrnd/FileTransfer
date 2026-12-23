@@ -18,6 +18,20 @@ struct RootView: View {
         return AppCoordinator()
     }
 
+    /// An invisible element UI tests wait for: the scenario has played out
+    /// and the screen shows its final state (see `AppStoreScreenshots`).
+    @ViewBuilder
+    private var scenarioSettledMarker: some View {
+        #if DEBUG
+        if coordinator.scenarioWorld?.isSettled == true {
+            Color.clear
+                .frame(width: 1, height: 1)
+                .accessibilityElement()
+                .accessibilityIdentifier("scenario.settled")
+        }
+        #endif
+    }
+
     /// Scenario mode renders every state without animating into it, so
     /// snapshots and screenshots are the same on every run.
     private var isScenario: Bool {
@@ -49,6 +63,7 @@ struct RootView: View {
                    value: coordinator.searchViewModel == nil)
         .onOpenURL { coordinator.handleOpenURL($0) }
         .environment(\.freezesMotion, isScenario)
+        .overlay(alignment: .topLeading) { scenarioSettledMarker }
         .transaction { if isScenario { $0.animation = nil; $0.disablesAnimations = true } }
     }
 }

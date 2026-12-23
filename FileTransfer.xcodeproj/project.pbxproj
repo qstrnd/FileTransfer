@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		5A9500000000000000000003 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9500000000000000000002 /* SnapshotTesting */; };
+		5A9500000000000000000005 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9500000000000000000004 /* SnapshotTesting */; };
 		AF17DEC0DE0000000000000C /* TransferWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF17DEC0DE00000000000001 /* TransferWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		DE71CE0000000000000003 /* DeviceKit in Frameworks */ = {isa = PBXBuildFile; productRef = DE71CE0000000000000002 /* DeviceKit */; };
 		5E4AEE7E0000000000000002 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E4AEE7E0000000000000001 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -159,6 +160,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				5A9500000000000000000005 /* SnapshotTesting in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -278,6 +280,7 @@
 			);
 			name = FileTransferUITests;
 			packageProductDependencies = (
+				5A9500000000000000000004 /* SnapshotTesting */,
 			);
 			productName = FileTransferUITests;
 			productReference = A1628F382FE9C5CC00A4A1D3 /* FileTransferUITests.xctest */;
@@ -971,6 +974,11 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		5A9500000000000000000002 /* SnapshotTesting */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
+			productName = SnapshotTesting;
+		};
+		5A9500000000000000000004 /* SnapshotTesting */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
 			productName = SnapshotTesting;

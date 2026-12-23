@@ -21,12 +21,16 @@ nonisolated struct AppScenario: Sendable {
         case connected
         /// A connected device just sent a text.
         case receivedText
+        /// A connected device just sent a link.
+        case receivedLink
         /// A connected device just sent photos.
         case receivedPhotos
         /// A nearby device asks to connect.
         case invitation
         /// Photos on their way to two devices.
         case sending
+        /// "Send to <last device>" just connected and asks what to send.
+        case quickResend
     }
 
     /// Something the scripted devices do once the screen is up.
@@ -37,6 +41,8 @@ nonisolated struct AppScenario: Sendable {
         /// This device sends photos to every connected device. The send
         /// stops part way, so the progress UI stays on screen.
         case sendPhotos(count: Int)
+        /// This device taps "Send to <last device>" in the ⋯ menu.
+        case quickResend
     }
 
     struct HistorySeed: Sendable {
@@ -60,6 +66,8 @@ nonisolated struct AppScenario: Sendable {
     let peers: [Peer]
     /// Indices into `peers` that are connected after launch.
     let connected: [Int]
+    /// Index into `peers` of the device something was last sent to, if any.
+    let lastRecipient: Int?
     let history: [HistorySeed]
     let events: [Event]
     /// How far a scripted send gets before it stalls, 0…1.
@@ -121,6 +129,11 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0]; history = shortHistory
             events = [.message(from: 0, text: text.greeting)]
+        case .receivedLink:
+            self.me = me
+            self.peers = peers
+            connected = [0]; history = shortHistory
+            events = [.message(from: 0, text: SampleText.link)]
         case .receivedPhotos:
             self.me = me
             self.peers = peers
@@ -136,7 +149,14 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0, 1]; history = longHistory
             events = [.sendPhotos(count: 5)]
+        case .quickResend:
+            self.me = me
+            self.peers = peers
+            connected = []
+            history = [HistorySeed(peer: 0, direction: .received, kind: .text(SampleText.link), minutesAgo: 5)] + shortHistory
+            events = [.quickResend]
         }
+        lastRecipient = id == .quickResend ? 1 : nil
         sendFraction = 0.62
     }
 
@@ -161,6 +181,9 @@ nonisolated struct AppScenario: Sendable {
 /// Message texts and file names, in the app's languages. Kept here rather
 /// than in the string catalog: they're sample content for screenshots, not UI.
 nonisolated struct SampleText: Sendable {
+    /// The same in every language.
+    static let link = "https://www.example.com/trips/lisbon?day=2"
+
     let greeting: String
     let dinner: String
     let itineraryFile: String

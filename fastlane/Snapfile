@@ -1,0 +1,52 @@
+# App Store screenshots: `scripts/appstore-screenshots.sh` (or `fastlane snapshot`).
+# Each screenshot is a UI test in FileTransferUITests/AppStoreScreenshots.swift
+# that launches the app in a scenario (Debug builds only, see App/Scenarios).
+
+project("./FileTransfer.xcodeproj")
+scheme("FileTransfer")
+only_testing(["FileTransferUITests/AppStoreScreenshots"])
+
+# The sizes App Store Connect requires; it scales them down for smaller devices.
+devices([
+  "iPhone 17 Pro Max",
+  "iPad Pro 13-inch (M5)"
+])
+
+# Every app language, as App Store Connect locales.
+languages([
+  "en-US",
+  "ar-SA",
+  "de-DE",
+  "es-ES",
+  "fr-FR",
+  "it",
+  "ja",
+  "ko",
+  "pt-BR",
+  "ru",
+  "zh-Hans"
+])
+
+output_directory("./fastlane/screenshots")
+clear_previous_screenshots(true)
+# 9:41, full battery and signal. Spelled out: fastlane's default passes a
+# full date with a time zone, which simctl on iOS 27 rejects (and fastlane
+# ignores the error, leaving the real time in the screenshots).
+override_status_bar(true)
+override_status_bar_arguments("--time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName '' --batteryState charged --batteryLevel 100")
+# Asks for iOS 27.3. fastlane still falls back to another installed version
+# when the simulator name it matches doesn't have that one (seen: the iPhone
+# ran 27.0); the App Store doesn't mind, the screenshots look the same.
+ios_version("27.3")
+# One simulator per device at a time: running both at once overloads the Mac.
+concurrent_simulators(false)
+# Light mode, like the App Store's own screenshots.
+dark_mode(false)
+erase_simulator(false)
+stop_after_first_error(true)
+# Raw xcodebuild output: xcpretty runs under Homebrew's Ruby here, which can't
+# load it, and its failure would fail every run.
+xcodebuild_formatter("")
+# Test on the simulator itself, not a clone: fastlane's status bar override
+# (9:41, full battery) is set on the original and doesn't reach clones.
+xcargs("-parallel-testing-enabled NO")
