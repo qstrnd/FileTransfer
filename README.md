@@ -55,6 +55,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
 - Liquid Glass throughout: device bubbles, share buttons, Sent and Received labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable.
+- A Liquid Glass app icon, a file on a colourful disc with a glass transfer badge, that adapts to the light, dark, tinted and clear Home Screen styles.
 
 **Languages**
 - English, German, Spanish, French, Italian, Portuguese (Brazil), Russian, Japanese, Korean, Chinese (Simplified) and Arabic, with a right-to-left layout.
