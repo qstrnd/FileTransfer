@@ -31,6 +31,8 @@ nonisolated struct AppScenario: Sendable {
         case sending
         /// "Send to <last device>" just connected and asks what to send.
         case quickResend
+        /// Photos shared from another app wait to be sent, two devices connected.
+        case sharedItems
     }
 
     /// Something the scripted devices do once the screen is up.
@@ -43,6 +45,8 @@ nonisolated struct AppScenario: Sendable {
         case sendPhotos(count: Int)
         /// This device taps "Send to <last device>" in the ⋯ menu.
         case quickResend
+        /// The share extension leaves photos from another app.
+        case sharePhotos(count: Int)
     }
 
     struct HistorySeed: Sendable {
@@ -155,6 +159,11 @@ nonisolated struct AppScenario: Sendable {
             connected = []
             history = [HistorySeed(peer: 0, direction: .received, kind: .text(SampleText.link), minutesAgo: 5)] + shortHistory
             events = [.quickResend]
+        case .sharedItems:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]; history = longHistory
+            events = [.sharePhotos(count: 3)]
         }
         lastRecipient = id == .quickResend ? 1 : nil
         sendFraction = 0.62

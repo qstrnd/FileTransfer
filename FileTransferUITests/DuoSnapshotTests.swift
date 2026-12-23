@@ -15,7 +15,7 @@ final class DuoSnapshotTests: XCTestCase {
     private static let scenarios = [
         "onboarding", "searching", "nearby", "connected",
         "receivedText", "receivedLink", "receivedPhotos", "invitation", "sending",
-        "quickResend",
+        "quickResend", "sharedItems",
     ]
 
     private enum Posture: String {

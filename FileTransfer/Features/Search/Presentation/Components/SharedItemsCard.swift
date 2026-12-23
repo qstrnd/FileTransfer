@@ -12,8 +12,6 @@ struct SharedItemsCard: View {
 
     @State private var thumbnail: UIImage?
 
-    private let cornerRadius: CGFloat = 20
-
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
@@ -35,21 +33,16 @@ struct SharedItemsCard: View {
                     .foregroundStyle(.secondary)
             }
             HStack(spacing: 10) {
-                Button(role: .destructive, action: onDiscard) {
-                    Text("Discard").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.bordered)
-                Button(action: onSend) {
-                    Text("Send").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                // Stays tappable without devices: the tap explains what's missing.
-                .opacity(hasConnections ? 1 : 0.5)
+                Button("Discard", role: .destructive, action: onDiscard)
+                    .buttonStyle(.card(.destructive))
+                Button("Send", action: onSend)
+                    .buttonStyle(.card(.primary))
+                    // Stays tappable without devices: the tap explains what's missing.
+                    .opacity(hasConnections ? 1 : 0.5)
             }
-            .controlSize(.large)
         }
         .padding(16)
-        .glassEffect(in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
         .frame(maxWidth: 420)
         .task(id: plan.id) { thumbnail = await Self.loadThumbnail(for: plan) }
         .accessibilityElement(children: .contain)

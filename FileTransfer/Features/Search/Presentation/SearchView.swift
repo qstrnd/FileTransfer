@@ -71,7 +71,8 @@ struct SearchView: View {
                                 heroOnLeft: isIPad)
             } else {
                 portraitLayout(maxSheetWidth: portraitMaxSheetWidth,
-                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing))
+                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing),
+                               height: geo.size.height + geo.safeAreaInsets.bottom)
             }
         }
         .background(ToastHost())
@@ -389,8 +390,24 @@ struct SearchView: View {
 
     nonisolated private static let portraitSpace = "searchPortrait"
 
-    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat) -> some View {
-        ZStack {
+    /// Room one row of devices needs below the hero: bubble, name and gap.
+    private static let peerRowRoom: CGFloat = 150
+
+    /// On short screens (a closed iPhone Duo) the shared-items card fills the
+    /// gap between the hero and the curtain, leaving no device to tap. The
+    /// hero then steps aside for the devices until the share is sent or
+    /// discarded.
+    private func heroMakesRoom(height: CGFloat) -> Bool {
+        sharedCardCover > 0 && !viewModel.discoveredPeers.isEmpty
+            && height - portraitHeroBottom - portraitCurtainCover - sharedCardCover < Self.peerRowRoom
+    }
+
+    /// - Parameter height: from the top safe area to the screen's bottom edge.
+    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat, height: CGFloat) -> some View {
+        let hidesHero = heroMakesRoom(height: height)
+        // Without the hero, the first row starts just below the menu button.
+        let gridTop: CGFloat = hidesHero ? 36 : portraitHeroBottom
+        return ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
             // Peers fill the whole screen behind the hero: the first row starts
@@ -404,9 +421,9 @@ struct SearchView: View {
                 } else {
                     SearchPeerGrid(
                         viewModel: viewModel,
-                        topPadding: portraitHeroBottom + 24,
+                        topPadding: gridTop + 24,
                         bottomInset: portraitCurtainCover + 16 + sharedCardCover,
-                        fadeUnderHeroBottom: portraitHeroBottom
+                        fadeUnderHeroBottom: gridTop
                     )
                     .transition(.opacity)
                 }
@@ -424,7 +441,11 @@ struct SearchView: View {
                     } action: { portraitHeroBottom = $0 }
                 Spacer(minLength: 0)
             }
+            .opacity(hidesHero ? 0 : 1)
+            .allowsHitTesting(!hidesHero)
+            .accessibilityHidden(hidesHero)
         }
+        .animation(.easeInOut(duration: 0.35), value: hidesHero)
         .coordinateSpace(.named(Self.portraitSpace))
         .overlay(alignment: .topTrailing) { portraitMenuButton(sideColumnWidth: sideColumnWidth) }
         // Above the collapsed curtain; an expanded curtain covers it.
