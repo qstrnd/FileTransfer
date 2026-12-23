@@ -23,12 +23,8 @@ struct PeerCell: View {
         Button(action: onTap) {
             VStack(spacing: 10) {
                 ZStack {
-                    Circle()
-                        .fill(Color.avatarBubbleBackground)
-                        .frame(width: size, height: size)
-                        .shadow(color: .black.opacity(0.07), radius: 10, x: 0, y: 2)
-
                     EmojiGlyph(emoji: peer.emojiComponent, size: emojiSize)
+                        .glassBubble(diameter: size, tint: state == .connected ? .connectedPeerTint : nil)
 
                     // Lock icon — always in the hierarchy so opacity can animate
                     // freely; only visible when lockOpacity > 0.
@@ -104,15 +100,10 @@ struct PeerCell: View {
 
     private var disconnectBadge: some View {
         Button(action: onTap) {
-            ZStack {
-                Circle()
-                    .fill(Color(.systemGray5))
-                    .frame(width: 26, height: 26)
-                    .shadow(color: .black.opacity(0.18), radius: 2, x: 0, y: 1)
-                Image(systemName: "minus")
-                    .font(.system(size: 11, weight: .bold))
-                    .foregroundStyle(.secondary)
-            }
+            Image(systemName: "minus")
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.secondary)
+                .glassBubble(diameter: 28)
         }
         .buttonStyle(.plain)
         .frame(width: 36, height: 36)

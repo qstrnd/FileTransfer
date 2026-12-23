@@ -1,13 +1,12 @@
 import UIKit
 
-/// Small circular "⋯ more" overflow button for a history cell: a solid blue
-/// disc with the ellipsis punched out in the curtain background colour.
+/// Small circular "⋯ more" glass overflow button for a history cell.
 ///
 /// Its touch area is inflated beyond the visible circle so the small control
 /// stays easy to hit.
 final class HistoryMoreButton: UIButton {
 
-    private static let diameter: CGFloat = 24
+    private static let diameter: CGFloat = 30
     /// Extra tappable margin around the visible circle, on every side.
     private static let hitInset: CGFloat = 12
 
@@ -15,14 +14,13 @@ final class HistoryMoreButton: UIButton {
         super.init(frame: frame)
         translatesAutoresizingMaskIntoConstraints = false
 
-        backgroundColor = .tertiarySystemFill
-        layer.cornerRadius = Self.diameter / 2
-        clipsToBounds = true
-
-        // Dynamic colours adapt to light/dark on their own (UIColor, not CGColor).
-        let config = UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold)
-        setImage(UIImage(systemName: "ellipsis", withConfiguration: config), for: .normal)
-        tintColor = .secondaryLabel
+        var glass = UIButton.Configuration.glass()
+        glass.cornerStyle = .capsule
+        glass.contentInsets = .zero
+        glass.image = UIImage(systemName: "ellipsis",
+                              withConfiguration: UIImage.SymbolConfiguration(pointSize: 12, weight: .semibold))
+        glass.baseForegroundColor = .secondaryLabel
+        configuration = glass
 
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: Self.diameter),

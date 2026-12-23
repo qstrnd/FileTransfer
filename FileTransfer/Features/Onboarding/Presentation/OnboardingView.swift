@@ -95,11 +95,8 @@ struct OnboardingView: View {
                     isEmojiPickerActive = true
                 } label: {
                     ZStack {
-                        Circle()
-                            .fill(Color.avatarBubbleBackground)
-                            .frame(width: 128, height: 128)
-                            .shadow(color: .black.opacity(0.08), radius: 12, x: 0, y: 2)
                         EmojiGlyph(emoji: viewModel.emoji, size: 64)
+                            .glassBubble(diameter: 128)
                     }
                     .overlay(alignment: .bottomTrailing) { editBadge }
                     .scaleEffect(iconBounce ? 1.08 : 1)
@@ -153,8 +150,7 @@ struct OnboardingView: View {
             .font(.system(size: 15, weight: .bold))
             .foregroundStyle(.white)
             .frame(width: 34, height: 34)
-            .background(Color.accentColor, in: Circle())
-            .overlay(Circle().stroke(Color(.systemGroupedBackground), lineWidth: 3))
+            .glassEffect(.regular.tint(Color.accentColor), in: Circle())
             .scaleEffect(showsTapHint && badgePulse ? 1.12 : 1)
             .animation(
                 showsTapHint ? .easeInOut(duration: 0.8).repeatForever(autoreverses: true) : .default,
@@ -209,9 +205,9 @@ struct OnboardingView: View {
                             .foregroundStyle(.primary)
                             .padding(.horizontal, 20)
                             .padding(.vertical, 14)
-                            .background(Color.avatarBubbleBackground, in: Capsule())
-                            .shadow(color: .black.opacity(0.07), radius: 6, x: 0, y: 1)
+                            .glassEffect(.regular.interactive(), in: Capsule())
                     }
+                    .buttonStyle(.plain)
                     .transition(.opacity.combined(with: .scale(scale: 0.9)))
 
                     Spacer()
@@ -239,8 +235,7 @@ struct OnboardingView: View {
             .font(.body.weight(.semibold))
             .foregroundStyle(primary ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
             .padding(16)
-            .background(primary ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.avatarBubbleBackground), in: Circle())
-            .shadow(color: .black.opacity(primary ? 0.2 : 0.07), radius: 6, x: 0, y: 1)
+            .glassEffect(.regular.tint(primary ? Color.accentColor : nil).interactive(), in: Circle())
     }
 }
 

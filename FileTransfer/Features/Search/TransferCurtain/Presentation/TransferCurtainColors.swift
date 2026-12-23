@@ -25,8 +25,7 @@ extension UIColor {
     }
 
     /// Fill for history-row avatar bubbles — fixed literals, not semantic
-    /// system colors. Matching Search's `.secondarySystemGroupedBackground`
-    /// bubble color exactly would resolve to `rgb(28,28,30)` in dark mode,
+    /// system colors. `.secondarySystemGroupedBackground` would resolve to `rgb(28,28,30)` in dark mode,
     /// identical to `transferCurtainBackground` itself, which made a
     /// single-peer bubble invisible against the curtain specifically (even
     /// though it contrasts fine against Search's much-darker page

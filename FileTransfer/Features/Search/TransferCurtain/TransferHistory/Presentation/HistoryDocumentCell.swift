@@ -51,7 +51,7 @@ final class HistoryDocumentCell: HistoryBaseCell {
         // DocumentCardView is created once with a placeholder URL;
         // configure() calls reconfigure(for:) to swap the real URL in.
         let placeholder = URL(string: "about:blank")!
-        let card = DocumentCardView(url: placeholder, index: 0, cornerRadius: 12)
+        let card = DocumentCardView(url: placeholder, index: 0, cornerRadius: 16)
         card.translatesAutoresizingMaskIntoConstraints = false
         cardView = card
 

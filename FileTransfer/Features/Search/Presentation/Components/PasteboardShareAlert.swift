@@ -9,7 +9,6 @@ struct PasteboardShareAlert: View {
     let onCancel: () -> Void
     let onShare: () -> Void
 
-    private let cardCornerRadius: CGFloat = 20
 
     var body: some View {
         ZStack {
@@ -56,7 +55,7 @@ struct PasteboardShareAlert: View {
 
             actionButtons
         }
-        .glassEffect(in: RoundedRectangle(cornerRadius: cardCornerRadius, style: .continuous))
+        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
         .frame(maxWidth: 400)
         .padding(.horizontal, 24)
     }
@@ -140,22 +139,9 @@ struct PasteboardShareAlert: View {
 
     private var actionButtons: some View {
         HStack(spacing: 10) {
-            button(title: String(localized: "Cancel"), isSecondary: true, action: onCancel)
-            button(title: String(localized: "Share"), isSecondary: false, action: onShare)
+            Button("Cancel", action: onCancel).buttonStyle(.card(.secondary))
+            Button("Share", action: onShare).buttonStyle(.card(.primary))
         }
         .padding(16)
-    }
-
-    private func button(title: String, isSecondary: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(.body.weight(.semibold))
-                .foregroundStyle(isSecondary ? AnyShapeStyle(.secondary) : AnyShapeStyle(.tint))
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 14)
-                .background(.regularMaterial, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
     }
 }

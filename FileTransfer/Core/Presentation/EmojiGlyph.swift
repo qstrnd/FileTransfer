@@ -118,7 +118,7 @@ struct EmojiInkMetrics: Equatable {
     HStack {
         ForEach(["🦝", "🦊", "🐟", "🐊", "📱"], id: \.self) { emoji in
             ZStack {
-                Circle().fill(Color.avatarBubbleBackground).frame(width: 96, height: 96)
+                Circle().fill(Color(.secondarySystemGroupedBackground)).frame(width: 96, height: 96)
                 EmojiGlyph(emoji: emoji, size: 48)
             }
         }

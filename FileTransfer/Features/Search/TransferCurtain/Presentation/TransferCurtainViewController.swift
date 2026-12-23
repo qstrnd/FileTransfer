@@ -67,32 +67,32 @@ final class TransferCurtainViewController: UIViewController {
     let scrimView = UIView()
     let grabPill = UIView()
     let sheetView = UIView()
+    /// The sheet's glass surface, seen at the collapsed detents.
+    let sheetGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+    /// Opaque surface over `sheetGlass`. Fades in as the sheet expands, so the
+    /// full history never has to be read against whatever is behind it.
+    let sheetFill = UIView()
     let countLabel = UILabel()
     let clearButton = UIButton(type: .system)
     let textButton = TransferActionButton(
         icon: TransferType.text.systemImage, title: String(localized: "Text"),
-        normalBG: TransferType.text.normalBG, pressedBG: TransferType.text.pressedBG,
-        iconTint: TransferType.text.tintColor
+        tint: TransferType.text.tintColor
     )
     let photoButton = TransferActionButton(
         icon: TransferType.photo.systemImage, title: String(localized: "Gallery"),
-        normalBG: TransferType.photo.normalBG, pressedBG: TransferType.photo.pressedBG,
-        iconTint: TransferType.photo.tintColor
+        tint: TransferType.photo.tintColor
     )
     let fileButton = TransferActionButton(
         icon: TransferType.file.systemImage, title: String(localized: "Files"),
-        normalBG: TransferType.file.normalBG, pressedBG: TransferType.file.pressedBG,
-        iconTint: TransferType.file.tintColor
+        tint: TransferType.file.tintColor
     )
     let contactButton = TransferActionButton(
         icon: TransferType.contact.systemImage, title: String(localized: "Contact"),
-        normalBG: TransferType.contact.normalBG, pressedBG: TransferType.contact.pressedBG,
-        iconTint: TransferType.contact.tintColor
+        tint: TransferType.contact.tintColor
     )
     let pasteboardButton = TransferActionButton(
         icon: "document.on.clipboard.fill", title: String(localized: "Pasteboard"),
-        normalBG: .pasteboardNormalBG, pressedBG: .pasteboardPressedBG,
-        iconTint: .systemIndigo
+        tint: .systemIndigo
     )
     let headerView = UIView()
     let historyHeaderView = UIView()

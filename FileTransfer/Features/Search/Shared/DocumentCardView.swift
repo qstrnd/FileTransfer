@@ -3,7 +3,9 @@ import UniformTypeIdentifiers
 
 /// Reusable document-preview tile used by HistoryDocumentCell, HistoryMultiItemCell,
 /// and the received-file alert. Shows an async thumbnail (via HistoryThumbnailGate)
-/// with a colour-coded extension badge in the top-right corner.
+/// with a glass rim, and the file type on a tinted glass label in the
+/// bottom-leading corner (the top-trailing one is where a history row's
+/// "Sent" label and time lie over the strip).
 final class DocumentCardView: UIView {
 
     // MARK: - Public
@@ -33,16 +35,7 @@ final class DocumentCardView: UIView {
         return iv
     }()
 
-    private let badge: UILabel = {
-        let l = UILabel()
-        l.font = .systemFont(ofSize: 10, weight: .bold)
-        l.textColor = .white
-        l.textAlignment = .center
-        l.layer.cornerRadius = 4
-        l.clipsToBounds = true
-        l.translatesAutoresizingMaskIntoConstraints = false
-        return l
-    }()
+    private let badge = FileTypeLabel()
 
     /// Dark-mode-only veil over the thumbnail so a bright document preview
     /// doesn't look glaringly out of place against the curtain's darker
@@ -63,8 +56,8 @@ final class DocumentCardView: UIView {
     /// - Parameters:
     ///   - url: File whose extension drives the badge colour; thumbnail loaded on demand.
     ///   - index: Forwarded to `onTap`. Use the item's position in its parent list.
-    ///   - cornerRadius: 8 (multi-item strip) or 12 (full-width document cell).
-    init(url: URL, index: Int = 0, cornerRadius: CGFloat = 8) {
+    ///   - cornerRadius: 14 (multi-item strip) or 16 (full-width card).
+    init(url: URL, index: Int = 0, cornerRadius: CGFloat = 14) {
         self.url = url
         self.index = index
         super.init(frame: .zero)
@@ -111,7 +104,7 @@ final class DocumentCardView: UIView {
     private func setup(cornerRadius: CGFloat) {
         backgroundColor = .secondarySystemFill
         layer.cornerRadius = cornerRadius
-        layer.borderWidth = 0.33
+        layer.cornerCurve = .continuous
         clipsToBounds = true
         translatesAutoresizingMaskIntoConstraints = false
         tag = index
@@ -121,10 +114,11 @@ final class DocumentCardView: UIView {
         addSubview(placeholderIcon)
         addSubview(imageView)
         addSubview(veil)
+        PreviewRimView.cover(self, cornerRadius: cornerRadius)
         addSubview(badge)
         NSLayoutConstraint.activate([
             placeholderIcon.centerXAnchor.constraint(equalTo: centerXAnchor),
-            placeholderIcon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: 4),
+            placeholderIcon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8),
             placeholderIcon.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5),
             placeholderIcon.heightAnchor.constraint(lessThanOrEqualTo: heightAnchor, multiplier: 0.5),
             imageView.topAnchor.constraint(equalTo: topAnchor),
@@ -135,39 +129,18 @@ final class DocumentCardView: UIView {
             veil.leadingAnchor.constraint(equalTo: leadingAnchor),
             veil.trailingAnchor.constraint(equalTo: trailingAnchor),
             veil.bottomAnchor.constraint(equalTo: bottomAnchor),
-            badge.topAnchor.constraint(equalTo: topAnchor, constant: 6),
-            badge.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            badge.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 8),
+            badge.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -8),
+            badge.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
         ])
-
-        refreshBorderColor(for: traitCollection)
-        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { [weak self] (_: DocumentCardView, _: UITraitCollection) in
-            // The handler's second parameter is the *previous* trait collection,
-            // not the new one — read self.traitCollection, already updated by now.
-            guard let self else { return }
-            refreshBorderColor(for: traitCollection)
-        }
-        NotificationCenter.default.addObserver(self,
-            selector: #selector(appWillEnterForeground),
-            name: UIApplication.willEnterForegroundNotification,
-            object: nil)
     }
 
     private func applyBadge() {
         let ext = url.pathExtension.uppercased()
-        badge.text = "  \(ext.isEmpty ? String(localized: "FILE", comment: "Badge on a file without an extension") : ext)  "
-        let color = Self.badgeColor(for: ext)
-        badge.backgroundColor = color
+        badge.configure(extension: ext)
         placeholderIcon.image = UIImage(systemName: Self.symbolName(forExtension: ext))
-        placeholderIcon.tintColor = color
-        backgroundColor = Self.placeholderBackground(tint: color)
-    }
-
-    /// A soft wash of the badge colour, deeper in dark mode, so the glyph
-    /// reads as a typed document rather than a loading grey box.
-    private static func placeholderBackground(tint: UIColor) -> UIColor {
-        UIColor { traits in
-            tint.withAlphaComponent(traits.userInterfaceStyle == .dark ? 0.22 : 0.12)
-        }
+        placeholderIcon.tintColor = .fileTypeTint(for: ext)
+        backgroundColor = .fileTypeWash(for: ext)
     }
 
     /// SF Symbol for a file extension, by what the file *is* (archive,
@@ -203,36 +176,4 @@ final class DocumentCardView: UIView {
     }
 
     @objc private func handleTap() { onTap?(index) }
-
-    private func refreshBorderColor(for tc: UITraitCollection) {
-        layer.borderColor = UIColor.separator.resolvedColor(with: tc).withAlphaComponent(0.35).cgColor
-    }
-
-    @objc private func appWillEnterForeground() { refreshBorderColor(for: traitCollection) }
-
-    // MARK: - Shared badge colours
-
-    static func badgeColor(for ext: String) -> UIColor {
-        switch ext {
-        case "PDF":             return UIColor(red: 0.86, green: 0.20, blue: 0.18, alpha: 1)
-        case "DOC", "DOCX":    return UIColor(red: 0.17, green: 0.45, blue: 0.90, alpha: 1)
-        case "XLS", "XLSX":    return UIColor(red: 0.13, green: 0.60, blue: 0.35, alpha: 1)
-        case "PPT", "PPTX":    return UIColor(red: 0.91, green: 0.38, blue: 0.17, alpha: 1)
-        case "ZIP", "RAR":     return UIColor(red: 0.55, green: 0.40, blue: 0.80, alpha: 1)
-        default:               return kindColor(for: ext)
-        }
-    }
-
-    /// Colour by what the file is, for extensions without a brand colour.
-    private static func kindColor(for ext: String) -> UIColor {
-        let neutral = UIColor(red: 0.40, green: 0.40, blue: 0.44, alpha: 1)
-        guard let type = UTType(filenameExtension: ext.lowercased()) else { return neutral }
-        if type.conforms(to: .archive) { return UIColor(red: 0.55, green: 0.40, blue: 0.80, alpha: 1) }
-        if type.conforms(to: .audio)   { return UIColor(red: 0.90, green: 0.30, blue: 0.50, alpha: 1) }
-        if type.conforms(to: .movie)   { return UIColor(red: 0.35, green: 0.35, blue: 0.85, alpha: 1) }
-        if type.conforms(to: .sourceCode) || type.conforms(to: .json) || type.conforms(to: .xml) {
-            return UIColor(red: 0.10, green: 0.55, blue: 0.60, alpha: 1)
-        }
-        return neutral
-    }
 }
