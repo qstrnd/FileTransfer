@@ -43,12 +43,7 @@ extension TransferCurtainViewController {
     /// its top accessory) covers, so content above can stay clear of it.
     private func reportCoveredHeight(peek: CGFloat) {
         var covered = peek
-        if let accessory = topAccessoryHost?.view {
-            let height = accessory.systemLayoutSizeFitting(
-                CGSize(width: max(0, sheetView.bounds.width - 32), height: UIView.layoutFittingCompressedSize.height)
-            ).height
-            if height > 1 { covered += height + 10 }
-        }
+        if topAccessoryHeight > 1 { covered += topAccessoryHeight + 10 }
         guard abs(covered - lastReportedCoveredHeight) >= 1 else { return }
         lastReportedCoveredHeight = covered
         // Deferred: this runs inside layout, which may be inside a SwiftUI update.
@@ -107,16 +102,17 @@ extension TransferCurtainViewController {
                 self.sheetView.transform = ty
                 self.scrimView.alpha = scrimAlpha
                 self.applyFill(alpha: fillAlpha)
-                self.applyTopAccessory(transform: ty, progress: progress)
+                self.rideTopAccessory(transform: ty, progress: progress)
             }
             anim.startAnimation()
         } else {
             sheetView.transform = ty
             scrimView.alpha = scrimAlpha
             applyFill(alpha: fillAlpha)
-            applyTopAccessory(transform: ty, progress: progress)
+            rideTopAccessory(transform: ty, progress: progress)
         }
 
+        updateTopAccessoryDock(progress: progress)
         updateHint()
     }
 
@@ -137,14 +133,6 @@ extension TransferCurtainViewController {
     private func applyFill(alpha: CGFloat) {
         sheetFill.alpha = alpha
         collectionView.backgroundColor = .transferCurtainBackground.withAlphaComponent(alpha)
-    }
-
-    /// The accessory rides on top of the sheet and fades out as the sheet
-    /// expands (it would leave the screen anyway).
-    private func applyTopAccessory(transform: CGAffineTransform, progress: CGFloat) {
-        guard let accessory = topAccessoryHost?.view else { return }
-        accessory.transform = transform
-        accessory.alpha = max(0, 1 - progress * 2)
     }
 
     // MARK: - Shared card
@@ -208,38 +196,6 @@ extension TransferCurtainViewController {
         host.view.alpha = 0
         host.view.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
         UIView.animate(springDuration: 0.5, bounce: 0.3, animations: showCard) { _ in hideRows() }
-    }
-
-    // MARK: - Top accessory
-
-    /// Hosts SwiftUI content just above the sheet's top edge (the ad banner).
-    /// Pass nil to remove it.
-    func setTopAccessory(_ content: AnyView?) {
-        guard let content else {
-            topAccessoryHost?.willMove(toParent: nil)
-            topAccessoryHost?.view.removeFromSuperview()
-            topAccessoryHost?.removeFromParent()
-            topAccessoryHost = nil
-            return
-        }
-        if let host = topAccessoryHost {
-            host.rootView = content
-            return
-        }
-        let host = UIHostingController(rootView: content)
-        host.sizingOptions = .intrinsicContentSize
-        host.view.backgroundColor = .clear
-        host.view.translatesAutoresizingMaskIntoConstraints = false
-        addChild(host)
-        view.insertSubview(host.view, belowSubview: sheetView)
-        NSLayoutConstraint.activate([
-            host.view.leadingAnchor.constraint(equalTo: sheetView.leadingAnchor, constant: 16),
-            host.view.trailingAnchor.constraint(equalTo: sheetView.trailingAnchor, constant: -16),
-            host.view.bottomAnchor.constraint(equalTo: sheetView.topAnchor, constant: -10),
-        ])
-        host.didMove(toParent: self)
-        topAccessoryHost = host
-        setOffset(currentOffset, animated: false)
     }
 
     func snapToDetent(velocity: CGFloat) {

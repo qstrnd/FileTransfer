@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Banner slot: above the collapsed transfer curtain in portrait, under the
-/// peers in landscape. Empty until there's an ad, so it takes no room offline.
+/// Banner slot: above the collapsed transfer curtain in portrait, at the bottom
+/// of the open one, and under the peers in landscape. Empty until there's an ad, so it takes no room offline.
 ///
 /// The button that buys "Remove Ads" is a separate shape beside the ad: Google
 /// doesn't allow controls that invite accidental taps on it.
@@ -55,7 +55,9 @@ struct AdBannerView: View {
                 .background { Color.clear
                         // Tinted, so a device scrolled behind the ad doesn't
                         // show through its text.
-                        .glassEffect(.regular.tint(Color(.systemBackground).opacity(0.75)), in: Capsule())
+                        .glassEffect(.regular.tint(Color(.systemBackground).opacity(0.85)), in: Capsule())
+                        // The open history has the same color as the ad.
+                        .overlay { Capsule().strokeBorder(Color(.separator), lineWidth: 0.5) }
                  }
             removeButton
         }

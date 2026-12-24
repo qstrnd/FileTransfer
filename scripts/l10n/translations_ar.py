@@ -234,6 +234,7 @@ AR_SHARE_T = {
 }
 
 AR_INFOPLIST = {
+    "NSUserTrackingUsageDescription": "سيُستخدم نشاطك لعرض إعلانات أنسب لك. لا تتم أبدًا مشاركة ما ترسله وتستقبله مع المعلنين.",
     "NSLocalNetworkUsageDescription": "يعثر FileTransfer على الأجهزة القريبة وينقل إليها نصوصك وصورك وملفاتك مباشرةً عبر الشبكة المحلية.",
     "NSPhotoLibraryAddUsageDescription": "يحفظ FileTransfer الصور والفيديوهات المستلمة في مكتبتك.",
 }

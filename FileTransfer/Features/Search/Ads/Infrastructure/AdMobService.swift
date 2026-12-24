@@ -1,5 +1,6 @@
 // Google's SDK has no Mac version, so the Mac app has no ads.
 #if !targetEnvironment(macCatalyst)
+import AppTrackingTransparency
 import GoogleMobileAds
 import OSLog
 import UIKit
@@ -8,8 +9,9 @@ import UserMessagingPlatform
 /// `AdGate` over Google AdMob, with consent through Google's User Messaging
 /// Platform.
 ///
-/// The app asks for non-personalized ads only and never asks to track, so
-/// there is no tracking prompt.
+/// Ads are personalized only for people who allow tracking in the system's
+/// prompt; iOS then gives the SDK the advertising identifier. Everyone else
+/// gets non-personalized ads.
 final class AdMobService: NSObject, AdGate {
     private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Ads")
 
@@ -42,10 +44,11 @@ final class AdMobService: NSObject, AdGate {
         await updateConsent()
         // An earlier answer still counts when the update failed (offline).
         guard ConsentInformation.shared.canRequestAds else { return false }
+        await requestTrackingIfNeeded()
         if !isStarted {
             isStarted = true
             let configuration = MobileAds.shared.requestConfiguration
-            configuration.setPublisherFirstPartyIDEnabled(false)
+            configuration.setPublisherFirstPartyIDEnabled(isTrackingAllowed)
             configuration.coarseLocationCollectionEnabled = false
             configuration.maxAdContentRating = .general
             await MobileAds.shared.start()
@@ -69,6 +72,26 @@ final class AdMobService: NSObject, AdGate {
         }
     }
 
+    private var isTrackingAllowed: Bool {
+        ATTrackingManager.trackingAuthorizationStatus == .authorized
+    }
+
+    /// iOS shows the prompt once and remembers the answer.
+    private func requestTrackingIfNeeded() async {
+        let consent = UserDefaults.standard
+        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined,
+              AdTrackingPolicy.asksForTracking(
+                  gdprApplies: consent.object(forKey: "IABTCF_gdprApplies") as? Int,
+                  purposeConsents: consent.string(forKey: "IABTCF_PurposeConsents")
+              ) else { return }
+        // Behind another prompt (local network, on the first launch) iOS
+        // would drop this one without showing it.
+        while UIApplication.shared.applicationState != .active {
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
+        }
+        _ = await ATTrackingManager.requestTrackingAuthorization()
+    }
+
     var offersPrivacyChoices: Bool {
         ConsentInformation.shared.privacyOptionsRequirementStatus == .required
     }
@@ -89,9 +112,11 @@ final class AdMobService: NSObject, AdGate {
         return await withCheckedContinuation { continuation in
             loading = continuation
             let request = Request()
-            let extras = Extras()
-            extras.additionalParameters = ["npa": "1"]
-            request.register(extras)
+            if !isTrackingAllowed {
+                let extras = Extras()
+                extras.additionalParameters = ["npa": "1"]
+                request.register(extras)
+            }
             let loader = AdLoader(adUnitID: adUnitID, rootViewController: nil, adTypes: [.native], options: nil)
             loader.delegate = self
             self.loader = loader

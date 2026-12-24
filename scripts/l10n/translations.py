@@ -434,6 +434,17 @@ SHARE_T = {
 
 # Info.plist strings (FileTransfer target)
 INFOPLIST = {
+    "NSUserTrackingUsageDescription": ("Your activity would be used to show you ads that fit you better. What you send and receive is never shared with advertisers.", [
+        "Deine Aktivität würde genutzt, um dir passendere Werbung zu zeigen. Was du sendest und empfängst, wird nie mit Werbetreibenden geteilt.",
+        "Tu actividad se usaría para mostrarte anuncios más adecuados para ti. Lo que envías y recibes nunca se comparte con anunciantes.",
+        "Votre activité servirait à vous montrer des pubs plus adaptées. Ce que vous envoyez et recevez n’est jamais partagé avec les annonceurs.",
+        "La tua attività verrebbe usata per mostrarti pubblicità più adatta a te. Ciò che invii e ricevi non viene mai condiviso con gli inserzionisti.",
+        "Sua atividade seria usada para mostrar anúncios mais adequados a você. O que você envia e recebe nunca é compartilhado com anunciantes.",
+        "Данные о ваших действиях помогут показывать более подходящую рекламу. То, что вы отправляете и получаете, никогда не передаётся рекламодателям.",
+        "アクティビティは、あなたに合った広告を表示するために使用されます。送受信した内容が広告主と共有されることはありません。",
+        "활동 정보는 더 알맞은 광고를 보여주는 데 사용됩니다. 주고받은 내용은 광고주와 절대 공유되지 않습니다.",
+        "你的活动信息将用于显示更适合你的广告。你发送和接收的内容绝不会与广告商共享。",
+    ]),
     "NSLocalNetworkUsageDescription": ("FileTransfer discovers nearby devices and transfers your texts, photos, and files to them directly over the local network.", [
         "FileTransfer findet Geräte in der Nähe und überträgt deine Texte, Fotos und Dateien direkt über das lokale Netzwerk.",
         "FileTransfer encuentra dispositivos cercanos y les transfiere tus textos, fotos y archivos directamente por la red local.",
