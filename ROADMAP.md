@@ -16,6 +16,8 @@ Nothing below matters if a transfer fails. These close the known gaps.
 2. ~~**Background transfers and Live Activity.** The most common way to break a big video transfer is switching apps. The code exists behind `backgroundTransferAndLiveActivity`; it needs stabilizing and real-device testing, then the flag turned on. Effort: medium, mostly testing.~~ Done: the flag is on, and a stalled reception is dropped after 2 minutes. Checked by unit tests only; the two-device test is in [docs/testing/cancel-retry-background.md](docs/testing/cancel-retry-background.md).
 3. ~~**Cancel and retry.** Today a send can't be stopped, and a partial failure only says "Failed to send N items". Add Cancel to the sending alert and Retry for the failed items. Effort: small to medium; the HTTP sender already retries internally.~~ Done: Cancel stops the transfer and tells the receiver; a failed send offers Retry for the devices it failed for. Same test status as item 2.
 
+**Replace Multipeer Connectivity.** Apple deprecated it in Xcode 27. Move discovery and connections to the Network framework, with a proven identity per device and encrypted file uploads. Best done before the first App Store release, while no public version needs to stay compatible. Effort: large, in six steps: [docs/connection-migration.md](docs/connection-migration.md). It also lays the ground for item 5.
+
 ## Next: share from where people already are
 
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
