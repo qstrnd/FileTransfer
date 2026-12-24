@@ -113,7 +113,8 @@ struct SearchView: View {
             becomesKey: true
         ))
         .onChange(of: viewModel.receivingMediaTransfer?.receivingProgress
-                      ?? viewModel.receivingFileTransfer?.receivingProgress) { _, progress in
+                      ?? viewModel.receivingFileTransfer?.receivingProgress
+                      ?? viewModel.browserAccess?.receivingProgress) { _, progress in
             if let progress {
                 ToastCenter.shared.show(id: "receivingProgress", duration: nil) {
                     ReceivingToastCapsule(progress: progress)
@@ -198,6 +199,7 @@ struct SearchView: View {
             isInteractive: true,
             hideDelay: 0.2
         ))
+        .modifier(BrowserAccessPresenter(viewModel: viewModel.browserAccess))
         .sheet(item: $textShare) { destination in
             TextShareView(
                 onSend: { text in
@@ -342,6 +344,11 @@ struct SearchView: View {
             Button("Cancel", role: .cancel) {}
         }
     }
+
+    /// Sizes for the QR button beside the ⋯ button in the phone's hero bar;
+    /// as large as the system draws ⋯.
+    private static let barButtonSize: CGFloat = 44
+    private static let barButtonSpacing: CGFloat = 8
 
     /// Width of a column at the trailing edge that the safe area leaves out
     /// in portrait — iPhone Duo's outer screen keeps its camera and status
@@ -514,9 +521,14 @@ struct SearchView: View {
         .overlay(alignment: .topLeading) {
             Group {
                 if style == .phone {
-                    menuButton(insetFromCorner: false)
-                        .padding(.top, LandscapeStyle.phoneTopMargin)
-                        .padding(.trailing, 14)
+                    HStack(spacing: Self.barButtonSpacing) {
+                        if let browserAccess = viewModel.browserAccess {
+                            BrowserAccessButton(viewModel: browserAccess, size: Self.barButtonSize)
+                        }
+                        menuButton(insetFromCorner: false)
+                    }
+                    .padding(.top, LandscapeStyle.phoneTopMargin)
+                    .padding(.trailing, 14)
                 } else if !menuInSideColumn {
                     menuButton
                 }
@@ -585,15 +597,17 @@ struct SearchView: View {
     private var phoneHeroBar: some View {
         HStack(spacing: 10) {
             SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings, compact: true)
-            Text(viewModel.name)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            // A closed Duo's bar is too narrow for most names on one line.
+            ViewThatFits(in: .horizontal) {
+                Text(viewModel.name).font(.footnote).lineLimit(1)
+                Text(viewModel.name).font(.caption2).lineLimit(2)
+            }
+            .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 16)
-        // Clear of the ⋯ button at the other end of the bar.
-        .padding(.trailing, 72)
+        // Clear of the buttons at the other end of the bar.
+        .padding(.trailing, 66 + (viewModel.browserAccess == nil ? 0 : Self.barButtonSize + Self.barButtonSpacing))
         .padding(.top, LandscapeStyle.phoneTopMargin)
     }
 

@@ -75,6 +75,9 @@ final class SearchViewModel {
     /// component view model. Owns persistence and history auto-cleaning.
     let settings: SettingsMenuViewModel
 
+    /// The web page for devices without the app. Nil hides its button.
+    let browserAccess: BrowserAccessViewModel?
+
     /// Whether new transfers are being recorded to history.
     var isHistoryEnabled: Bool { settings.isHistoryEnabled }
 
@@ -198,6 +201,7 @@ final class SearchViewModel {
         haptics: any HapticsGate = HapticFeedbackService.shared,
         settingsDefaults: UserDefaults = .standard,
         shareInbox: (any ShareHandoffInboxGate)? = nil,
+        browserAccessGate: (any BrowserAccessGate)? = nil,
         linkHandler: any LinkHandlingGate = SystemLinkHandler(),
         onBack: @escaping () -> Void
     ) {
@@ -230,11 +234,17 @@ final class SearchViewModel {
         self.settings = SettingsMenuViewModel(
             historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults
         )
+        self.browserAccess = browserAccessGate.map {
+            BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults)
+        }
         sessionAdapter.events = self
         // A path change (e.g. Airplane Mode toggled from Control Center, which
         // never backgrounds the app) is a hint to recheck — not a verdict by
         // itself, so this just re-runs the same probe `checkLocalNetworkAccess` does.
-        self.networkPathMonitor.onChange = { [weak self] in self?.checkLocalNetworkAccess() }
+        self.networkPathMonitor.onChange = { [weak self] in
+            self?.checkLocalNetworkAccess()
+            self?.browserAccess?.networkChanged()
+        }
     }
 
     // MARK: - Lifecycle
@@ -247,6 +257,7 @@ final class SearchViewModel {
             isRecentlyLaunched = false
         }
         service.delegate = sessionAdapter
+        browserAccess?.start(events: self)
         service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
         startKeepalive()
         startPresenceSweep()
@@ -558,7 +569,8 @@ final class SearchViewModel {
     /// Remembers the devices a send went to, for "Send to <last device>".
     /// Uses the discovered entry of each, which carries its device ID.
     private func rememberRecipients(_ peers: [Peer]) {
-        let known = peers.map { peer in discoveredPeers.first { $0 == peer } ?? peer }
+        // A browser visitor is a new one each time, so it can't be sent to later.
+        let known = peers.filter { !isBrowserVisitor($0) }.map { peer in discoveredPeers.first { $0 == peer } ?? peer }
         quickResendUseCase.recordSend(to: known)
     }
 
@@ -915,6 +927,8 @@ extension SearchViewModel: PeerSessionEvents {
         // If we deferred a peerLost for this peer, the peer came back — cancel the deferral.
         pendingLostPeers.remove(peer.id)
         presence.markSeen(peer, at: .now)
+        // Devices are told apart by name, and this one was here first.
+        if isBrowserVisitor(peer) { browserAccess?.yieldName(peer.displayName) }
         guard !discoveredPeers.contains(peer) else { return }
         // The same device under its previous name: it was renamed, so the old
         // entry is gone. A connected one leaves through its own disconnect.
@@ -1234,9 +1248,18 @@ extension SearchViewModel: PeerSessionEvents {
         guard receivingMediaTransfer?.isComplete == true,
               let transfer = receivingMediaTransfer else { return }
 
-        let senderName = transfer.senderName
         let items = transfer.buildItems(transferID: transferID)
-        let (emoji, name) = Peer.parseDisplayName(peer.displayName)
+        finishReceiving(items, from: transfer.senderName, after: .seconds(1.2)) { [weak self] in
+            self?.receivingMediaTransfer = nil
+        }
+    }
+
+    /// Shows received photos and adds them to the history.
+    /// - Parameter delay: how long the finished progress toast stays up.
+    private func finishReceiving(
+        _ items: [ReceivedMediaItem], from senderName: String, after delay: Duration = .zero, onShown: @escaping () -> Void = {}
+    ) {
+        let (emoji, name) = Peer.parseDisplayName(senderName)
         let detail = items.count == 1
             ? (items[0].fileName ?? String(localized: "\(1) photos"))
             : String(localized: "\(items.count) photos")
@@ -1250,8 +1273,8 @@ extension SearchViewModel: PeerSessionEvents {
             // fileName already includes the extension (e.g. "IMG_1234.heic").
             let mediaNames: [String?] = items.map(\.fileName)
             async let cachedURLs = attachmentCache.cache(srcURLs, names: mediaNames, forRecord: recordID)
-            try? await Task.sleep(for: .seconds(1.2))
-            receivingMediaTransfer = nil
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            onShown()
             flushPendingDisconnects()
             haptics.success()
             receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items)
@@ -1297,9 +1320,16 @@ extension SearchViewModel: PeerSessionEvents {
         guard receivingFileTransfer?.isComplete == true,
               let transfer = receivingFileTransfer else { return }
 
-        let senderName = transfer.senderName
-        let files = transfer.orderedFiles
-        let (emoji, peerName) = Peer.parseDisplayName(peer.displayName)
+        finishReceiving(transfer.orderedFiles, from: transfer.senderName, after: .seconds(1.2)) { [weak self] in
+            self?.receivingFileTransfer = nil
+        }
+    }
+
+    /// Shows received files and adds them to the history — see the one for photos.
+    private func finishReceiving(
+        _ files: [ReceivedFile], from senderName: String, after delay: Duration = .zero, onShown: @escaping () -> Void = {}
+    ) {
+        let (emoji, peerName) = Peer.parseDisplayName(senderName)
         let detail = files.count == 1 ? files[0].name : String(localized: "\(files.count) files")
         let recordID = UUID()
         let srcURLs = files.map(\.url)
@@ -1310,8 +1340,8 @@ extension SearchViewModel: PeerSessionEvents {
             // files[i].name is the original filename sent by the peer.
             let fileNames: [String?] = files.map { $0.name }
             async let cachedURLs = attachmentCache.cache(srcURLs, names: fileNames, forRecord: recordID)
-            try? await Task.sleep(for: .seconds(1.2))
-            receivingFileTransfer = nil
+            if delay > .zero { try? await Task.sleep(for: delay) }
+            onShown()
             flushPendingDisconnects()
             haptics.success()
             receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files)
@@ -1366,6 +1396,84 @@ extension SearchViewModel: PeerSessionEvents {
         haptics.warning()
         toastCenter.show(id: "transferAbandoned", duration: 3) {
             PeerToastCapsule(peer: peer, message: String(localized: "stopped sending", comment: "Follows a device name in a toast: the sender cancelled or couldn't finish a transfer"))
+        }
+    }
+}
+
+// MARK: - Browser visitors
+
+extension SearchViewModel: BrowserAccessEvents {
+    var namesInUse: Set<String> {
+        Set(discoveredPeers.map(\.displayName)).union(connectionHistory.allRecords().map(\.displayName))
+    }
+
+    /// Whether `peer` is someone on the web page rather than a device with the app.
+    func isBrowserVisitor(_ peer: Peer) -> Bool {
+        browserAccess?.visitors.contains { $0.peer == peer } ?? false
+    }
+
+    /// What a tap on a device's bubble does. A visitor's only leads to the
+    /// Browser access sheet: once disconnected, it can't come back by itself.
+    func select(_ peer: Peer) {
+        if isBrowserVisitor(peer) {
+            browserAccess?.openSheet()
+        } else if peerStates[peer] == .connected {
+            disconnect(from: peer)
+        } else {
+            connect(to: peer)
+        }
+    }
+
+    func visitorJoined(_ visitor: BrowserVisitor, isReturning: Bool) {
+        log.info("visitorJoined — \(visitor.displayName, privacy: .public) returning=\(isReturning)")
+        // Scanning the code was the consent: there's no request to confirm.
+        withAnimation(.spring(duration: 0.35)) {
+            if !discoveredPeers.contains(visitor.peer) { discoveredPeers.append(visitor.peer) }
+            peerStates[visitor.peer] = .connected
+        }
+        guard !isReturning else { return }
+        haptics.success()
+        let message = visitor.browser.browser.map {
+            String(localized: "joined from \($0)", comment: "Follows a device name in a toast; the placeholder is a browser, e.g. Chrome")
+        } ?? String(localized: "joined from a browser", comment: "Follows a device name in a toast")
+        toastCenter.show(id: "visitorJoined", duration: 3) { PeerToastCapsule(peer: visitor.peer, message: message) }
+    }
+
+    func visitorLeft(_ visitor: BrowserVisitor) {
+        log.info("visitorLeft — \(visitor.displayName, privacy: .public)")
+        // Already changed when the user disconnected it here.
+        let isUnexpected = peerStates[visitor.peer] == .connected && browserAccess?.isOn == true
+        lastPongReceived.removeValue(forKey: visitor.peer.id)
+        withAnimation(.spring(duration: 0.35)) { evictPeer(visitor.peer) }
+        guard isUnexpected else { return }
+        toastCenter.show(id: "disconnectedPeer", duration: 3) {
+            PeerToastCapsule(peer: visitor.peer, message: String(localized: "disconnected", comment: "Follows a device name in a toast"))
+        }
+    }
+
+    func visitorRenamed(from old: BrowserVisitor, to new: BrowserVisitor) {
+        guard let index = discoveredPeers.firstIndex(of: old.peer) else { return }
+        withAnimation(.spring(duration: 0.35)) {
+            discoveredPeers[index] = new.peer
+            peerStates[new.peer] = peerStates[old.peer]
+            peerStates.removeValue(forKey: old.peer)
+        }
+    }
+
+    func visitorSent(text: String, from visitor: BrowserVisitor) {
+        messageReceived(TransferMessage(senderName: visitor.displayName, text: text))
+    }
+
+    func visitorSent(_ files: [BrowserUploadedFile], asPhotos: Bool, from visitor: BrowserVisitor) {
+        if asPhotos {
+            finishReceiving(files.map {
+                ReceivedMediaItem(
+                    fileURL: $0.url, isVideo: videoExtensions.contains($0.url.pathExtension.lowercased()),
+                    livePhotoVideoURL: nil, fileName: $0.name
+                )
+            }, from: visitor.displayName)
+        } else {
+            finishReceiving(files.map { ReceivedFile(url: $0.url, name: $0.name) }, from: visitor.displayName)
         }
     }
 }

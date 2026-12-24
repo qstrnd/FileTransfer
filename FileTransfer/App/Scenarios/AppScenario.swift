@@ -35,6 +35,12 @@ nonisolated struct AppScenario: Sendable {
         case quickResend
         /// Photos shared from another app wait to be sent, two devices connected.
         case sharedItems
+        /// The Browser access sheet with its QR code, nobody on the page yet.
+        case browserAccess
+        /// Someone joined through a browser, next to a connected device.
+        case browserVisitor
+        /// The Browser access sheet while two people are on the page.
+        case browserManage
     }
 
     /// Something the scripted devices do once the screen is up.
@@ -51,6 +57,10 @@ nonisolated struct AppScenario: Sendable {
         case quickResend
         /// The share extension leaves photos from another app.
         case sharePhotos(count: Int)
+        /// Someone opens the web page.
+        case browserVisitor(emoji: String, browser: BrowserDescription)
+        /// This device opens the Browser access sheet.
+        case browserAccess
     }
 
     struct HistorySeed: Sendable {
@@ -173,12 +183,34 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0, 1]; history = longHistory
             events = [.sharePhotos(count: 3)]
+        case .browserAccess:
+            self.me = me
+            self.peers = peers
+            connected = []; history = shortHistory
+            events = [.browserAccess]
+        case .browserVisitor:
+            self.me = me
+            self.peers = Array(peers.prefix(2))
+            // Only the two devices that are here.
+            connected = [0]; history = shortHistory.filter { $0.peer < 2 }
+            events = [.browserVisitor(emoji: "🦁", browser: Self.windowsChrome)]
+        case .browserManage:
+            self.me = me
+            self.peers = peers
+            connected = []; history = shortHistory
+            events = [
+                .browserVisitor(emoji: "🦁", browser: Self.windowsChrome),
+                .browserVisitor(emoji: "🐙", browser: BrowserDescription(browser: "Chrome", system: "Android")),
+                .browserAccess,
+            ]
         }
         lastRecipient = id == .quickResend ? 1 : nil
         sendFraction = 0.62
     }
 
     // MARK: - Fixed cast
+
+    private static let windowsChrome = BrowserDescription(browser: "Chrome", system: "Windows")
 
     static let myEmoji = "🐟"
     /// A fox, a dolphin, an owl and a rainbow: varied shapes and colors.

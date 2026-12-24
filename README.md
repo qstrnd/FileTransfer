@@ -1,6 +1,6 @@
 # FileTransfer
 
-FileTransfer sends text, photos, videos and files between nearby Apple devices: iPhone, iPad and Mac. It needs no account, no internet and no cables. Devices find each other on the local network or over peer-to-peer Wi-Fi and Bluetooth, and the person receiving approves each connection.
+FileTransfer sends text, photos, videos and files between nearby Apple devices: iPhone, iPad and Mac. Any other device on the same Wi-Fi, such as an Android phone or a Windows PC, can join from its web browser. It needs no account, no internet and no cables. Devices find each other on the local network or over peer-to-peer Wi-Fi and Bluetooth, and the person receiving approves each connection.
 
 Each device appears as an emoji and a name. Open the app on two devices, tap the other device's bubble, and once it accepts, pick what to send.
 
@@ -40,6 +40,16 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
 - A toggle in the alert decides whether this transfer is kept in history.
 - If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
+
+**Browser access** (devices without the app)
+- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed.
+- A visitor appears as a bubble with a globe badge and an emoji and name of its own (they can change the name). Send to it like to any device, with everything the app can send. What the visitor sends arrives like any other transfer.
+- The page shows the exchange like the app's history: messages, links, photo mosaics and files, with a photo viewer, single downloads and **Download all** as a ZIP. Visitors send files (chosen, dropped or pasted) and text. It adapts to phones and computers and to light and dark mode, and speaks the app's languages.
+- **What they can see**: only what you send while they're connected (the default), or your whole history, for your own devices. The whole history is shared only until you stop, unless the page opens with the app.
+- Remove a visitor at any time; the QR code and the code change, so the old ones no longer work. Five wrong codes in a row lock code entry for 30 seconds, then longer.
+- **Turn on when the app opens** starts the page with the app. Otherwise it turns off by itself after 10 minutes if nobody joins.
+- The page works while FileTransfer is open. When you leave the app, the page says you're away, and it reconnects when you're back.
+- The connection is plain HTTP on the local network, so browsers label it "Not secure": use it on a network you trust.
 
 **Transfer history**
 - The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". Links show with a link symbol and open on a tap; a long press offers Copy and Share.
@@ -87,7 +97,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
   Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them; check the new images in the diff.
-- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend` and `sharedItems` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor` and `browserManage` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

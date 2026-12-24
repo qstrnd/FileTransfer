@@ -8,6 +8,10 @@ struct PeerCell: View {
     let onTap: () -> Void
     /// Stops a connection request that is still waiting for an answer.
     var onCancel: () -> Void = {}
+    /// The minus button of a connected bubble; nil does the same as a tap.
+    var onDisconnect: (() -> Void)?
+    /// On the web page in a browser, not a device with the app.
+    var isBrowserVisitor = false
     var size: CGFloat = 100
 
     // Both are driven by local state so they can fade independently
@@ -60,12 +64,23 @@ struct PeerCell: View {
                 }
                 .overlay(alignment: .topLeading) {
                     if state == .connected {
-                        badge("minus", action: onTap)
+                        badge("minus", action: onDisconnect ?? onTap)
+                            .accessibilityLabel(Text("Disconnect"))
                             .offset(x: -4, y: -4)
                             .transition(
                                 .scale(scale: 0.5).combined(with: .opacity)
                                 .animation(.spring(duration: 0.3))
                             )
+                    }
+                }
+
+                .overlay(alignment: .bottomTrailing) {
+                    if isBrowserVisitor {
+                        Image(systemName: "globe")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .glassBubble(diameter: 28)
+                            .accessibilityLabel(Text("In a browser"))
                     }
                 }
 

@@ -28,6 +28,12 @@ struct SearchHeroSection: View {
                 .buttonStyle(.plain)
             }
             .frame(width: circleSize, height: circleSize)
+            .overlay(alignment: .bottomTrailing) {
+                // The compact hero's bar has its own, beside the ⋯ button.
+                if !compact, let browserAccess = viewModel.browserAccess {
+                    BrowserAccessButton(viewModel: browserAccess).offset(x: 10, y: 6)
+                }
+            }
 
             if !compact {
                 nameStyle.label(viewModel.name)

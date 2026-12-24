@@ -15,7 +15,7 @@ final class DuoSnapshotTests: XCTestCase {
     private static let scenarios = [
         "onboarding", "searching", "nearby", "connected",
         "receivedText", "receivedLink", "receivedPhotos", "invitation", "connecting", "sending",
-        "quickResend", "sharedItems",
+        "quickResend", "sharedItems", "browserAccess", "browserVisitor", "browserManage",
     ]
 
     private enum Posture: String {
@@ -98,11 +98,13 @@ final class DuoSnapshotTests: XCTestCase {
         }
     }
 
-    /// The screen once it's on the right display and two captures in a row
-    /// match (alerts have finished fading in). Counted tries, not a clock.
+    /// The screen once it's on the right display and four captures in a row
+    /// match (alerts have finished fading in). Two aren't enough: a sheet's
+    /// last pixel of movement can take longer. Counted tries, not a clock.
     @MainActor
     private func stableScreenshot(_ posture: Posture) -> UIImage? {
         var previous: Data?
+        var matches = 1
         for _ in 0..<40 {
             let image = Self.normalized(XCUIScreen.main.screenshot().image)
             guard posture.matches(image.size) else {
@@ -110,7 +112,8 @@ final class DuoSnapshotTests: XCTestCase {
                 continue
             }
             let data = image.pngData()
-            if let data, data == previous { return image }
+            matches = data != nil && data == previous ? matches + 1 : 1
+            if matches == 4 { return image }
             previous = data
             usleep(250_000)
         }

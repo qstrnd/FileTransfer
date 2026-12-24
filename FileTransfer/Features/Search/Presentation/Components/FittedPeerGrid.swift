@@ -46,8 +46,10 @@ struct FittedPeerGrid: View {
         let state = viewModel.peerStates[peer] ?? .idle
         return PeerCell(
             peer: peer, state: state,
-            onTap: { state == .connected ? viewModel.disconnect(from: peer) : viewModel.connect(to: peer) },
+            onTap: { viewModel.select(peer) },
             onCancel: { viewModel.cancelConnect(to: peer) },
+            onDisconnect: { viewModel.disconnect(from: peer) },
+            isBrowserVisitor: viewModel.isBrowserVisitor(peer),
             size: size
         )
         .transition(.scale(scale: 0.8).combined(with: .opacity))

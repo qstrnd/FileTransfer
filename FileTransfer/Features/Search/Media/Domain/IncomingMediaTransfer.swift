@@ -111,4 +111,4 @@ struct ReceivedSlot {
     }
 }
 
-private let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "avi"]
+let videoExtensions: Set<String> = ["mp4", "mov", "m4v", "avi"]
