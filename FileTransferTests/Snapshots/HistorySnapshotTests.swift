@@ -21,7 +21,8 @@ struct HistorySnapshotTests {
     @Test(arguments: Rows.allCases)
     func dark(_ rows: Rows) async throws { try await assertRows(rows, style: .dark) }
 
-    @Test func rightToLeft() async throws { try await assertRows(.photos, style: .light, rightToLeft: true) }
+    @Test(arguments: [Rows.photos, .messages])
+    func rightToLeft(_ rows: Rows) async throws { try await assertRows(rows, style: .light, rightToLeft: true) }
 
     /// An iPad's column: the mosaic stops growing.
     @Test func wide() async throws { try await assertRows(.photos, style: .light, width: 700) }
@@ -50,6 +51,8 @@ struct HistorySnapshotTests {
                 + "I have both tickets, and there's a bakery next to the station if you want breakfast first.")
             add([owl], .received, .text, SampleText.link)
             add([fox, dolphin, owl], .sent, .text, "Photos from today are on their way")
+            add([dolphin], .sent, .text, "Hi")
+            add([fox], .received, .text, "Got them all, thank you! The one at the lake is my favorite")
         case .photos:
             for (index, count) in [1, 2, 3, 4, 10].enumerated() {
                 let urls = ScenarioFiles.photos(count, in: folder, startingAt: index * 10 + index)

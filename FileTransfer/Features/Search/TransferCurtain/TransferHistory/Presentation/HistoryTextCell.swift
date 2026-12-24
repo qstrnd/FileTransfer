@@ -59,6 +59,14 @@ final class HistoryTextCell: HistoryBaseCell {
         return v
     }()
 
+    private static let bubblePadding: CGFloat = 14
+    private lazy var bodyWidth: NSLayoutConstraint = {
+        let c = bodyLabel.widthAnchor.constraint(equalToConstant: 0)
+        // Gives way while the cell doesn't have its real width yet.
+        c.priority = UILayoutPriority(999)
+        return c
+    }()
+
     // UIStackView collapses hidden arranged subviews including their spacing.
     private let bodyStack: UIStackView = {
         let sv = UIStackView()
@@ -80,9 +88,10 @@ final class HistoryTextCell: HistoryBaseCell {
         // here, which would crash because the cell hasn't been returned yet.
         isSizingPass = true
         defer { isSizingPass = false }
-        // Twice: the text sits several views deep and only has its width after
-        // the first pass. The second decides whether "more" shows.
-        for _ in 0..<2 {
+        // Three times: the row only has its width after the first pass. The
+        // second fits the bubble to the text and decides whether "more" shows,
+        // and the third gives the text its height at that width.
+        for _ in 0..<3 {
             setNeedsLayout()
             layoutIfNeeded()
         }
@@ -115,9 +124,15 @@ final class HistoryTextCell: HistoryBaseCell {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard bodyLabel.bounds.width > 0 else { return }
+        let maxWidth = maxBodyWidth
+        guard maxWidth > 0 else { return }
+        let width = fittingBodyWidth(within: maxWidth)
+        if bodyWidth.constant != width {
+            bodyWidth.constant = width
+            bodyLabel.invalidateIntrinsicContentSize()
+        }
         guard !isExpanded else { return }
-        let shouldHide = !textOverflows(bodyLabel.text ?? "", width: bodyLabel.bounds.width)
+        let shouldHide = !textOverflows(bodyLabel.text ?? "", width: maxWidth)
         guard shouldHide != lastHiddenState else { return }
         lastHiddenState = shouldHide
         moreButton.isHidden = shouldHide
@@ -169,15 +184,16 @@ final class HistoryTextCell: HistoryBaseCell {
         NSLayoutConstraint.activate([
             bubble.topAnchor.constraint(equalTo: contentContainer.topAnchor),
             bubble.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
-            bubble.trailingAnchor.constraint(equalTo: contentContainer.trailingAnchor),
+            bubble.trailingAnchor.constraint(lessThanOrEqualTo: contentContainer.trailingAnchor),
             bubble.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -14),
 
             bodyStack.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 10),
-            bodyStack.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: 14),
-            bodyStack.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -14),
+            bodyStack.leadingAnchor.constraint(equalTo: bubble.leadingAnchor, constant: Self.bubblePadding),
+            bodyStack.trailingAnchor.constraint(equalTo: bubble.trailingAnchor, constant: -Self.bubblePadding),
             bodyStack.bottomAnchor.constraint(equalTo: bubble.bottomAnchor, constant: -10),
 
             bodyLabel.widthAnchor.constraint(equalTo: bodyStack.widthAnchor),
+            bodyWidth,
         ])
     }
 
@@ -190,7 +206,7 @@ final class HistoryTextCell: HistoryBaseCell {
         UIView.performWithoutAnimation {
             setLineLimit(expanding ? 0 : 2)
             if !expanding {
-                moreButton.isHidden = !textOverflows(bodyLabel.text ?? "", width: bodyLabel.bounds.width)
+                moreButton.isHidden = !textOverflows(bodyLabel.text ?? "", width: maxBodyWidth)
                 lastHiddenState = moreButton.isHidden
             }
             updateMoreButtonTitle()
@@ -213,6 +229,23 @@ final class HistoryTextCell: HistoryBaseCell {
         var config = moreButton.configuration
         config?.title = isExpanded ? "less" : "more"
         moreButton.configuration = config
+    }
+
+    /// The text's width in a bubble as wide as the row.
+    private var maxBodyWidth: CGFloat { contentContainer.bounds.width - 2 * Self.bubblePadding }
+
+    /// As wide as the longest line, so a short message gets a short bubble. A
+    /// text with "more" takes the whole row, so opening it doesn't change the
+    /// bubble's width.
+    private func fittingBodyWidth(within maxWidth: CGFloat) -> CGFloat {
+        guard !textOverflows(bodyLabel.text ?? "", width: maxWidth) else { return maxWidth }
+        let longestLine = bodyLabel.attributedText.boundingRect(
+            with: CGSize(width: maxWidth, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            context: nil
+        ).width
+        // A point to spare, so rounding never pushes a word onto a new line.
+        return min(maxWidth, ceil(longestLine) + 1)
     }
 
     /// True when `text` needs more than 2 lines at `width`.
