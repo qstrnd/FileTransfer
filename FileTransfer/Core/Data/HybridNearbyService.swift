@@ -30,7 +30,7 @@ final class HybridNearbyService: NearbySessionService {
     private let uploadAuthorizer: any UploadAuthorizing
 
     init(
-        direct: any PeerConnectionService = MultipeerNearbyService(),
+        direct: any PeerConnectionService = NetworkNearbyService(),
         server: any FileTransferServerGate = HTTPFileTransferServer(),
         endpointResolver: any PeerEndpointResolving = BonjourPeerEndpointResolver(),
         policy: any TransportPolicy = DefaultTransportPolicy(),

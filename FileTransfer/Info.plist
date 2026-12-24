@@ -26,6 +26,7 @@
 		<string>_ft-demo._tcp</string>
 		<string>_ft-demo._udp</string>
 		<string>_ftdata._tcp</string>
+		<string>_ft-nearby._udp</string>
 	</array>
 	<key>NSAppTransportSecurity</key>
 	<dict>

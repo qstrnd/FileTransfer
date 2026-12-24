@@ -1031,6 +1031,8 @@ extension SearchViewModel: PeerSessionEvents {
         }
 
         lastPongReceived[peer.id] = .now
+        // Both asked, and tapping the device answered its request.
+        if pendingInvitationFrom == peer { pendingInvitationFrom = nil }
 
         if preState == .connected {
             // Receiving side already set .connected in acceptInvitation.
