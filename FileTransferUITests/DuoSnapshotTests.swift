@@ -75,6 +75,8 @@ final class DuoSnapshotTests: XCTestCase {
             // Set the hinge first, so the app starts on the right screen
             // instead of animating across.
             hinge.angle = posture.angle
+            // Anything on it, even synced from the Mac, lights the Pasteboard button.
+            UIPasteboard.general.items = []
             let app = XCUIApplication()
             app.launchArguments += ["-FTScenario", scenario]
             app.launch()
