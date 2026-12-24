@@ -144,6 +144,25 @@ struct HTTPTransferSendCoordinatorTests {
         #expect(progresses[0].completedUnitCount == progresses[0].totalUnitCount)
     }
 
+    @Test func progress_isWhatTheReceiverHas_notWhatWasHandedToTheSystem() async {
+        let harness = Harness()
+        let url = harness.makeTempFile("a.jpg", bytes: 100)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let files = [MediaFileToSend(url: url, logicalIndex: 0, logicalTotal: 1, kind: .regular, suggestedName: "a")]
+        let progress = harness.coordinator.sendMedia(files, to: harness.peer, endpoint: harness.endpoint) { _ in }[0]
+        await harness.settle()
+        let itemKey = harness.uploadGate.requests[0].itemKey
+
+        harness.coordinator.peerReceived(30, ofItem: itemKey, from: harness.peer)
+        harness.coordinator.uploadProgressed(itemKey: itemKey, sentBytes: 100, totalBytes: 100)
+        #expect(progress.completedUnitCount == 30)
+        // Nobody else gets a say.
+        harness.coordinator.peerReceived(90, ofItem: itemKey, from: Peer(displayName: "🐻 Bear", deviceID: UUID()))
+        #expect(progress.completedUnitCount == 30)
+        harness.uploadGate.finish(itemKey, with: .delivered)
+        #expect(progress.fractionCompleted == 1)
+    }
+
     @Test func headers_carrySameTransferIDAcrossBatchItems() async throws {
         let harness = Harness()
         let urls = [harness.makeTempFile("a.jpg"), harness.makeTempFile("b.jpg")]

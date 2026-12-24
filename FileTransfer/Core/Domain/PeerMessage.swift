@@ -23,6 +23,8 @@ nonisolated enum PeerMessage: Codable, Equatable, Sendable {
     case uploadToken(String)
     /// The sender gave up on a batch.
     case abandoned(transferID: String)
+    /// How much of an item has arrived so far, for the sender's progress bar.
+    case received(itemKey: String, bytes: Int64)
 
     /// Starts a stream of its own, followed by the file's bytes.
     case file(PeerFileHeader)

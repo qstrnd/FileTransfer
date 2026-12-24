@@ -68,10 +68,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var state: ItemState = .preparing
         var sha256Hex: String?
         var retryTask: Task<Void, Never>?
+        var delivery = DeliveryProgress()
 
-        init(source: Source, itemKey: String, info: IncomingTransferItemInfo, expectedBytes: Int64) {
+        init(source: Source, info: IncomingTransferItemInfo, expectedBytes: Int64) {
             self.source = source
-            self.itemKey = itemKey
+            self.itemKey = info.itemKey
             self.info = info
             self.expectedBytes = expectedBytes
             self.progress = Progress(totalUnitCount: max(1, expectedBytes))
@@ -134,7 +135,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             )
             return Item(
                 source: .media(file),
-                itemKey: Self.itemKey(transferID: transferID, index: file.logicalIndex, kind: file.kind),
                 info: info,
                 expectedBytes: Self.fileSize(file.url)
             )
@@ -157,7 +157,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             )
             return Item(
                 source: .file(file),
-                itemKey: Self.itemKey(transferID: transferID, index: file.index, kind: .regular),
                 info: info,
                 expectedBytes: Self.fileSize(file.url)
             )
@@ -238,6 +237,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         // Retries restart the byte count; summed batch progress dips honestly
         // instead of double-counting resent bytes.
         item.progress.completedUnitCount = 0
+        item.delivery = DeliveryProgress()
 
         var headers = TransferHTTPHeaders.encode(item: item.info, sender: localIdentity, sha256Hex: sha256Hex)
         // Missing only if the connection ended mid-batch: the receiver would
@@ -461,10 +461,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         UUID().uuidString.replacingOccurrences(of: "-", with: "")
     }
 
-    nonisolated private static func itemKey(transferID: String, index: Int, kind: MediaFileKind) -> String {
-        "\(transferID)/\(index)/\(kind.rawValue)"
-    }
-
     nonisolated private static func fileSize(_ url: URL) -> Int64 {
         (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int64).flatMap { $0 } ?? 0
     }
@@ -478,7 +474,16 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
         guard let (batch, item) = lookup(itemKey), !batch.fellBackToDirect,
               case .uploading = item.state else { return }
         if totalBytes > 0 { item.progress.totalUnitCount = totalBytes }
-        item.progress.completedUnitCount = sentBytes
+        guard let shown = item.delivery.sent(sentBytes) else { return }
+        item.progress.completedUnitCount = shown
+        notifyActivityProgress(batch)
+    }
+
+    func peerReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {
+        guard let (batch, item) = lookup(itemKey), batch.peer == peer, !batch.fellBackToDirect,
+              case .uploading = item.state else { return }
+        Self.log.debug("\(itemKey, privacy: .public): \(bytes) bytes arrived")
+        item.progress.completedUnitCount = item.delivery.received(bytes, of: item.progress.totalUnitCount)
         notifyActivityProgress(batch)
     }
 

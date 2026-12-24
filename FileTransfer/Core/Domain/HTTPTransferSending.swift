@@ -17,6 +17,9 @@ protocol HTTPTransferSending: AnyObject {
     /// Fired once each time the last in-flight batch reaches a terminal state.
     var onIdle: (@MainActor () -> Void)? { get set }
 
+    /// `peer` says it has this much of an item, for the progress shown.
+    func peerReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer)
+
     /// Starts the batch and synchronously returns one `Progress` per file
     /// (the same objects the existing send UI polls, surviving retries and
     /// transport fallback).
@@ -41,6 +44,12 @@ protocol DirectBatchSending: AnyObject {
     /// Tells `peer` the sender gave up on `transferID`, so it drops the items
     /// it already has instead of waiting for the rest.
     func abandonTransfer(_ transferID: String, to peer: Peer)
+    /// Tells `peer` how much of an item it's sending has arrived here.
+    func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer)
+}
+
+extension DirectBatchSending {
+    func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer) {}
 }
 
 /// A connection to nearby devices that can also carry a batch the HTTP path gave up on.

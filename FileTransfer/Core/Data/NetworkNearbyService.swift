@@ -404,6 +404,12 @@ final class NetworkNearbyService: NearbySessionService {
             }
         case (.connected, .abandoned(let transferID)):
             delegate?.didAbandonTransfer(transferID: transferID, from: link.peer)
+        case (.connected, .received(let itemKey, let bytes)):
+            if let file = link.outgoing[itemKey] {
+                file.progress.completedUnitCount = file.delivery.received(bytes, of: file.progress.totalUnitCount)
+            } else {
+                delegate?.didReportReceived(bytes, ofItem: itemKey, from: link.peer)
+            }
 
         default:
             // Not now, or not on this stream.
@@ -461,7 +467,7 @@ final class NetworkNearbyService: NearbySessionService {
         }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("peer_recv_\(UUID().uuidString).\(item.fileExtension)")
-        try await PeerChannel.store(header.bytes, from: stream, at: url)
+        try await PeerChannel.store(header.bytes, from: stream, at: url) { link.post(.received(itemKey: item.itemKey, bytes: $0)) }
         // Told before it's shown: the sender counts it as delivered from here.
         try? await PeerChannel.send(.fileStored, on: stream)
         switch item.payload {
@@ -527,6 +533,11 @@ extension NetworkNearbyService: DirectBatchSending {
         post(.abandoned(transferID: transferID), to: peer)
     }
 
+    func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer) {
+        guard let link = links[peer.id], link.phase == .connected else { return }
+        link.post(.received(itemKey: itemKey, bytes: bytes))
+    }
+
     private static func newTransferID() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "") }
 
     /// Sends a batch, a few files at a time. Every file ends in exactly one
@@ -548,7 +559,12 @@ extension NetworkNearbyService: DirectBatchSending {
                     guard let bytes else { throw CocoaError(.fileNoSuchFile) }
                     try await turns.take()
                     defer { turns.give() }
-                    try await PeerChannel.send(file.url, header: PeerFileHeader(file.item, bytes: bytes), over: connection, progress: progress)
+                    let outgoing = PeerLink.OutgoingFile(progress)
+                    link.outgoing[file.item.itemKey] = outgoing
+                    defer { link.outgoing[file.item.itemKey] = nil }
+                    try await PeerChannel.send(file.url, header: PeerFileHeader(file.item, bytes: bytes), over: connection) { sent in
+                        if let shown = outgoing.delivery.sent(sent) { progress.completedUnitCount = shown }
+                    }
                     progress.completedUnitCount = progress.totalUnitCount
                     result = .success(())
                 } catch {

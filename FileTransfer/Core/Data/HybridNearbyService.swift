@@ -245,6 +245,10 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
         delegate?.didAbandonTransfer(transferID: transferID, from: peer)
     }
 
+    func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {
+        httpSender.peerReceived(bytes, ofItem: itemKey, from: peer)
+    }
+
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
         trackReceiveStart(transferID: transferID, totalCount: totalCount, peer: peer)
         delegate?.didStartReceivingMedia(transferID: transferID, totalCount: totalCount, from: peer)
@@ -316,6 +320,10 @@ extension HybridNearbyService: FileTransferServerDelegate {
                 at: url, name: item.fileName ?? "file", from: peer
             )
         }
+    }
+
+    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, from peer: Peer) {
+        direct.reportReceived(bytes, ofItem: item.itemKey, to: peer)
     }
 
     func serverReceptionActivityChanged(activeCount: Int) {

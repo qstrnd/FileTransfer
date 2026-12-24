@@ -34,6 +34,8 @@ protocol NearbySessionServiceDelegate: AnyObject {
     /// The sender gave up on an incoming batch (cancelled, or items failed for
     /// good). Items of it that already arrived, or arrive later, are discarded.
     func didAbandonTransfer(transferID: String, from peer: Peer)
+    /// `peer` says how much of an item this device is sending has arrived.
+    func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer)
 }
 
 extension NearbySessionServiceDelegate {
@@ -56,6 +58,7 @@ extension NearbySessionServiceDelegate {
         from peer: Peer
     ) {}
     func didAbandonTransfer(transferID: String, from peer: Peer) {}
+    func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {}
 }
 
 @MainActor

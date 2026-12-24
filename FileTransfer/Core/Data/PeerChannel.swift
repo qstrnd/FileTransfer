@@ -78,7 +78,7 @@ nonisolated enum PeerChannel {
     /// Sends one file on a stream of its own and returns once the other side
     /// has stored all of it.
     @concurrent static func send(
-        _ url: URL, header: PeerFileHeader, over connection: Connection, progress: Progress
+        _ url: URL, header: PeerFileHeader, over connection: Connection, onSent: @MainActor (Int64) -> Void
     ) async throws {
         let file = try FileHandle(forReadingFrom: url)
         defer { try? file.close() }
@@ -91,7 +91,7 @@ nonisolated enum PeerChannel {
             guard let data = try file.read(upToCount: wanted), !data.isEmpty else { throw Failure.closedEarly }
             try await stream.send(data)
             sent += Int64(data.count)
-            progress.completedUnitCount = sent
+            await onSent(sent)
         }
         guard try await receive(on: stream, limit: { PeerMessage.maxBytesBeforeAccepting }) == .fileStored else {
             throw Failure.unexpectedAnswer
@@ -100,12 +100,15 @@ nonisolated enum PeerChannel {
 
     /// Stores the bytes that follow a file header at `url`. Leaves nothing
     /// behind when they don't all arrive.
-    @concurrent static func store(_ bytes: Int64, from stream: Stream, at url: URL) async throws {
+    @concurrent static func store(
+        _ bytes: Int64, from stream: Stream, at url: URL, onReceived: @MainActor (Int64) -> Void
+    ) async throws {
         do {
             guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
             let file = try FileHandle(forWritingTo: url)
             defer { try? file.close() }
             var received: Int64 = 0
+            var pace = ReportPace()
             while received < bytes {
                 try Task.checkCancellation()
                 let most = Int(min(Int64(chunk), bytes - received))
@@ -113,6 +116,7 @@ nonisolated enum PeerChannel {
                 guard !data.isEmpty else { throw Failure.closedEarly }
                 try file.write(contentsOf: data)
                 received += Int64(data.count)
+                if pace.isDue() { await onReceived(received) }
             }
         } catch {
             try? FileManager.default.removeItem(at: url)

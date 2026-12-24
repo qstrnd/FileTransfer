@@ -19,6 +19,8 @@ final class HTTPFileTransferServer: FileTransferServerGate {
 
     private var listener: NWListener?
     private(set) var activeReceptionCount = 0
+    /// Nil until the server listens.
+    var port: UInt16? { listener?.port?.rawValue }
 
     // Handlers are registered/removed on the main actor; each handler's own
     // state lives on its connection queue.
@@ -122,6 +124,12 @@ final class HTTPFileTransferServer: FileTransferServerGate {
             onBodyStart: { [weak self] started, item, sender, firstOfTransfer in
                 Task { @MainActor [weak self] in
                     self?.handlerBodyStarted(started, item: item, sender: sender, firstOfTransfer: firstOfTransfer)
+                }
+            },
+            onProgress: { [weak self] item, sender, bytes in
+                Task { @MainActor [weak self] in
+                    self?.delegate?.serverIsReceiving(
+                        item: item, bytes: bytes, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
                 }
             },
             onFinish: { [weak self] finished, outcome in

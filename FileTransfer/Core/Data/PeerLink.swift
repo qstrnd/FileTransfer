@@ -13,6 +13,12 @@ final class PeerLink {
         case closed
     }
 
+    final class OutgoingFile {
+        let progress: Progress
+        var delivery = DeliveryProgress()
+        init(_ progress: Progress) { self.progress = progress }
+    }
+
     /// Who is on the other end. For a link we opened, what we expect until
     /// they answer; after that, what they proved.
     var peer: Peer
@@ -20,6 +26,8 @@ final class PeerLink {
     private(set) var connection: PeerChannel.Connection?
     /// Batches already announced to the delegate.
     var announcedTransfers: Set<String> = []
+    /// Files on their way to the other device, by item key.
+    var outgoing: [String: OutgoingFile] = [:]
 
     /// Messages leave in the order they were posted.
     private let outbox = AsyncStream.makeStream(of: PeerMessage.self)

@@ -31,7 +31,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
 - **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a blue card at the top of the curtain, in place of the share buttons; select devices and tap Send, or Discard. Anything open in the app closes and the curtain returns to its usual height, so the card is always in view and covers neither your bubble nor the devices. Items not sent within a day, or replaced by a newer share, are deleted.
-- Progress shows per item and in bytes. If some items fail, the app says how many.
+- Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).
 - Large transfers go over a local HTTPS upload between the devices, with retries, and fall back to the devices' own connection when that isn't available. Everything sent between two devices with the app is encrypted. Every upload needs a token from the encrypted session, and received file names are sanitized.

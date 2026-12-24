@@ -55,6 +55,8 @@ struct NetworkNearbyServiceTests {
         func didReceivePing(from peer: Peer) { service.sendPong(to: peer) }
         func didReceivePong(from peer: Peer) { log("pong", peer) }
         func didAbandonTransfer(transferID: String, from peer: Peer) { log("abandoned", peer) }
+        var reports: [Int64] = []
+        func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) { if itemKey == "t/0/r" { reports.append(bytes) } }
         func didStartReceivingFile(transferID: String, totalCount: Int, from peer: Peer) { log("starting \(totalCount)", peer) }
         func didReceiveFile(transferID: String, index: Int, totalCount: Int, at url: URL, name: String, from peer: Peer) {
             received.append((name, (try? Data(contentsOf: url)) ?? Data()))
@@ -292,6 +294,15 @@ struct NetworkNearbyServiceTests {
         #expect(Set(fox.received.map(\.name)) == ["IMG_1 lp", "IMG_1 lpv"] && fox.received.allSatisfy { $0.data == big })
     }
 
+    /// An upload's progress comes back over the connection.
+    @Test func theReceiverReportsWhatHasArrived() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.service.reportReceived(5, ofItem: "t/0/r", to: fox.peer)
+        owl.service.reportReceived(9, ofItem: "t/0/r", to: fox.peer)
+        #expect(await Self.wait { fox.reports == [5, 9] })
+    }
+
     @Test func cancellingAFileDropsTheBatch_andLeavesNothingBehind() async throws {
         let (fox, owl) = await connectedPair()
         defer { fox.service.stop(); owl.service.stop() }
@@ -305,7 +316,7 @@ struct NetworkNearbyServiceTests {
 
         var outcome: Result<Void, TransferSendError>?
         let progress = fox.service.sendFiles([FileToSend(url: url, name: "huge.bin", index: 0, total: 1)], to: owl.peer) { outcome = $0 }
-        #expect(await Self.wait { owl.service.isReceiving })
+        #expect(await Self.wait { owl.service.isReceiving && (progress.first?.completedUnitCount ?? 0) > 0 })
         progress.first?.cancel()
         #expect(await Self.wait { outcome != nil && owl.events.contains("abandoned 🦊 Fox") && !owl.service.isReceiving })
         guard case .failure(.cancelled) = outcome else { Issue.record("expected a cancellation, got \(String(describing: outcome))"); return }

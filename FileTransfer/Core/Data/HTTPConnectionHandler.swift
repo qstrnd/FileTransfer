@@ -67,6 +67,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     /// transferID (LP companion videos never claim it, like the direct path).
     private let onBodyStart: @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ firstOfTransfer: Bool) -> Void
 
+    /// Fired a few times a second with the bytes stored so far.
+    private let onProgress: @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64) -> Void
+
     // Confined to `queue` (all connection callbacks and timers run there).
     private var headBuffer = Data()
     private var item: IncomingTransferItemInfo?
@@ -80,6 +83,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private var finished = false
     private var idleTimer: DispatchSourceTimer?
     private var bodyStarted = false
+    private var pace = ReportPace()
 
     init(
         connection: NWConnection,
@@ -87,12 +91,14 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         ledger: TransferReceptionLedger,
         authorizer: any UploadAuthorizing,
         onBodyStart: @escaping @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ firstOfTransfer: Bool) -> Void,
+        onProgress: @escaping @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64) -> Void = { _, _, _ in },
         onFinish: @escaping @Sendable (HTTPConnectionHandler, Outcome) -> Void
     ) {
         self.connection = connection
         self.queue = queue
         self.ledger = ledger
         self.authorizer = authorizer
+        self.onProgress = onProgress
         self.onBodyStart = onBodyStart
         self.onFinish = onFinish
     }
@@ -251,6 +257,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             }
             hasher.update(data: usable)
             receivedBytes += Int64(usable.count)
+            if let item, let sender, pace.isDue() { onProgress(item, sender, receivedBytes) }
         }
 
         if receivedBytes >= expectedBytes {
