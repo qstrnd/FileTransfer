@@ -22,6 +22,8 @@ struct SearchView: View {
     var namespace: Namespace.ID
     /// Banner slot above the curtain in portrait; nil hides it entirely.
     var adBanner: AdBannerViewModel? = nil
+    /// Draws an ad in that slot.
+    var adCard: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
 
     @State private var showRings = false
     @State private var showText = false
@@ -331,6 +333,11 @@ struct SearchView: View {
             onEditProfile: { viewModel.goBack() },
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },
+            removeAdsTitle: adBanner.flatMap { $0.offersRemoval ? $0.removeAdsTitle : nil },
+            onRemoveAds: { Task { await adBanner?.removeAds() } },
+            onAdPrivacyChoices: adBanner.flatMap { banner in
+                banner.offersPrivacyChoices ? { Task { await banner.showPrivacyChoices() } } : nil
+            },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
             insetFromCorner: insetFromCorner
         )
@@ -562,7 +569,7 @@ struct SearchView: View {
         }
         .overlay(alignment: .bottom) {
             if let adBanner {
-                AdBannerView(viewModel: adBanner)
+                AdBannerView(viewModel: adBanner, card: adCard)
                     .frame(maxWidth: 520)
                     .padding(.horizontal, adMargin)
                     .padding(.bottom, bottomMargin)
@@ -618,7 +625,7 @@ struct SearchView: View {
             onShareContact:    tapShare { showContactPicker = true },
             onSharePasteboard: tapShare { viewModel.beginPasteboardShare() },
             sharedCard: sharedItemsCard,
-            topAccessory: adBanner.map { AnyView(AdBannerView(viewModel: $0)) },
+            topAccessory: adBanner.map { AnyView(AdBannerView(viewModel: $0, card: adCard)) },
             onCoveredHeightChange: { portraitCurtainCover = $0 }
         )
     }

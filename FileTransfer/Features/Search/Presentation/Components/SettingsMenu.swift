@@ -12,6 +12,12 @@ struct SettingsMenu: View {
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
     var onQuickResend: () -> Void = {}
+    /// The purchase and its price ("Remove Ads · $1.99"). Here too because the
+    /// banner that offers it is empty when there's no ad.
+    var removeAdsTitle: String? = nil
+    var onRemoveAds: () -> Void = {}
+    /// Shown as "Ad Privacy Choices" when set.
+    var onAdPrivacyChoices: (() -> Void)? = nil
     /// Shown as "Restore Purchases" when set.
     var onRestorePurchases: (() -> Void)? = nil
     /// Inset from the top-trailing corner it is placed in. Off when the
@@ -45,6 +51,12 @@ struct SettingsMenu: View {
             }
             if let onRestorePurchases {
                 Section {
+                    if let removeAdsTitle {
+                        Button(removeAdsTitle, systemImage: "xmark.rectangle") { onRemoveAds() }
+                    }
+                    if let onAdPrivacyChoices {
+                        Button("Ad Privacy Choices", systemImage: "hand.raised") { onAdPrivacyChoices() }
+                    }
                     Button("Restore Purchases", systemImage: "arrow.clockwise") { onRestorePurchases() }
                 }
             }

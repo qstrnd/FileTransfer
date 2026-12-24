@@ -114,7 +114,8 @@ T = {
     "Write a message to share…": ["Nachricht zum Teilen schreiben …", "Escribe un mensaje para compartir…", "Écrivez un message à partager…", "Scrivi un messaggio da condividere…", "Escreva uma mensagem para compartilhar…", "Напишите сообщение…", "共有するメッセージを入力…", "공유할 메시지를 입력하세요…", "输入要共享的消息…"],
     "Yesterday": ["Gestern", "Ayer", "Hier", "Ieri", "Ontem", "Вчера", "昨日", "어제", "昨天"],
     "Your Identity": ["Deine Identität", "Tu identidad", "Votre identité", "La tua identità", "Sua identidade", "Ваш профиль", "あなたのID", "내 정보", "你的身份"],
-    "Your ad could be here": ["Platz für Werbung", "Tu anuncio aquí", "Votre pub ici", "La tua pubblicità qui", "Seu anúncio aqui", "Место для рекламы", "広告スペース", "광고 영역", "广告位"],
+    "Pay once to hide ads on all your devices.": ["Einmal zahlen und Werbung auf allen deinen Geräten ausblenden.", "Paga una vez y oculta los anuncios en todos tus dispositivos.", "Payez une fois pour masquer les pubs sur tous vos appareils.", "Paga una volta e nascondi la pubblicità su tutti i tuoi dispositivi.", "Pague uma vez e oculte os anúncios em todos os seus dispositivos.", "Заплатите один раз, и рекламы не будет на всех ваших устройствах.", "一度の購入で、すべてのデバイスの広告が非表示になります。", "한 번 결제하면 모든 기기에서 광고가 사라집니다.", "一次付费，在你的所有设备上隐藏广告。"],
+    "Ad Privacy Choices": ["Datenschutz bei Werbung", "Privacidad de los anuncios", "Confidentialité des pubs", "Privacy della pubblicità", "Privacidade dos anúncios", "Конфиденциальность рекламы", "広告のプライバシー設定", "광고 개인정보 설정", "广告隐私选项"],
     "Your name": ["Dein Name", "Tu nombre", "Votre nom", "Il tuo nome", "Seu nome", "Ваше имя", "あなたの名前", "이름", "你的名字"],
     "Tap the emoji or name to edit": ["Tippe auf Emoji oder Namen zum Bearbeiten", "Toca el emoji o el nombre para editarlo", "Touchez l’emoji ou le nom pour le modifier", "Tocca l’emoji o il nome per modificarli", "Toque no emoji ou no nome para editar", "Нажмите на эмодзи или имя, чтобы изменить", "絵文字か名前をタップして編集", "이모지나 이름을 탭하여 편집", "轻点表情或名称进行编辑"],
     "disconnected": ["ist getrennt", "se desconectó", "s’est déconnecté", "si è disconnesso", "foi desconectado", "отключено", "が切断されました", "연결이 해제됨", "已断开连接"],
@@ -433,6 +434,17 @@ SHARE_T = {
 
 # Info.plist strings (FileTransfer target)
 INFOPLIST = {
+    "NSUserTrackingUsageDescription": ("Your activity would be used to show you ads that fit you better. What you send and receive is never shared with advertisers.", [
+        "Deine Aktivität würde genutzt, um dir passendere Werbung zu zeigen. Was du sendest und empfängst, wird nie mit Werbetreibenden geteilt.",
+        "Tu actividad se usaría para mostrarte anuncios más adecuados para ti. Lo que envías y recibes nunca se comparte con anunciantes.",
+        "Votre activité servirait à vous montrer des pubs plus adaptées. Ce que vous envoyez et recevez n’est jamais partagé avec les annonceurs.",
+        "La tua attività verrebbe usata per mostrarti pubblicità più adatta a te. Ciò che invii e ricevi non viene mai condiviso con gli inserzionisti.",
+        "Sua atividade seria usada para mostrar anúncios mais adequados a você. O que você envia e recebe nunca é compartilhado com anunciantes.",
+        "Данные о ваших действиях помогут показывать более подходящую рекламу. То, что вы отправляете и получаете, никогда не передаётся рекламодателям.",
+        "アクティビティは、あなたに合った広告を表示するために使用されます。送受信した内容が広告主と共有されることはありません。",
+        "활동 정보는 더 알맞은 광고를 보여주는 데 사용됩니다. 주고받은 내용은 광고주와 절대 공유되지 않습니다.",
+        "你的活动信息将用于显示更适合你的广告。你发送和接收的内容绝不会与广告商共享。",
+    ]),
     "NSLocalNetworkUsageDescription": ("FileTransfer discovers nearby devices and transfers your texts, photos, and files to them directly over the local network.", [
         "FileTransfer findet Geräte in der Nähe und überträgt deine Texte, Fotos und Dateien direkt über das lokale Netzwerk.",
         "FileTransfer encuentra dispositivos cercanos y les transfiere tus textos, fotos y archivos directamente por la red local.",

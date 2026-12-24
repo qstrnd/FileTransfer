@@ -65,6 +65,10 @@ final class TransferCurtainViewController: UIViewController {
 
     /// Optional SwiftUI content pinned above the sheet (see `setTopAccessory`).
     var topAccessoryHost: UIHostingController<AnyView>?
+    /// At the bottom of the screen instead of above the sheet.
+    var isTopAccessoryDocked = false
+    /// Fading out before it changes places.
+    var isTopAccessoryMoving = false
     /// Called with the height the collapsed curtain covers (see `reportCoveredHeight`).
     var onCoveredHeightChange: ((CGFloat) -> Void)?
     var lastReportedCoveredHeight: CGFloat = 0
@@ -169,6 +173,7 @@ final class TransferCurtainViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        layoutTopAccessory()
         refreshCollapsedDetent(animated: false)
         guard !hasSnappedInitially, collapsedOffset > 0 else { return }
         hasSnappedInitially = true
@@ -185,8 +190,7 @@ final class TransferCurtainViewController: UIViewController {
 
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
-        let sb = view.safeAreaInsets.bottom
-        collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: sb + 20, right: 0)
+        layoutTopAccessory()
         computeDetents()
     }
 

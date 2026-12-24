@@ -10,6 +10,8 @@
 		5A9500000000000000000003 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9500000000000000000002 /* SnapshotTesting */; };
 		5A9500000000000000000005 /* SnapshotTesting in Frameworks */ = {isa = PBXBuildFile; productRef = 5A9500000000000000000004 /* SnapshotTesting */; };
 		AF17DEC0DE0000000000000C /* TransferWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF17DEC0DE00000000000001 /* TransferWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		AD0B00000000000000000003 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = AD0B00000000000000000002 /* GoogleMobileAds */; };
+		AD0B00000000000000000006 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = AD0B00000000000000000005 /* GoogleUserMessagingPlatform */; };
 		DE71CE0000000000000003 /* DeviceKit in Frameworks */ = {isa = PBXBuildFile; productRef = DE71CE0000000000000002 /* DeviceKit */; };
 		5E4AEE7E0000000000000002 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E4AEE7E0000000000000001 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -145,6 +147,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				DE71CE0000000000000003 /* DeviceKit in Frameworks */,
+				AD0B00000000000000000003 /* GoogleMobileAds in Frameworks */,
+				AD0B00000000000000000006 /* GoogleUserMessagingPlatform in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -233,6 +237,8 @@
 			name = FileTransfer;
 			packageProductDependencies = (
 				DE71CE0000000000000002 /* DeviceKit */,
+				AD0B00000000000000000002 /* GoogleMobileAds */,
+				AD0B00000000000000000005 /* GoogleUserMessagingPlatform */,
 			);
 			productName = FileTransfer;
 			productReference = A1628F1D2FE9C5CA00A4A1D3 /* FileTransfer.app */;
@@ -376,6 +382,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */,
+				AD0B00000000000000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
+				AD0B00000000000000000004 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
 				5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
 			);
 			preferredProjectObjectVersion = 77;
@@ -496,6 +504,8 @@
 		A1628F422FE9C5CC00A4A1D3 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ADMOB_APP_ID = "ca-app-pub-3940256099942544~1458002511";
+				ADMOB_NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/3986624511";
 				ASSETCATALOG_COMPILER_APPICON_NAME = FileTransferIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FileTransfer/FileTransfer.entitlements;
@@ -517,6 +527,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				"OTHER_LDFLAGS[sdk=iphone*]" = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.qstrnd.FileTransfer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -534,6 +548,8 @@
 		A1628F432FE9C5CC00A4A1D3 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ADMOB_APP_ID = "ca-app-pub-3940256099942544~1458002511";
+				ADMOB_NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/3986624511";
 				ASSETCATALOG_COMPILER_APPICON_NAME = FileTransferIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FileTransfer/FileTransfer.entitlements;
@@ -555,6 +571,10 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				"OTHER_LDFLAGS[sdk=iphone*]" = (
+					"$(inherited)",
+					"-ObjC",
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.qstrnd.FileTransfer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -970,6 +990,22 @@
 				minimumVersion = 5.0.0;
 			};
 		};
+		AD0B00000000000000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-mobile-ads.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.13.0;
+			};
+		};
+		AD0B00000000000000000004 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/googleads/swift-package-manager-google-user-messaging-platform.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 3.1.0;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -987,6 +1023,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */;
 			productName = DeviceKit;
+		};
+		AD0B00000000000000000002 /* GoogleMobileAds */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD0B00000000000000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
+			productName = GoogleMobileAds;
+		};
+		AD0B00000000000000000005 /* GoogleUserMessagingPlatform */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AD0B00000000000000000004 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
+			productName = GoogleUserMessagingPlatform;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

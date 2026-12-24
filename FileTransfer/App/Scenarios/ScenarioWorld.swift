@@ -2,6 +2,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 /// Everything one scenario runs on: the scripted device service, an in-memory
 /// history seeded with sample transfers, and quiet stand-ins for haptics,
@@ -19,8 +20,8 @@ final class ScenarioWorld {
     let historyStore: TransferHistoryStore
     let connectionHistory = InMemoryConnectionHistoryStore()
     let profileStore: ScenarioProfileStore
-    /// No banner: screenshots and snapshots show the app without ads.
-    let adBanner = AdBannerViewModel(gate: ScenarioAdRemovalGate())
+    /// A made-up ad in the `advertisement` scenario, nothing in the others.
+    let adBanner: AdBannerViewModel
     /// Settings (retention, auto-connect) in their own suite, reset each run,
     /// so the user's real settings never leak in or get changed.
     let settingsDefaults: UserDefaults
@@ -34,6 +35,10 @@ final class ScenarioWorld {
     init(scenario: AppScenario) {
         self.scenario = scenario
         service = ScenarioNearbyService(scenario: scenario)
+        adBanner = AdBannerViewModel(
+            gate: ScenarioAdRemovalGate(adFree: scenario.id != .advertisement),
+            ads: ScenarioAdGate()
+        )
         let container = try! ModelContainer(
             for: TransferItem.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
@@ -206,12 +211,28 @@ final class ScenarioHaptics: HapticsGate {
     func warning() {}
 }
 
-/// Already ad-free, so the banner stays hidden and StoreKit is never asked.
+/// A fixed answer, so StoreKit is never asked.
 nonisolated struct ScenarioAdRemovalGate: AdRemovalGate {
-    func isAdFree() async -> Bool { true }
-    func displayPrice() async -> String? { nil }
+    let adFree: Bool
+    func isAdFree() async -> Bool { adFree }
+    func displayPrice() async -> String? { "$1.99" }
     func purchase() async throws(AdRemovalError) -> Bool { false }
-    func restore() async -> Bool { true }
+    func restore() async -> Bool { adFree }
     func entitlementUpdates() -> AsyncStream<Bool> { AsyncStream { $0.finish() } }
+}
+
+/// The same made-up ad every time, without the ad network.
+final class ScenarioAdGate: AdGate {
+    let offersPrivacyChoices = false
+    func prepare() async -> Bool { true }
+    func loadAd() async -> NativeAdContent? {
+        let icon = UIGraphicsImageRenderer(size: CGSize(width: 102, height: 102)).pngData { context in
+            UIColor.systemOrange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 102, height: 102))
+            ("🧭" as NSString).draw(at: CGPoint(x: 19, y: 13), withAttributes: [.font: UIFont.systemFont(ofSize: 60)])
+        }
+        return NativeAdContent(id: UUID(), headline: "Plan your next trip", callToAction: "Install", icon: icon)
+    }
+    func showPrivacyChoices() async {}
 }
 #endif

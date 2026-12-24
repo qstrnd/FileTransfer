@@ -28,10 +28,8 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 
 - **App Group for the share extension**: register `group.com.qstrnd.FileTransfer` in the Apple Developer portal and add it to the App IDs `com.qstrnd.FileTransfer` and `com.qstrnd.FileTransfer.ShareExtension` (Xcode's automatic signing may do this when you build to a device). Without it the extension shows "Couldn’t prepare these items". For the Mac App Store build, check the Mac profiles accept the same group identifier.
 
-- **Ad banner on Mac**: in an ad-hoc build StoreKit never answers, so the banner stays hidden by design. Check it shows in a TestFlight build. iPhone and iPad already show it.
-
 ## Ads / purchase (#10)
 
 - ~~Create the `com.qstrnd.FileTransfer.removeAds` non-consumable in App Store Connect.~~ Done 2026-12-17: $1.99, Family Sharing on, 11 languages, all countries, review screenshot uploaded. It's Ready to Submit; add it to version 1.0's In-App Purchases section when that version goes to review.
 - For local testing, select `FileTransfer.storekit` (repo root) under Edit Scheme → Run → Options → StoreKit Configuration.
-- The banner is a placeholder. Replace `AdBannerView.placeholder` with an ad SDK view if you add one. With an ad network you also need ATT and a privacy manifest.
+- **Before the App Store release**: set up AdMob and swap in the real IDs, following [docs/ads.md](docs/ads.md). Until then every build shows Google's test ads, which earn nothing.

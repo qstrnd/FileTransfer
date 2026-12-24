@@ -1,6 +1,6 @@
 # FileTransfer
 
-FileTransfer sends text, photos, videos and files between nearby Apple devices: iPhone, iPad and Mac. Any other device on the same Wi-Fi, such as an Android phone or a Windows PC, can join from its web browser. It needs no account, no internet and no cables. Devices find each other on the local network or over peer-to-peer Wi-Fi and Bluetooth, and the person receiving approves each connection.
+FileTransfer sends text, photos, videos and files between nearby Apple devices: iPhone, iPad and Mac. Any other device on the same Wi-Fi, such as an Android phone or a Windows PC, can join from its web browser. It needs no account, no internet and no cables. (The free version loads a small ad when there is internet.) Devices find each other on the local network or over peer-to-peer Wi-Fi and Bluetooth, and the person receiving approves each connection.
 
 Each device appears as an emoji and a name. Open the app on two devices, tap the other device's bubble, and once it accepts, pick what to send.
 
@@ -80,7 +80,10 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Toasts for connections, disconnections and copying.
 
 **Monetization**
-- An ad banner (currently a placeholder) above the curtain, removable with a one-time Remove Ads purchase. Restore Purchases is in the ⋯ menu.
+- On iPhone and iPad, one small ad above the curtain, at the bottom of the screen while the history is open (under the devices in landscape), from Google AdMob, labelled as an ad. It only appears when one has loaded: offline there's no ad and no empty space. The Mac app has no ads.
+- iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes first (refusing there skips the tracking question), and **Ad Privacy Choices** in the ⋯ menu reopens it.
+- A one-time Remove Ads purchase, on the ✕ beside the ad and in the ⋯ menu, with Restore Purchases. People who bought it never contact the ad network.
+- Builds show Google's test ads until the app has its own AdMob IDs (see [docs/ads.md](docs/ads.md)).
 
 ### Built but switched off
 
@@ -98,7 +101,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
   Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them (`--record-changed` only those that differ); check the new images in the diff.
-- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor` and `browserManage` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, and no ads except a made-up one in `advertisement`. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor`, `browserManage` and `advertisement` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).
