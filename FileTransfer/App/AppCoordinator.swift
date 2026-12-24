@@ -11,6 +11,8 @@ final class AppCoordinator {
     let adBanner: AdBannerViewModel
 
     private let service: any NearbySessionService
+    /// Nil hides browser access; scenario mode brings its own.
+    private let browserAccess: (any BrowserAccessGate)?
     private let identityStore: any DeviceIdentityStore
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
@@ -37,7 +39,7 @@ final class AppCoordinator {
     var savedProfile: UserProfile? { profileStore.savedProfile }
 
     init(
-        service: any NearbySessionService = HybridNearbyService(),
+        service: (any NearbySessionService)? = nil,
         identityStore: any DeviceIdentityStore = UserDefaultsDeviceIdentityStore(),
         connectionHistory: any ConnectionHistoryStore = UserDefaultsConnectionHistoryStore(),
         profileStore: any UserProfileStore = UserDefaultsUserProfileStore(),
@@ -45,11 +47,19 @@ final class AppCoordinator {
         adBanner: AdBannerViewModel? = nil,
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
-        self.service = service
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
-        self.historyStore = historyStore ?? Self.makeHistoryStore()
+        let history = historyStore ?? Self.makeHistoryStore()
+        self.historyStore = history
+        if let service {
+            self.service = service
+            browserAccess = nil
+        } else {
+            let server = BrowserAccessServer(history: { history.records }, thumbnails: HistoryThumbnailService())
+            browserAccess = server
+            self.service = BrowserAwareNearbyService(nearby: HybridNearbyService(), browser: server)
+        }
         self.adBanner = adBanner ?? AdBannerViewModel(gate: StoreKitAdRemovalService())
         self.searchViewModelFactory = searchViewModelFactory
         // All stored properties are initialised — safe to reference self.
@@ -119,6 +129,7 @@ final class AppCoordinator {
             historyStore: historyStore,
             attachmentCache: attachmentCache,
             shareInbox: shareInbox,
+            browserAccessGate: browserAccess,
             onBack: onBack
         )
     }

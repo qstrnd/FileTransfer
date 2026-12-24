@@ -15,6 +15,7 @@ import SwiftData
 final class ScenarioWorld {
     let scenario: AppScenario
     let service: ScenarioNearbyService
+    let browserAccess = ScenarioBrowserAccessGate()
     let historyStore: TransferHistoryStore
     let connectionHistory = InMemoryConnectionHistoryStore()
     let profileStore: ScenarioProfileStore
@@ -67,6 +68,7 @@ final class ScenarioWorld {
             haptics: ScenarioHaptics(),
             settingsDefaults: settingsDefaults,
             shareInbox: shareInbox,
+            browserAccessGate: browserAccess,
             onBack: onBack
         )
     }
@@ -105,6 +107,12 @@ final class ScenarioWorld {
             case .sharePhotos(let count):
                 sharePhotos(count)
                 viewModel.refreshSharedItems()
+            case .browserVisitor(let emoji, let browser):
+                browserAccess.turnOn()
+                let language = Bundle.main.preferredLocalizations.first ?? "en"
+                browserAccess.join(emoji: emoji, name: NameGenerator.names(for: emoji, language: language).first ?? emoji, browser: browser)
+            case .browserAccess:
+                viewModel.browserAccess?.openSheet()
             }
         }
         isSettled = true

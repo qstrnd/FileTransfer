@@ -77,10 +77,14 @@ struct SearchPeerGrid: View {
 
     private func peerCell(_ peer: Peer) -> some View {
         let state = viewModel.peerStates[peer] ?? .idle
-        let action: () -> Void = (state == .connected)
-            ? { viewModel.disconnect(from: peer) }
-            : { viewModel.connect(to: peer) }
-        return PeerCell(peer: peer, state: state, onTap: action, onCancel: { viewModel.cancelConnect(to: peer) }, size: cellSize)
+        return PeerCell(
+            peer: peer, state: state,
+            onTap: { viewModel.select(peer) },
+            onCancel: { viewModel.cancelConnect(to: peer) },
+            onDisconnect: { viewModel.disconnect(from: peer) },
+            isBrowserVisitor: viewModel.isBrowserVisitor(peer),
+            size: cellSize
+        )
             .transition(.scale(scale: 0.8).combined(with: .opacity))
     }
 }

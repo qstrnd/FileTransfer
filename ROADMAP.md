@@ -27,7 +27,7 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 
 ## Later: widen the audience and add convenience
 
-8. **Receive in a browser.** The app already runs an HTTP server for transfers. Serve a small page with a QR code so a non-Apple device (Android, Windows) on the same Wi-Fi can download or upload files. This opens the app to mixed households and offices without native apps. Effort: medium, plus security work (one-time links, expiry).
+8. ~~**Receive in a browser.** The app already runs an HTTP server for transfers. Serve a small page with a QR code so a non-Apple device (Android, Windows) on the same Wi-Fi can download or upload files. This opens the app to mixed households and offices without native apps. Effort: medium, plus security work (one-time links, expiry).~~ Done, both directions: the app serves a page with a QR code and a code to type, visitors appear as bubbles, and the page shows only what's shared with it unless the whole history is chosen. Built on Apple's Network framework and a self-contained page, no libraries. Checked by unit tests and with a desktop browser against the simulator; phones and other browsers are in TODO.md. Possible next steps: convert HEIC photos to JPEG for Windows, and encrypt the connection.
 9. **Folders.** Send a folder as one item (zipped on the way, unpacked on arrival) and keep its structure. Effort: small to medium.
 10. **Received files browser and search.** A view of everything received, grouped by type, and search across history. It becomes worth it as history grows with "Forever" retention. Effort: medium.
 11. **Home Screen widget and Control Center control.** Open straight to sending the clipboard or the latest photo. Effort: small, after 7.
