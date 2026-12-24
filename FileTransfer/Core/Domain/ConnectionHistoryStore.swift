@@ -11,6 +11,9 @@ struct ConnectionRecord: Codable, Equatable, Sendable {
     /// When this device last sent something to it; nil if it never has.
     /// Optional so records saved before it existed still decode.
     var lastSent: Date? = nil
+    /// Fingerprint of the key the device proved when it was accepted. Nil for
+    /// a device last connected before keys existed: it has to be accepted again.
+    var keyFingerprint: String? = nil
 }
 
 // MARK: - Protocol
@@ -35,8 +38,21 @@ extension ConnectionHistoryStore {
             deviceID: id,
             displayName: peer.displayName,
             lastConnected: connectedAt,
-            lastSent: previous?.lastSent
+            lastSent: previous?.lastSent,
+            keyFingerprint: peer.keyFingerprint ?? previous?.keyFingerprint
         ))
+    }
+
+    /// The key `deviceID` proved when it was last accepted.
+    func keyFingerprint(for deviceID: UUID?) -> String? {
+        allRecords().first { $0.deviceID == deviceID }?.keyFingerprint
+    }
+
+    /// Makes `deviceID` a stranger again: it needs to be accepted once more.
+    func forgetKey(of deviceID: UUID?) {
+        guard var known = allRecords().first(where: { $0.deviceID == deviceID }) else { return }
+        known.keyFingerprint = nil
+        record(known)
     }
 
     /// Notes that something was sent to `peers` at `date`, so the most recent
@@ -51,7 +67,8 @@ extension ConnectionHistoryStore {
                 deviceID: id,
                 displayName: peer.displayName,
                 lastConnected: previous?.lastConnected ?? date,
-                lastSent: date
+                lastSent: date,
+                keyFingerprint: previous?.keyFingerprint
             ))
         }
     }

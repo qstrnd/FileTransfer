@@ -5,6 +5,10 @@ struct Peer: Sendable, Identifiable, Hashable, Codable {
     /// The device's stable ID. Nil for a device known only by name, such as
     /// one in an old history record.
     let deviceID: UUID?
+    /// Fingerprint of the key this device proved it holds (on a connection),
+    /// or must prove (when connecting to a known one). Nil when only discovered:
+    /// the ID anyone can announce, the key nobody else has.
+    let keyFingerprint: String?
 
     /// Two devices can share a name, and one device can change its name, so
     /// the device ID decides. The name stands in when there is no ID.
@@ -13,9 +17,10 @@ struct Peer: Sendable, Identifiable, Hashable, Codable {
     nonisolated static func == (lhs: Peer, rhs: Peer) -> Bool { lhs.id == rhs.id }
     nonisolated func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    nonisolated init(displayName: String, deviceID: UUID? = nil) {
+    nonisolated init(displayName: String, deviceID: UUID? = nil, keyFingerprint: String? = nil) {
         self.displayName = displayName
         self.deviceID = deviceID
+        self.keyFingerprint = keyFingerprint
     }
 }
 

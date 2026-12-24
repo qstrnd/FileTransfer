@@ -12,6 +12,9 @@ protocol NearbySessionServiceDelegate: AnyObject {
     func didReceiveReconnectInvitation(from peer: Peer)
     /// The sender withdrew an invitation that was still waiting for an answer.
     func didCancelInvitation(from peer: Peer)
+    /// The device answering a request proved another key than `peer` had before.
+    /// The connection is refused; `didDisconnect` follows.
+    func didFindDifferentKey(for peer: Peer)
     func didReceive(message: TransferMessage)
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer)
     func didReceiveMediaItem(
@@ -36,6 +39,7 @@ protocol NearbySessionServiceDelegate: AnyObject {
 extension NearbySessionServiceDelegate {
     func didReceiveReconnectInvitation(from peer: Peer) {}
     func didCancelInvitation(from peer: Peer) {}
+    func didFindDifferentKey(for peer: Peer) {}
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {}
     func didReceiveMediaItem(
         transferID: String, index: Int, totalCount: Int,

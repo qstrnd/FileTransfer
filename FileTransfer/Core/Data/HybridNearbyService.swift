@@ -236,6 +236,7 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     func didReceiveInvitation(from peer: Peer)    { delegate?.didReceiveInvitation(from: peer) }
     func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
     func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }
+    func didFindDifferentKey(for peer: Peer)      { delegate?.didFindDifferentKey(for: peer) }
     func didReceive(message: TransferMessage)     { delegate?.didReceive(message: message) }
     func didReceiveContact(data: Data, from peer: Peer) { delegate?.didReceiveContact(data: data, from: peer) }
     func didReceivePing(from peer: Peer)          { delegate?.didReceivePing(from: peer) }

@@ -452,7 +452,7 @@ final class SearchViewModel {
         // The user asked for this device by name: lift a manual disconnect.
         manuallyDisconnectedPeers.remove(peer.id)
         // A device we've connected to before lets us in without a prompt.
-        initiateConnect(to: peer, isReconnect: ConnectionPolicy.isKnown(peer, history: connectionHistory))
+        initiateConnect(to: peer, isReconnect: ConnectionPolicy.canReconnect(to: peer, history: connectionHistory))
         // The "is connected" toast is for connections nobody tapped for.
         reconnectingPeers.remove(peer.id)
         recentlyLaunchedPeers.remove(peer.id)
@@ -490,7 +490,10 @@ final class SearchViewModel {
             reconnectingPeers.insert(peer.id)
             if isRecentlyLaunched { recentlyLaunchedPeers.insert(peer.id) }
         }
-        service.connect(to: peer, isReconnect: isReconnect)
+        service.connect(to: Peer(
+            displayName: peer.displayName, deviceID: peer.deviceID,
+            keyFingerprint: connectionHistory.keyFingerprint(for: peer.deviceID)
+        ), isReconnect: isReconnect)
 
         let attempt = UUID()
         connectAttempts[peer.id] = attempt
@@ -973,7 +976,7 @@ extension SearchViewModel: PeerSessionEvents {
     private func maybeAutoReconnect(to peer: Peer) {
         guard settings.autoConnectOnStartup,
               let peerDeviceID = peer.deviceID,
-              connectionHistory.hasConnected(to: peerDeviceID),
+              ConnectionPolicy.canReconnect(to: peer, history: connectionHistory),
               (peerStates[peer] ?? .idle) == .idle,
               !manuallyDisconnectedPeers.contains(peer.id) else { return }
         // When returning from background we always initiate so that the toast
@@ -1125,9 +1128,8 @@ extension SearchViewModel: PeerSessionEvents {
             service.declineInvitation(from: peer)
             return
         }
-        // An older app version doesn't mark a known device's request. The name
-        // alone isn't enough here: another device may share it.
-        if settings.autoConnectOnStartup, peer.deviceID != nil, ConnectionPolicy.isKnown(peer, history: connectionHistory) {
+        // It may know us without marking the request, e.g. after losing its history.
+        if settings.autoConnectOnStartup, ConnectionPolicy.isKnown(peer, history: connectionHistory) {
             acceptKnownDevice(peer)
             return
         }
@@ -1192,6 +1194,19 @@ extension SearchViewModel: PeerSessionEvents {
         pendingInvitationFrom = nil
         toastCenter.show(id: "cancelledRequest", duration: 4) {
             PeerToastCapsule(peer: peer, message: String(localized: "canceled the request", comment: "Follows a device name in a toast: it no longer asks to connect"))
+        }
+    }
+
+    /// The device answering isn't the one connected to before, though it
+    /// announces the same ID: either its key was lost, or it's an impostor.
+    /// An automatic connection just doesn't happen. After a tap, the user is
+    /// told, and connecting again starts over as with a new device.
+    func peerKeyChanged(_ peer: Peer) {
+        log.warning("peerKeyChanged — \(peer.displayName, privacy: .public)")
+        guard !reconnectingPeers.contains(peer.id) else { return }
+        connectionHistory.forgetKey(of: peer.deviceID)
+        toastCenter.show(id: "keyChanged", duration: 6) {
+            PeerToastCapsule(peer: peer, message: String(localized: "may be a different device. Connect again if you trust it.", comment: "Follows a device name in a toast: a device you connected to before couldn't prove it is the same one"))
         }
     }
 

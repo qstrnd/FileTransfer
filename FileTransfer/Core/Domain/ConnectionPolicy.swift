@@ -19,16 +19,17 @@ enum ConnectionPolicy {
 
     // MARK: - Known devices
 
-    /// Returns `true` when the two devices have connected before, so the
-    /// request needs no confirmation.
-    ///
-    /// The ID isn't cryptographic proof: a modified app could announce another
-    /// device's ID (see "Multipeer identity" in TODO.md). Turning Auto-connect
-    /// off makes this device ask every time.
+    /// Whether `peer` is a device accepted before, so its request needs no
+    /// confirmation. Its ID isn't enough, since any app can announce it: the
+    /// key it proved on this connection has to be the one it had then.
     static func isKnown(_ peer: Peer, history: some ConnectionHistoryStore) -> Bool {
-        if let id = peer.deviceID { return history.hasConnected(to: id) }
-        // The ID is missing when the invitation arrives before the browser has
-        // reported its sender; the name has to do then.
-        return history.allRecords().contains { $0.displayName == peer.displayName }
+        guard let id = peer.deviceID, let key = peer.keyFingerprint else { return false }
+        return history.keyFingerprint(for: id) == key
+    }
+
+    /// Whether `peer`, only discovered so far, looks like a known device. The
+    /// connection then insists on the key it had before.
+    static func canReconnect(to peer: Peer, history: some ConnectionHistoryStore) -> Bool {
+        history.keyFingerprint(for: peer.deviceID) != nil
     }
 }
