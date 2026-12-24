@@ -102,7 +102,12 @@ final class TransferCurtainViewController: UIViewController {
         tint: .systemIndigo
     )
     let headerView = UIView()
-    let historyHeaderView = UIView()
+    /// Device count and share buttons; hidden while `sharedCardHost` is shown.
+    let selectionRow = UIView()
+    let actionsRow = UIStackView()
+    /// Items shared from another app (see `setSharedCard`).
+    var sharedCardHost: UIHostingController<AnyView>?
+    /// The part of the list the minimized sheet shows: its first day's heading.
     let historyHeaderHeight: CGFloat = 44
     let hintLabel = UILabel()
     let emptyStateView = HistoryEmptyStateView()
@@ -114,12 +119,6 @@ final class TransferCurtainViewController: UIViewController {
     )
 
     var dataSource: UICollectionViewDiffableDataSource<String, UUID>?
-    /// Top-space between the divider and the collection view. Animated from
-    /// `historyHeaderHeight` (rest) to 0 (scrolled) so the already-pinned
-    /// section header — which clamps to the collection view's own frame, not
-    /// its content inset — slides up to the divider in lockstep with the
-    /// frame instead of sitting at a permanent inset-sized gap.
-    var collectionViewTopConstraint: NSLayoutConstraint!
 
     var thumbnailGate: (any HistoryThumbnailGate)?
     var onDeleteRecord: ((UUID) -> Void)?
@@ -145,10 +144,6 @@ final class TransferCurtainViewController: UIViewController {
     var panStartOffset: CGFloat = 0
     var panVelocity: CGFloat = 0
     var hasSnappedInitially = false
-
-    // MARK: - History header overlay state
-
-    var isHistoryHeaderHidden = false
 
     // MARK: - Lifecycle
 
@@ -191,9 +186,7 @@ final class TransferCurtainViewController: UIViewController {
     override func viewSafeAreaInsetsDidChange() {
         super.viewSafeAreaInsetsDidChange()
         let sb = view.safeAreaInsets.bottom
-        // At least the history header's height: the list grows by that much
-        // once it scrolls, and would otherwise spring back from its last rows.
-        collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: max(sb + 20, historyHeaderHeight), right: 0)
+        collectionView.contentInset = UIEdgeInsets(top: 0, left: 0, bottom: sb + 20, right: 0)
         computeDetents()
     }
 

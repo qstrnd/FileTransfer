@@ -23,6 +23,8 @@ struct TransferCurtainView: UIViewControllerRepresentable {
     var onShareFile:       () -> Void
     var onShareContact:    () -> Void
     var onSharePasteboard: () -> Void
+    /// Replaces the device count and share buttons while it is set.
+    var sharedCard: AnyView? = nil
     /// Content pinned just above the sheet's top edge (the ad banner slot).
     var topAccessory: AnyView? = nil
     /// Reports how much of the bottom edge the collapsed curtain covers.
@@ -55,6 +57,7 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.onSendToDevices = { viewModel.resendFromHistory($0) }
         uiViewController.onCoveredHeightChange = onCoveredHeightChange
         uiViewController.setTopAccessory(topAccessory)
+        uiViewController.setSharedCard(sharedCard)
         uiViewController.makeWay(forShared: viewModel.pendingSharedItems?.id)
     }
 }
