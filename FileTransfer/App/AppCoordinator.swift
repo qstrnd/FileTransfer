@@ -8,7 +8,10 @@ import SwiftUI
 final class AppCoordinator {
     private(set) var searchViewModel: SearchViewModel?
     /// App-scoped: the ad-free entitlement outlives any one Search screen.
-    let adBanner: AdBannerViewModel
+    /// Nil where there are no ads (Mac).
+    let adBanner: AdBannerViewModel?
+    /// Draws an ad with the network that delivered it.
+    let adCard: (NativeAdContent) -> AnyView
 
     private let service: any NearbySessionService
     /// Nil hides browser access; scenario mode brings its own.
@@ -60,13 +63,30 @@ final class AppCoordinator {
             browserAccess = server
             self.service = BrowserAwareNearbyService(nearby: HybridNearbyService(), browser: server)
         }
-        self.adBanner = adBanner ?? AdBannerViewModel(gate: StoreKitAdRemovalService())
+        let live = Self.makeAds()
+        self.adBanner = adBanner ?? live.banner
+        adCard = adBanner == nil ? live.card : { AnyView(SampleAdCard(content: $0)) }
         self.searchViewModelFactory = searchViewModelFactory
         // All stored properties are initialised — safe to reference self.
         // Skip onboarding if the user has already set up their profile.
         if let profile = profileStore.savedProfile {
             searchViewModel = makeSearchViewModel(emoji: profile.emoji, name: profile.name)
         }
+    }
+
+    private static func makeAds() -> (banner: AdBannerViewModel?, card: (NativeAdContent) -> AnyView) {
+        #if !targetEnvironment(macCatalyst)
+        if let service = AdMobService() {
+            return (
+                AdBannerViewModel(gate: StoreKitAdRemovalService(), ads: service),
+                { content in
+                    guard let ad = service.nativeAd(for: content) else { return AnyView(EmptyView()) }
+                    return AnyView(AdMobCard(content: content, ad: ad))
+                }
+            )
+        }
+        #endif
+        return (nil, { _ in AnyView(EmptyView()) })
     }
 
     private static func makeHistoryStore() -> TransferHistoryStore {

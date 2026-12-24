@@ -41,6 +41,9 @@ nonisolated struct AppScenario: Sendable {
         case browserVisitor
         /// The Browser access sheet while two people are on the page.
         case browserManage
+        /// The `connected` state with an ad. The only scenario with one, so
+        /// App Store screenshots stay free of ads.
+        case advertisement
     }
 
     /// Something the scripted devices do once the screen is up.
@@ -138,7 +141,7 @@ nonisolated struct AppScenario: Sendable {
             self.me = me
             self.peers = peers
             connected = []; history = shortHistory; events = []
-        case .connected:
+        case .connected, .advertisement:
             self.me = me
             self.peers = peers
             connected = [0, 1]; history = longHistory; events = []

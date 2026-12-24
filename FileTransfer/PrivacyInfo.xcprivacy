@@ -6,7 +6,8 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- Nothing leaves the device except to peers the user picks. -->
+	<!-- The app itself sends nothing except to peers the user picks. What the ad
+	     SDK collects on iPhone and iPad is in the privacy file it ships with. -->
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>

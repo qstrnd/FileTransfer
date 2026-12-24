@@ -26,7 +26,7 @@ struct ScreenSnapshotTests {
         try await assertScreen(scenario, style: .light)
     }
 
-    @Test(arguments: [AppScenario.ID.nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage])
+    @Test(arguments: [AppScenario.ID.nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement])
     func dark(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .dark)
     }
@@ -52,6 +52,9 @@ struct ScreenSnapshotTests {
         // UIKit animations (alert windows fading in, progress bars) off, so
         // every view is captured at its final frame.
         UIView.setAnimationsEnabled(false)
+        // The Pasteboard button is dimmed when there's nothing to paste, and
+        // a restarted simulator has nothing.
+        UIPasteboard.general.string = "FileTransfer"
         defer { UIView.setAnimationsEnabled(true) }
         let coordinator = AppCoordinator(scenario: AppScenario(id: id, language: "en"))
         let window = UIWindow(windowScene: scene)

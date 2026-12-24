@@ -1,26 +1,42 @@
 import SwiftUI
 
 /// Banner slot: above the collapsed transfer curtain in portrait, under the
-/// peers in landscape.
+/// peers in landscape. Empty until there's an ad, so it takes no room offline.
 ///
-/// Placeholder only: no ad network is integrated, so the slot shows a neutral
-/// "Ad" card. An ad SDK's banner view would replace `placeholder` and nothing
-/// else. The trailing button buys the one-time "Remove Ads" purchase.
+/// The button that buys "Remove Ads" is a separate shape beside the ad: Google
+/// doesn't allow controls that invite accidental taps on it.
 struct AdBannerView: View {
     static let height: CGFloat = 52
 
     @Bindable var viewModel: AdBannerViewModel
+    /// Draws the ad itself; the ad network needs a view of its own.
+    var card: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
+
+    @State private var asksToRemove = false
 
     var body: some View {
         // Not a Group: an empty one has no view to run the task on, and the
         // banner only shows once the task has run.
         ZStack {
-            if viewModel.showsBanner {
-                banner.transition(.opacity.combined(with: .move(edge: .bottom)))
+            if let ad = viewModel.ad, viewModel.showsBanner {
+                banner(ad).transition(.opacity.combined(with: .move(edge: .bottom)))
             }
         }
         .animation(.easeInOut(duration: 0.25), value: viewModel.showsBanner)
-        .task { await viewModel.start() }
+        .task {
+            await viewModel.start()
+            while !Task.isCancelled {
+                // Asked of the app: in portrait this view is hosted by the
+                // UIKit curtain, which doesn't pass the scene phase on.
+                if UIApplication.shared.applicationState == .active { await viewModel.refreshAd() }
+                try? await Task.sleep(for: AdRefreshPolicy.checkInterval)
+            }
+        }
+        // At launch the app often isn't active yet when the task starts, and
+        // after a while in the background the ad may be too old to show.
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+            Task { await viewModel.refreshAd() }
+        }
         .alert("Remove Ads",
                isPresented: Binding(get: { viewModel.errorMessage != nil },
                                     set: { if !$0 { viewModel.errorMessage = nil } })) {
@@ -30,55 +46,46 @@ struct AdBannerView: View {
         }
     }
 
-    private var banner: some View {
-        HStack(spacing: 0) {
-            placeholder
-            Spacer(minLength: 10)
-            Button {
-                Task { await viewModel.removeAds() }
-            } label: {
+    private func banner(_ ad: NativeAdContent) -> some View {
+        HStack(spacing: 8) {
+            card(ad)
+                .frame(height: Self.height)
+                // Behind the ad, not around it: glass turns the text of UIKit
+                // labels with a background into solid blocks.
+                .background { Color.clear
+                        // Tinted, so a device scrolled behind the ad doesn't
+                        // show through its text.
+                        .glassEffect(.regular.tint(Color(.systemBackground).opacity(0.75)), in: Capsule())
+                 }
+            removeButton
+        }
+    }
+
+    private var removeButton: some View {
+        Button {
+            asksToRemove = true
+        } label: {
+            ZStack {
                 if viewModel.isPurchasing {
                     ProgressView().controlSize(.small)
                 } else {
-                    Text(viewModel.price.map { String(localized: "Remove Ads · \($0)") } ?? String(localized: "Remove Ads"))
-                        .font(.footnote.weight(.semibold))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.secondary)
                 }
             }
-            .buttonStyle(.bordered)
-            .buttonBorderShape(.capsule)
-            .disabled(viewModel.isPurchasing)
-            // Takes the room it needs before the placeholder text does.
-            .layoutPriority(1)
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
         }
-        .padding(.leading, 18)
-        .padding(.trailing, 12)
-        .frame(height: Self.height)
-        .glassEffect(in: Capsule())
-    }
-
-    private var placeholder: some View {
-        HStack(spacing: 0) {
-            Text("AD")
-                .font(.caption2.weight(.bold))
-                .fixedSize()
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 4))
-            // Left out where the button needs the room (small iPhones in
-            // landscape).
-            ViewThatFits(in: .horizontal) {
-                Text("Your ad could be here")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .padding(.leading, 8)
-                Color.clear.frame(width: 0, height: 0)
-            }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: Circle())
+        .disabled(viewModel.isPurchasing)
+        .accessibilityLabel("Remove Ads")
+        .alert("Remove Ads", isPresented: $asksToRemove) {
+            Button(viewModel.removeAdsTitle) { Task { await viewModel.removeAds() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Pay once to hide ads on all your devices.")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Advertisement")
     }
 }

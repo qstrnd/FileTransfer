@@ -2,30 +2,84 @@ import Foundation
 import Observation
 
 /// State for the banner slot above the transfer curtain and its one-time
-/// "Remove Ads" purchase. Hidden until the entitlement has been checked so
-/// paying users never see it flash in.
+/// "Remove Ads" purchase. Hidden until the entitlement has been checked and an
+/// ad has loaded; the ad network is never contacted for people who paid.
 @Observable
 final class AdBannerViewModel {
-    private(set) var showsBanner = false
+    /// The ad to show, once one has loaded.
+    private(set) var ad: NativeAdContent?
+    /// Whether "Remove Ads" is worth offering. Doesn't depend on an ad being
+    /// there, so the purchase can always be found.
+    private(set) var offersRemoval = false
+    private(set) var offersPrivacyChoices = false
     private(set) var price: String?
     private(set) var isPurchasing = false
     var errorMessage: String?
 
     private let gate: any AdRemovalGate
+    private let ads: any AdGate
+    private let now: () -> Date
     private var updatesTask: Task<Void, Never>?
+    private var isPrepared = false
+    private var isRefreshing = false
+    private var lastAttempt: Date?
 
-    init(gate: any AdRemovalGate) {
+    init(gate: any AdRemovalGate, ads: any AdGate, now: @escaping () -> Date = { .now }) {
         self.gate = gate
+        self.ads = ads
+        self.now = now
+    }
+
+    var showsBanner: Bool { offersRemoval && ad != nil }
+
+    var removeAdsTitle: String {
+        price.map { String(localized: "Remove Ads · \($0)") } ?? String(localized: "Remove Ads")
     }
 
     func start() async {
         guard updatesTask == nil else { return }
         let updates = gate.entitlementUpdates()
         updatesTask = Task { [weak self] in
-            for await adFree in updates { self?.showsBanner = !adFree }
+            for await adFree in updates { self?.setAdFree(adFree) }
         }
-        showsBanner = !(await gate.isAdFree())
-        if showsBanner { price = await gate.displayPrice() }
+        setAdFree(await gate.isAdFree())
+        if offersRemoval { price = await gate.displayPrice() }
+    }
+
+    /// Loads an ad when one is due. Called regularly while the app is in front.
+    func refreshAd() async {
+        guard offersRemoval, !isRefreshing,
+              AdRefreshPolicy.needsAd(hasAd: ad != nil, lastAttempt: lastAttempt, now: now()) else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        lastAttempt = now()
+        if !isPrepared {
+            isPrepared = await ads.prepare()
+            offersPrivacyChoices = offersRemoval && ads.offersPrivacyChoices
+        }
+        guard isPrepared, let loaded = await ads.loadAd() else {
+            // The one on screen has run its time.
+            ad = nil
+            return
+        }
+        // Bought while it was loading.
+        ad = offersRemoval ? loaded : nil
+    }
+
+    func showPrivacyChoices() async {
+        await ads.showPrivacyChoices()
+        // The answer may allow ads that weren't allowed before, or the reverse.
+        isPrepared = false
+        lastAttempt = nil
+        ad = nil
+        await refreshAd()
+    }
+
+    private func setAdFree(_ adFree: Bool) {
+        offersRemoval = !adFree
+        guard adFree else { return }
+        ad = nil
+        offersPrivacyChoices = false
     }
 
     func removeAds() async {
@@ -33,7 +87,7 @@ final class AdBannerViewModel {
         isPurchasing = true
         defer { isPurchasing = false }
         do {
-            if try await gate.purchase() { showsBanner = false }
+            if try await gate.purchase() { setAdFree(true) }
         } catch {
             errorMessage = Self.message(for: error)
         }
@@ -41,7 +95,7 @@ final class AdBannerViewModel {
 
     func restore() async {
         if await gate.restore() {
-            showsBanner = false
+            setAdFree(true)
         } else {
             errorMessage = String(localized: "No previous purchase was found for this Apple Account.")
         }

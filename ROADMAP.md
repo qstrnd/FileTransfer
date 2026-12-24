@@ -31,7 +31,7 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 9. **Folders.** Send a folder as one item (zipped on the way, unpacked on arrival) and keep its structure. Effort: small to medium.
 10. **Received files browser and search.** A view of everything received, grouped by type, and search across history. It becomes worth it as history grows with "Forever" retention. Effort: medium.
 11. **Home Screen widget and Control Center control.** Open straight to sending the clipboard or the latest photo. Effort: small, after 7.
-12. **Real ads, if ads stay.** Replace the placeholder banner with an ad network. Needs App Tracking Transparency and an updated privacy manifest, and adds a third-party SDK to an app whose pitch is local and private. Weigh it against keeping Remove Ads as a tip-style purchase with no real ads. Decide before App Store launch.
+12. **Real ads: built, waiting for the AdMob account.** The banner shows Google's test ads on iPhone and iPad. Left: the account, the real IDs, the consent message, `app-ads.txt` and the App Store privacy answers. Steps are in [docs/ads.md](docs/ads.md).
 
 ## Not planned
 
@@ -41,4 +41,4 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 ## Open questions
 
 - Is the main audience one person moving things between their own devices, or people sharing with others? The first favors trusted devices (5) and Shortcuts (7); the second favors the share extension (4) and receiving in a browser (8).
-- Will the app launch with ads, a paid unlock, or free? This decides how much item 12 matters.
+- ~~Will the app launch with ads, a paid unlock, or free?~~ Free with ads, and Remove Ads as a one-time purchase.
