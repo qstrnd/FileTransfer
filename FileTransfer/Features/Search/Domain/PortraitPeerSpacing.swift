@@ -3,6 +3,7 @@ import Foundation
 /// Space between peers in portrait's two columns. Peers keep their size there;
 /// what a larger screen adds goes between them.
 nonisolated struct PortraitPeerSpacing: Equatable {
+    let cellSize: CGFloat
     /// Between two circles in a row.
     let columnGap: CGFloat
     /// Room for a cell and its name, which may be wider than the circle.
@@ -24,6 +25,7 @@ nonisolated struct PortraitPeerSpacing: Equatable {
     ///   - width: The width the two columns share.
     ///   - height: From the top of the first row to the curtain (or the ad).
     init(cellSize: CGFloat, width: CGFloat, height: CGFloat) {
+        self.cellSize = cellSize
         // Never less than an even split, which is wider than the limit on
         // iPhone Duo's inner screen and on iPad.
         let evenGap = (width - 2 * 16) / 2 - cellSize
@@ -34,5 +36,27 @@ nonisolated struct PortraitPeerSpacing: Equatable {
 
         let spare = height - (cellSize + Self.labelHeight) - Self.peek
         rowGap = min(max(spare, Self.rowGaps.lowerBound), Self.rowGaps.upperBound).rounded(.down)
+    }
+
+    private static let columns = 2
+    private var rowHeight: CGFloat { cellSize + Self.labelHeight }
+
+    func contentHeight(count: Int) -> CGFloat {
+        let rows = (count + Self.columns - 1) / Self.columns
+        return max(0, CGFloat(rows) * (rowHeight + rowGap) - rowGap)
+    }
+
+    /// Centre of every cell, name included, in order. The last peer sits in
+    /// the middle when it has a row to itself.
+    func centers(count: Int, width: CGFloat) -> [CGPoint] {
+        (0..<count).map { index in
+            let row = index / Self.columns
+            let isAlone = index == count - 1 && count % Self.columns == 1
+            let side: CGFloat = isAlone ? 0 : (index % Self.columns == 0 ? -1 : 1)
+            return CGPoint(
+                x: width / 2 + side * (cellSize + columnGap) / 2,
+                y: CGFloat(row) * (rowHeight + rowGap) + rowHeight / 2
+            )
+        }
     }
 }

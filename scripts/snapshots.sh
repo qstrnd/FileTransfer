@@ -11,6 +11,7 @@
 #
 #   scripts/snapshots.sh            compare against the reference images
 #   scripts/snapshots.sh --record   re-record every reference image
+#   scripts/snapshots.sh --record-changed   re-record only those that differ
 #
 # References: FileTransferTests/Snapshots/__Snapshots__ and
 # FileTransferUITests/__Snapshots__. Logs: build/snapshots*.log; failed
@@ -26,6 +27,7 @@ fi
 
 record=""
 [ "${1:-}" = "--record" ] && record="all"
+[ "${1:-}" = "--record-changed" ] && record="failed"
 mkdir -p build
 
 # The pinned simulator's id, created on first use.

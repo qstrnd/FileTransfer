@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 import UIKit
 
@@ -241,6 +242,27 @@ final class TransferCurtainViewController: UIViewController {
         recordsByID = Dictionary(uniqueKeysWithValues: history.map { ($0.id, $0) })
         applySnapshot()
     }
+
+    /// Closes what the history opened and brings the sheet back to its resting
+    /// detent, once for each share that arrives from another app.
+    func makeWay(forShared id: UUID?) {
+        guard id != sharedID else { return }
+        sharedID = id
+        guard id != nil else { return }
+        cancelDelete?()
+        // Only the history's own: SwiftUI's sheets are closed by SwiftUI.
+        if let open = presentedViewController,
+           open is QLPreviewController || open is UIActivityViewController || open is UIAlertController {
+            open.dismiss(animated: true)
+        }
+        guard !isPinnedExpanded, hasSnappedInitially else { return }
+        collectionView.setContentOffset(.zero, animated: false)
+        computeDetents()
+        setOffset(collapsedOffset, animated: true)
+    }
+    private var sharedID: UUID?
+    /// Puts the swiped row back while its delete confirmation is open.
+    var cancelDelete: (() -> Void)?
 
     var scrimEnabled = true
     /// Set before viewDidLoad to constrain the sheet to a centred fixed width.

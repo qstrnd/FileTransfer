@@ -55,5 +55,6 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.onSendToDevices = { viewModel.resendFromHistory($0) }
         uiViewController.onCoveredHeightChange = onCoveredHeightChange
         uiViewController.setTopAccessory(topAccessory)
+        uiViewController.makeWay(forShared: viewModel.pendingSharedItems?.id)
     }
 }

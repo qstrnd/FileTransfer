@@ -62,8 +62,12 @@ struct SearchView: View {
                     height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
                 )
             )
-            let curtainPanelWidth = landscapeStyle.curtainWidth(in: geo.size)
-            let curtainRightMargin: CGFloat = 16
+            let curtainPanelWidth = landscapeStyle.curtainWidth(
+                in: geo.size,
+                screenWidth: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
+                trailingInset: geo.safeAreaInsets.trailing
+            )
+            let curtainRightMargin = landscapeStyle.curtainTrailingMargin(inset: geo.safeAreaInsets.trailing)
             let leftWidth: CGFloat = geo.size.width - curtainPanelWidth - curtainRightMargin
             // Portrait iPad: centre the sheet at 2/3 of portrait width; iPhone full-width.
             let portraitMaxSheetWidth: CGFloat? = isIPad
@@ -200,6 +204,15 @@ struct SearchView: View {
             hideDelay: 0.2
         ))
         .modifier(BrowserAccessPresenter(viewModel: viewModel.browserAccess))
+        // Whatever was open would hide what was just shared from another app.
+        .onChange(of: viewModel.pendingSharedItems?.id) { _, shared in
+            guard shared != nil else { return }
+            textShare = nil
+            mediaPicker = nil
+            filePicker = nil
+            showContactPicker = false
+            viewModel.closeWindowsForSharedItems()
+        }
         .sheet(item: $textShare) { destination in
             TextShareView(
                 onSend: { text in

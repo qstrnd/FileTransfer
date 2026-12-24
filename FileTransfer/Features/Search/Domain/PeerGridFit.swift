@@ -23,6 +23,8 @@ nonisolated struct PeerGridFit: Equatable {
     static let labelHeight: CGFloat = 27
     /// Narrower columns would make ordinary two-word names touch.
     static let minColumnWidth: CGFloat = 100
+    /// Between the grid and the edges of the space it's given.
+    static let sideInset: CGFloat = 8
     private static let columnGap: CGFloat = 10
     private static let rowGap: ClosedRange<CGFloat> = 12...28
 

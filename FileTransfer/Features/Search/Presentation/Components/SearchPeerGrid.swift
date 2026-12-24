@@ -19,17 +19,9 @@ struct SearchPeerGrid: View {
     /// …to fully shown this far below it, where the first row starts.
     var heroFadeEndBelowBottom: CGFloat = 24
 
-    private let columnsPerRow = 2
-
-    private var rows: [[Peer]] {
-        stride(from: 0, to: viewModel.discoveredPeers.count, by: columnsPerRow).map { i in
-            Array(viewModel.discoveredPeers[i..<min(i + columnsPerRow, viewModel.discoveredPeers.count)])
-        }
-    }
-
     var body: some View {
         GeometryReader { geo in
-            scrollContent(spacing: PortraitPeerSpacing(
+            scrollContent(width: geo.size.width, spacing: PortraitPeerSpacing(
                 cellSize: cellSize,
                 width: geo.size.width,
                 height: geo.size.height + geo.safeAreaInsets.bottom - topPadding - curtainCover
@@ -51,28 +43,25 @@ struct SearchPeerGrid: View {
         .allowsHitTesting(false)
     }
 
-    private func scrollContent(spacing: PortraitPeerSpacing) -> some View {
-        ScrollView {
-            LazyVStack(spacing: spacing.rowGap) {
-                ForEach(rows, id: \.first?.id) { row in
-                    peerRowView(row, spacing: spacing)
+    private func scrollContent(width: CGFloat, spacing: PortraitPeerSpacing) -> some View {
+        let peers = viewModel.peersConnectedFirst
+        return ScrollView {
+            // Placed by position rather than in rows, so a peer glides to its
+            // new place when it connects, or when another appears or leaves.
+            ZStack {
+                ForEach(Array(zip(peers, spacing.centers(count: peers.count, width: width))), id: \.0.id) { peer, center in
+                    peerCell(peer)
+                        .frame(width: spacing.columnWidth)
+                        .position(center)
                 }
             }
+            .frame(width: width, height: spacing.contentHeight(count: peers.count))
+            .animation(.spring(duration: 0.4), value: peers)
             .padding(.top, topPadding)
             .padding(.bottom, curtainCover + 16)
             // The curtain's height changes as devices connect.
             .animation(.spring(duration: 0.4), value: spacing)
         }
-    }
-
-    /// A single peer sits in the middle.
-    private func peerRowView(_ row: [Peer], spacing: PortraitPeerSpacing) -> some View {
-        HStack(spacing: cellSize + spacing.columnGap - spacing.columnWidth) {
-            ForEach(row) { peer in
-                peerCell(peer).frame(width: spacing.columnWidth)
-            }
-        }
-        .frame(maxWidth: .infinity)
     }
 
     private func peerCell(_ peer: Peer) -> some View {

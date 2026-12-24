@@ -217,10 +217,15 @@ extension TransferCurtainViewController {
             message: String(localized: "This removes it from your history and can't be undone."),
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+        cancelDelete = { [weak self] in
+            self?.cancelDelete = nil
             completion(false)
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+            self?.cancelDelete?()
         })
         alert.addAction(UIAlertAction(title: String(localized: "Delete"), style: .destructive) { [weak self] _ in
+            self?.cancelDelete = nil
             self?.onDeleteRecord?(id)
             completion(true)
         })

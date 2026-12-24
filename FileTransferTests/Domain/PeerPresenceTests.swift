@@ -36,4 +36,10 @@ struct PeerPresenceTests {
         #expect(PeerPresence.earlierNames(of: new, in: [old, fox, new]) == [old])
         #expect(PeerPresence.earlierNames(of: Peer(displayName: "x", deviceID: nil), in: [old]).isEmpty)
     }
+
+    @Test func connectedPeersComeFirst_andTheRestKeepTheirOrder() {
+        let peers = ["🦊 A", "🐬 B", "🦉 C", "🌈 D"].map { Peer(displayName: $0) }
+        let ordered = PeerPresence.connectedFirst(peers) { $0 == peers[2] || $0 == peers[3] }
+        #expect(ordered == [peers[2], peers[3], peers[0], peers[1]])
+    }
 }

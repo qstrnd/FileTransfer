@@ -114,8 +114,9 @@ enum SnapshotDevice {
             && environment["SIMULATOR_RUNTIME_VERSION"] == osVersion
     }
 
-    /// `scripts/snapshots.sh --record` sets SNAPSHOT_RECORD=all.
+    /// `scripts/snapshots.sh` sets SNAPSHOT_RECORD: "all" for `--record`,
+    /// "failed" for `--record-changed`.
     static var recordMode: SnapshotTestingConfiguration.Record {
-        ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"] == "all" ? .all : .missing
+        ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"].flatMap { .init(rawValue: $0) } ?? .missing
     }
 }

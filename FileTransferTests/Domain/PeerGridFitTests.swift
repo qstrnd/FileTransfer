@@ -81,4 +81,22 @@ struct PeerGridFitTests {
         #expect(style(951, 669, phone: true, regular: true) == .heroOverCurtain)
         #expect(style(1194, 834, phone: false, regular: true) == .wide)
     }
+
+    /// Screen width, side insets: iPhone 13 mini, 15, 17 Pro, Pro Max.
+    @Test(arguments: [(812, 50), (852, 59), (874, 62), (956, 62)] as [(CGFloat, CGFloat)])
+    func phoneCurtain_takesAboutHalfAndLeavesRoomForThreePeers(width: CGFloat, inset: CGFloat) {
+        let size = CGSize(width: width - 2 * inset, height: 380)
+        let curtain = LandscapeStyle.phone.curtainWidth(in: size, screenWidth: width, trailingInset: inset)
+        #expect((width * 0.48...width / 2).contains(curtain))
+        let area = CGSize(width: size.width - curtain - 2 * PeerGridFit.sideInset, height: 200)
+        #expect(PeerGridFit(count: 3, in: area).rows == [3])
+    }
+
+    /// Already about half there, and the peers need the rest.
+    @Test func phoneCurtain_keepsItsWidthOnSmallScreens() {
+        let se = LandscapeStyle.phone.curtainWidth(in: CGSize(width: 667, height: 375), screenWidth: 667, trailingInset: 0)
+        #expect(se == 366)
+        let duo = LandscapeStyle.phone.curtainWidth(in: CGSize(width: 594, height: 432), screenWidth: 678, trailingInset: 0)
+        #expect(duo == 340)
+    }
 }

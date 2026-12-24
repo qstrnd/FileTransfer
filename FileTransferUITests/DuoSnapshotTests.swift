@@ -58,7 +58,7 @@ final class DuoSnapshotTests: XCTestCase {
 
     override func invokeTest() {
         let record: SnapshotTestingConfiguration.Record =
-            ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"] == "all" ? .all : .missing
+            ProcessInfo.processInfo.environment["SNAPSHOT_RECORD"].flatMap { .init(rawValue: $0) } ?? .missing
         withSnapshotTesting(record: record) { super.invokeTest() }
     }
 
