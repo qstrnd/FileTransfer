@@ -61,7 +61,8 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 ### Supplementary
 
 **Identity**
-- On first launch you choose an emoji and a name, or let the app generate one ("Cunning Fox"). Generated names are in the app's language.
+- On first launch a short animated story shows what the app is for, in four steps: two devices find each other, one connects to the other, a photo, a file and a message are sent, and an Android phone and a PC join from a browser. Skip leaves it at any time, "How It Works" in the ⋯ menu plays it again, and with Reduce Motion on each step is a still picture.
+- After that you choose an emoji and a name, or let the app generate one ("Cunning Fox"). Generated names are in the app's language.
 - The app suggests your device's model name, and on Mac its computer name. Change your profile any time from the ⋯ menu.
 
 **Platforms and layout**
@@ -98,7 +99,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
   Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them (`--record-changed` only those that differ); check the new images in the diff.
-- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor` and `browserManage` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `storyFind`, `storyConnect`, `storySend`, `storyBrowser`, `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor` and `browserManage` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

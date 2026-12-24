@@ -13,6 +13,7 @@ import XCTest
 final class DuoSnapshotTests: XCTestCase {
     /// Every `AppScenario.ID` (the UI test target can't see the app's types).
     private static let scenarios = [
+        "storyFind", "storyConnect", "storySend", "storyBrowser",
         "onboarding", "searching", "nearby", "connected",
         "receivedText", "receivedLink", "receivedPhotos", "invitation", "connecting", "sending",
         "quickResend", "sharedItems", "browserAccess", "browserVisitor", "browserManage",

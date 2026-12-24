@@ -45,9 +45,14 @@ struct RootView: View {
     var body: some View {
         ZStack {
             if let vm = coordinator.searchViewModel {
-                SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner)
+                SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner,
+                           onShowHowItWorks: coordinator.replayStory)
                     .transition(.opacity)
                     .zIndex(1)
+            } else if let story = coordinator.firstLaunchStory {
+                HowItWorksView(viewModel: story)
+                    .transition(.opacity)
+                    .zIndex(2)
             } else {
                 OnboardingView(
                     onProceed: coordinator.proceedFromOnboarding,
@@ -61,6 +66,12 @@ struct RootView: View {
         }
         .animation(.spring(response: 0.55, dampingFraction: 0.85),
                    value: coordinator.searchViewModel == nil)
+        .fullScreenCover(isPresented: Binding(
+            get: { coordinator.replayedStory != nil },
+            set: { if !$0 { coordinator.replayedStory = nil } }
+        )) {
+            if let story = coordinator.replayedStory { HowItWorksView(viewModel: story) }
+        }
         .onOpenURL { coordinator.handleOpenURL($0) }
         .environment(\.freezesMotion, isScenario)
         .overlay(alignment: .topLeading) { scenarioSettledMarker }

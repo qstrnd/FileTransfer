@@ -7,6 +7,10 @@ import SwiftUI
 @Observable
 final class AppCoordinator {
     private(set) var searchViewModel: SearchViewModel?
+    /// The story shown once before the profile screen on first launch.
+    private(set) var firstLaunchStory: HowItWorksViewModel?
+    /// The same story over the Search screen, reopened from the ⋯ menu.
+    var replayedStory: HowItWorksViewModel?
     /// App-scoped: the ad-free entitlement outlives any one Search screen.
     let adBanner: AdBannerViewModel
 
@@ -16,6 +20,7 @@ final class AppCoordinator {
     private let identityStore: any DeviceIdentityStore
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
+    private let howItWorksStore: any HowItWorksStore
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
@@ -43,6 +48,7 @@ final class AppCoordinator {
         identityStore: any DeviceIdentityStore = UserDefaultsDeviceIdentityStore(),
         connectionHistory: any ConnectionHistoryStore = UserDefaultsConnectionHistoryStore(),
         profileStore: any UserProfileStore = UserDefaultsUserProfileStore(),
+        howItWorksStore: any HowItWorksStore = UserDefaultsHowItWorksStore(),
         historyStore: TransferHistoryStore? = nil,
         adBanner: AdBannerViewModel? = nil,
         searchViewModelFactory: SearchViewModelFactory? = nil
@@ -50,6 +56,7 @@ final class AppCoordinator {
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
+        self.howItWorksStore = howItWorksStore
         let history = historyStore ?? Self.makeHistoryStore()
         self.historyStore = history
         if let service {
@@ -66,6 +73,8 @@ final class AppCoordinator {
         // Skip onboarding if the user has already set up their profile.
         if let profile = profileStore.savedProfile {
             searchViewModel = makeSearchViewModel(emoji: profile.emoji, name: profile.name)
+        } else if !howItWorksStore.hasSeenStory {
+            showFirstLaunchStory()
         }
     }
 
@@ -101,6 +110,20 @@ final class AppCoordinator {
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
             searchViewModel = nil
         }
+    }
+
+    // MARK: - How It Works
+
+    /// - Parameter start: The first chapter shown; scenarios open on others.
+    func showFirstLaunchStory(from start: StoryStep = .find) {
+        firstLaunchStory = HowItWorksViewModel(start: start) { [weak self] in
+            self?.howItWorksStore.markStorySeen()
+            withAnimation(.smooth(duration: 0.4)) { self?.firstLaunchStory = nil }
+        }
+    }
+
+    func replayStory() {
+        replayedStory = HowItWorksViewModel(isReplay: true) { [weak self] in self?.replayedStory = nil }
     }
 
     // MARK: - Links

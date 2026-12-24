@@ -187,6 +187,13 @@ final class ScenarioProfileStore: UserProfileStore {
     func save(_ profile: UserProfile) { savedProfile = profile }
 }
 
+/// Seen, so the coordinator opens no story by itself: scenarios say which
+/// chapter to show.
+final class ScenarioHowItWorksStore: HowItWorksStore {
+    let hasSeenStory = true
+    func markStorySeen() {}
+}
+
 /// Local network access is always granted, so no warning banner shows.
 final class ScenarioLocalNetworkAccessGate: LocalNetworkAccessGate {
     func check(timeout: TimeInterval, onResult: @escaping (Bool) -> Void) { onResult(true) }

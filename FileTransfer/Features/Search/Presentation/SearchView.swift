@@ -22,6 +22,7 @@ struct SearchView: View {
     var namespace: Namespace.ID
     /// Banner slot above the curtain in portrait; nil hides it entirely.
     var adBanner: AdBannerViewModel? = nil
+    var onShowHowItWorks: () -> Void = {}
 
     @State private var showRings = false
     @State private var showText = false
@@ -329,6 +330,7 @@ struct SearchView: View {
         SettingsMenu(
             viewModel: viewModel.settings,
             onEditProfile: { viewModel.goBack() },
+            onShowHowItWorks: onShowHowItWorks,
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },

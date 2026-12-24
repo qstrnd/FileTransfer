@@ -11,6 +11,7 @@ extension AppCoordinator {
             service: world.service,
             connectionHistory: world.connectionHistory,
             profileStore: world.profileStore,
+            howItWorksStore: ScenarioHowItWorksStore(),
             historyStore: world.historyStore,
             adBanner: world.adBanner,
             searchViewModelFactory: { emoji, name, onBack in
@@ -20,6 +21,7 @@ extension AppCoordinator {
             }
         )
         self.scenarioWorld = world
+        if let story = scenario.story { showFirstLaunchStory(from: story) }
         let device = scenario.device
         onboardingDeviceInfo = { DeviceInfo.Identity(emoji: device.emoji, name: device.name) }
     }
