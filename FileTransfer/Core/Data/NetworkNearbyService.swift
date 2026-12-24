@@ -399,7 +399,9 @@ final class NetworkNearbyService: NearbySessionService {
         case (.connected, .pong):
             delegate?.didReceivePong(from: link.peer)
         case (.connected, .uploadToken(let token)):
-            if let id = link.peer.deviceID { uploadAuthorizer.storeOutboundToken(token, for: id) }
+            if let id = link.peer.deviceID, let key = link.peer.keyFingerprint {
+                uploadAuthorizer.storeOutboundPass(UploadPass(token: token, serverKey: key), for: id)
+            }
         case (.connected, .abandoned(let transferID)):
             delegate?.didAbandonTransfer(transferID: transferID, from: link.peer)
 

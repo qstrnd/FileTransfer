@@ -102,8 +102,8 @@ struct NetworkNearbyServiceTests {
         #expect(fox.peers.last?.keyFingerprint == owl.certificate.fingerprint)
         #expect(owl.peers.last?.keyFingerprint == fox.certificate.fingerprint)
         // Each can now upload to the other.
-        #expect(await Self.wait { fox.tokens.outboundToken(for: owl.id) != nil && owl.tokens.outboundToken(for: fox.id) != nil })
-        #expect(owl.tokens.isAuthorized(token: fox.tokens.outboundToken(for: owl.id), from: fox.id))
+        #expect(await Self.wait { fox.tokens.outboundPass(for: owl.id) != nil && owl.tokens.outboundPass(for: fox.id) != nil })
+        #expect(owl.tokens.isAuthorized(token: fox.tokens.outboundPass(for: owl.id)?.token, from: fox.id))
     }
 
     @Test func decliningTellsTheOneWhoAsked() async {
@@ -236,7 +236,7 @@ struct NetworkNearbyServiceTests {
         defer { fox.service.stop(); owl.service.stop() }
         owl.service.disconnect(from: fox.peer)
         #expect(await Self.wait { fox.events.last == "disconnected 🦉 Owl" && owl.events.last == "disconnected 🦊 Fox" })
-        #expect(fox.tokens.outboundToken(for: owl.id) == nil)
+        #expect(fox.tokens.outboundPass(for: owl.id) == nil)
         fox.service.connect(to: owl.peer, isReconnect: true)
         #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
     }

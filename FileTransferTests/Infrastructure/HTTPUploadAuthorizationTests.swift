@@ -4,8 +4,9 @@ import Network
 import Testing
 @testable import FileTransfer
 
-/// End-to-end over loopback: a real NWListener + HTTPConnectionHandler and a
-/// real HTTP PUT, proving that uploads without the peer's token are refused.
+/// End-to-end over loopback: a real HTTPS server and the app's own upload client,
+/// proving who gets to upload and that nothing is sent to the wrong server.
+@MainActor
 @Suite(.serialized)
 struct HTTPUploadAuthorizationTests {
 
@@ -15,8 +16,8 @@ struct HTTPUploadAuthorizationTests {
         let queue = DispatchQueue(label: "test.http")
         private var handlers: [HTTPConnectionHandler] = []
 
-        init(authorizer: any UploadAuthorizing) throws {
-            listener = try NWListener(using: .tcp)
+        init(authorizer: any UploadAuthorizing, certificate: DeviceCertificate) throws {
+            listener = try NWListener(using: HTTPFileTransferServer.parameters(certificate))
             let ledger = TransferReceptionLedger()
             listener.newConnectionHandler = { [unowned self] connection in
                 let handler = HTTPConnectionHandler(
@@ -47,46 +48,71 @@ struct HTTPUploadAuthorizationTests {
         }
     }
 
-    private func put(port: UInt16, sender: UUID, token: String?) async throws -> Int {
+    private final class Outcomes: FileUploadEvents {
+        var continuation: CheckedContinuation<FileUploadOutcome, Never>?
+        func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64) {}
+        func uploadFinished(itemKey: String, outcome: FileUploadOutcome) { continuation?.resume(returning: outcome) }
+    }
+
+    private let certificate = DeviceCertificate(key: P256.Signing.PrivateKey())!
+    private let auth = UploadTokenAuthorizer()
+    private let peer = UUID()
+
+    /// Uploads a small file and returns how it ended.
+    private func upload(token: String?, serverKey: String? = nil) async throws -> FileUploadOutcome {
+        let server = try LoopbackServer(authorizer: auth, certificate: certificate)
+        let port = try await server.start()
+        defer { server.listener.cancel() }
+
         let body = Data("hello".utf8)
-        let digest = SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined()
-        var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/transfer")!)
-        request.httpMethod = "PUT"
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).txt")
+        try body.write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
         let info = IncomingTransferItemInfo(transferID: "t1", index: 0, total: 1,
                                             payload: .file, kind: .regular,
                                             fileName: "hello.txt", fileExtension: "txt")
         var headers = TransferHTTPHeaders.encode(
-            item: info, sender: .init(deviceID: sender, displayName: "Fox"), sha256Hex: digest)
+            item: info, sender: .init(deviceID: peer, displayName: "Fox"),
+            sha256Hex: SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined())
         if let token { headers[TransferHTTPHeaders.auth] = token }
-        for (key, value) in headers { request.setValue(value, forHTTPHeaderField: key) }
-        let (_, response) = try await URLSession.shared.upload(for: request, from: body)
-        return (response as? HTTPURLResponse)?.statusCode ?? -1
+
+        let client = BackgroundURLSessionUploadClient(configuration: .ephemeral)
+        let outcomes = Outcomes()
+        client.events = outcomes
+        return await withCheckedContinuation { continuation in
+            outcomes.continuation = continuation
+            client.upload(FileUploadRequest(
+                endpoint: PeerEndpoint(host: "127.0.0.1", port: port), serverKey: serverKey ?? certificate.fingerprint,
+                fileURL: file, headers: headers, itemKey: "t1/0/regular", expectedBytes: Int64(body.count)))
+        }
     }
 
     @Test func uploadWithoutTokenIsForbidden() async throws {
-        let auth = UploadTokenAuthorizer()
-        let server = try LoopbackServer(authorizer: auth)
-        let port = try await server.start()
-        defer { server.listener.cancel() }
-        #expect(try await put(port: port, sender: UUID(), token: nil) == 403)
+        #expect(try await upload(token: nil) == .rejected(status: 403))
     }
 
     @Test func uploadWithAnotherPeersTokenIsForbidden() async throws {
-        let auth = UploadTokenAuthorizer()
-        let token = auth.issueToken(for: UUID())
-        let server = try LoopbackServer(authorizer: auth)
-        let port = try await server.start()
-        defer { server.listener.cancel() }
-        #expect(try await put(port: port, sender: UUID(), token: token) == 403)
+        #expect(try await upload(token: auth.issueToken(for: UUID())) == .rejected(status: 403))
     }
 
     @Test func uploadWithIssuedTokenIsAccepted() async throws {
-        let auth = UploadTokenAuthorizer()
-        let peer = UUID()
-        let token = auth.issueToken(for: peer)
-        let server = try LoopbackServer(authorizer: auth)
+        #expect(try await upload(token: auth.issueToken(for: peer)) == .delivered)
+    }
+
+    /// Someone else answering at the peer's address gets neither file nor token,
+    /// and the failure is one that falls back to the direct connection.
+    @Test func nothingIsSentToAServerWithAnotherKey() async throws {
+        let outcome = try await upload(token: auth.issueToken(for: peer), serverKey: "another key")
+        guard case .transport = outcome else { Issue.record("got \(outcome)"); return }
+        #expect(TransferRetryPolicy().decision(outcome: outcome, attempt: 3) == .fallbackToDirect)
+    }
+
+    @Test func aPlainConnectionIsRefused() async throws {
+        let server = try LoopbackServer(authorizer: auth, certificate: certificate)
         let port = try await server.start()
         defer { server.listener.cancel() }
-        #expect(try await put(port: port, sender: peer, token: token) == 200)
+        // The server never answers it, so there's nothing to gain from waiting longer.
+        let request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/transfer")!, timeoutInterval: 2)
+        await #expect(throws: URLError.self) { _ = try await URLSession.shared.data(for: request) }
     }
 }

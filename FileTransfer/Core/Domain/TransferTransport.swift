@@ -15,7 +15,7 @@ nonisolated struct PeerEndpoint: Sendable, Equatable {
         } else {
             urlHost = host
         }
-        return URL(string: "http://\(urlHost):\(port)")
+        return URL(string: "https://\(urlHost):\(port)")
     }
 }
 

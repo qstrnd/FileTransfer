@@ -25,9 +25,23 @@ final class HTTPFileTransferServer: FileTransferServerGate {
     private var handlerRefs: [ObjectIdentifier: HTTPConnectionHandler] = [:]
     private let ledger = TransferReceptionLedger()
     private let authorizer: any UploadAuthorizing
+    private let certificate: DeviceCertificate
 
-    init(authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared) {
+    init(authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: DeviceCertificate = .device) {
+        self.certificate = certificate
         self.authorizer = authorizer
+    }
+
+    /// HTTPS with the key this device also proves on its connections, which is
+    /// how a sender knows it's uploading to the right one. Who may upload is
+    /// decided by the token.
+    nonisolated static func parameters(_ certificate: DeviceCertificate) -> NWParameters {
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sec_identity_create(certificate.identity)!)
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
+        let parameters = NWParameters(tls: tls)
+        parameters.allowLocalEndpointReuse = true
+        return parameters
     }
 
     // MARK: - FileTransferServerGate
@@ -35,8 +49,7 @@ final class HTTPFileTransferServer: FileTransferServerGate {
     func start(deviceID: UUID, displayName: String) {
         guard listener == nil else { return }
 
-        let parameters = NWParameters.tcp
-        parameters.allowLocalEndpointReuse = true
+        let parameters = Self.parameters(certificate)
         guard let listener = try? NWListener(using: parameters) else {
             Self.log.error("failed to create NWListener")
             return

@@ -240,13 +240,16 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         item.progress.completedUnitCount = 0
 
         var headers = TransferHTTPHeaders.encode(item: item.info, sender: localIdentity, sha256Hex: sha256Hex)
-        // Missing only if the session ended mid-batch; the receiver then
-        // answers 403 and the retry policy falls back to Multipeer.
-        if let deviceID = batch.peer.deviceID, let token = authorizer.outboundToken(for: deviceID) {
-            headers[TransferHTTPHeaders.auth] = token
+        // Missing only if the connection ended mid-batch: the receiver would
+        // refuse the upload, so don't try.
+        guard let pass = batch.peer.deviceID.flatMap(authorizer.outboundPass(for:)) else {
+            handleFailedAttempt(item, in: batch, outcome: .rejected(status: 403), attempt: attempt)
+            return
         }
+        headers[TransferHTTPHeaders.auth] = pass.token
         uploadGate.upload(FileUploadRequest(
             endpoint: batch.endpoint,
+            serverKey: pass.serverKey,
             fileURL: item.fileURL,
             headers: headers,
             itemKey: itemKey,

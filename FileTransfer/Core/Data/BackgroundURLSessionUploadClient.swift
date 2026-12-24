@@ -27,12 +27,19 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
 
     weak var events: (any FileUploadEvents)?
 
+    /// Tests pass a session that doesn't outlive them.
+    private let configuration: URLSessionConfiguration?
+
+    init(configuration: URLSessionConfiguration? = nil) {
+        self.configuration = configuration
+    }
+
     private lazy var session: URLSession = {
         // With background continuation off, a plain ephemeral session keeps
         // uploads strictly foreground-scoped (they suspend with the app).
-        let config = TransferFeatureFlags.backgroundTransferAndLiveActivity
+        let config = configuration ?? (TransferFeatureFlags.backgroundTransferAndLiveActivity
             ? URLSessionConfiguration.background(withIdentifier: Self.sessionIdentifier)
-            : .ephemeral
+            : .ephemeral)
         config.isDiscretionary = false
         config.sessionSendsLaunchEvents = TransferFeatureFlags.backgroundTransferAndLiveActivity
         config.allowsCellularAccess = false
@@ -68,7 +75,7 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         }
 
         let task = session.uploadTask(with: urlRequest, fromFile: request.fileURL)
-        task.taskDescription = request.itemKey
+        task.taskDescription = Self.describe(request)
         progressByTask[task.taskIdentifier] = progress
         itemKeyByTask[task.taskIdentifier] = request.itemKey
         Self.log.info("upload start \(request.itemKey, privacy: .public) → \(request.endpoint.host, privacy: .public):\(request.endpoint.port) (\(request.expectedBytes) bytes)")
@@ -84,6 +91,19 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         }
     }
 
+    // MARK: - Task description
+
+    // The system keeps it with the task, so both parts are still there when the
+    // app is started again in the background.
+    nonisolated private static func describe(_ request: FileUploadRequest) -> String {
+        "\(request.itemKey)#\(request.serverKey)"
+    }
+
+    nonisolated private static func parts(of task: URLSessionTask) -> (itemKey: String, serverKey: String)? {
+        let parts = task.taskDescription?.components(separatedBy: "#") ?? []
+        return parts.count == 2 ? (parts[0], parts[1]) : nil
+    }
+
     // MARK: - Event fan-out
 
     private func notifyFinished(itemKey: String, outcome: FileUploadOutcome) {
@@ -94,6 +114,19 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
 // MARK: - URLSessionTaskDelegate (nonisolated; hops to main)
 
 extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
+
+    /// No authority vouches for a device's certificate. The server is the right
+    /// one if it proves the key the peer proved on its connection.
+    nonisolated func urlSession(
+        _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge
+    ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        guard let trust = challenge.protectionSpace.serverTrust else { return (.performDefaultHandling, nil) }
+        guard let expected = Self.parts(of: task)?.serverKey, DeviceCertificate.fingerprint(of: trust) == expected else {
+            Self.log.error("upload refused — the server proved another key")
+            return (.rejectProtectionSpace, nil)
+        }
+        return (.useCredential, URLCredential(trust: trust))
+    }
 
     nonisolated func urlSession(
         _ session: URLSession, task: URLSessionTask,
@@ -124,7 +157,7 @@ extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
 
     nonisolated func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let taskID = task.taskIdentifier
-        let itemKeyFromTask = task.taskDescription
+        let itemKeyFromTask = Self.parts(of: task)?.itemKey
         let status = (task.response as? HTTPURLResponse)?.statusCode
 
         let outcome: FileUploadOutcome

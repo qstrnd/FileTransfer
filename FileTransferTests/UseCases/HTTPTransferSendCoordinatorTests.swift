@@ -87,6 +87,7 @@ private struct Harness {
     let mpc: FakeMPCFallback
     let endpoint = PeerEndpoint(host: "10.0.0.9", port: 1234)
     let peer = Peer(displayName: "🦊 Bob", deviceID: UUID())
+    let authorizer = UploadTokenAuthorizer()
 
     init(retryPolicy: TransferRetryPolicy = TransferRetryPolicy(maxAttempts: 2, baseDelay: .milliseconds(1), maxDelay: .milliseconds(4))) {
         uploadGate = FakeUploadGate()
@@ -97,8 +98,10 @@ private struct Harness {
             endpointResolver: resolver,
             directFallback: mpc,
             checksummer: InstantChecksummer(),
-            retryPolicy: retryPolicy
+            retryPolicy: retryPolicy,
+            authorizer: authorizer
         )
+        authorizer.storeOutboundPass(UploadPass(token: "token", serverKey: "bob's key"), for: peer.deviceID!)
         coordinator.setLocalIdentity(deviceID: UUID(), displayName: "🐱 Alice")
     }
 

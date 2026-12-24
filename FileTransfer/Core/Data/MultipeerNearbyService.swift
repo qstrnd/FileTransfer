@@ -396,7 +396,7 @@ extension MultipeerNearbyService: MCSessionDelegate {
             // The token this peer requires on our HTTP uploads to it.
             if let deviceID = peer.deviceID,
                let token = String(data: data.dropFirst(Self.tokenMagic.count), encoding: .utf8) {
-                uploadAuthorizer.storeOutboundToken(token, for: deviceID)
+                uploadAuthorizer.storeOutboundPass(UploadPass(token: token, serverKey: ""), for: deviceID)
             }
         } else if data.count > Self.abandonMagic.count && data.prefix(Self.abandonMagic.count).elementsEqual(Self.abandonMagic) {
             if let transferID = String(data: data.dropFirst(Self.abandonMagic.count), encoding: .utf8) {

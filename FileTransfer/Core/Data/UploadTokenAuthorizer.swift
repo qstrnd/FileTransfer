@@ -11,7 +11,7 @@ nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchecked Sen
 
     private let lock = NSLock()
     private var inbound: [UUID: String] = [:]
-    private var outbound: [UUID: String] = [:]
+    private var outbound: [UUID: UploadPass] = [:]
 
     func issueToken(for peerDeviceID: UUID) -> String {
         let token = SymmetricKey(size: .bits256).withUnsafeBytes { bytes in
@@ -21,11 +21,11 @@ nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchecked Sen
         return token
     }
 
-    func storeOutboundToken(_ token: String, for peerDeviceID: UUID) {
-        lock.withLock { outbound[peerDeviceID] = token }
+    func storeOutboundPass(_ pass: UploadPass, for peerDeviceID: UUID) {
+        lock.withLock { outbound[peerDeviceID] = pass }
     }
 
-    func outboundToken(for peerDeviceID: UUID) -> String? {
+    func outboundPass(for peerDeviceID: UUID) -> UploadPass? {
         lock.withLock { outbound[peerDeviceID] }
     }
 

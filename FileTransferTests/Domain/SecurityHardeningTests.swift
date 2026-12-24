@@ -102,9 +102,9 @@ struct UploadTokenAuthorizerTests {
         let auth = UploadTokenAuthorizer()
         let peer = UUID()
         let token = auth.issueToken(for: peer)
-        auth.storeOutboundToken("theirs", for: peer)
+        auth.storeOutboundPass(UploadPass(token: "theirs", serverKey: "key"), for: peer)
         auth.revoke(peerDeviceID: peer)
         #expect(!auth.isAuthorized(token: token, from: peer))
-        #expect(auth.outboundToken(for: peer) == nil)
+        #expect(auth.outboundPass(for: peer) == nil)
     }
 }

@@ -212,7 +212,7 @@ final class HybridNearbyService: NearbySessionService {
         guard TransferFeatureFlags.httpDataPlane else { return .direct }
         // HTTP needs the upload token the peer sent over Multipeer; without one
         // (older peer, or it hasn't arrived yet) the receiver would refuse.
-        guard let deviceID = peer.deviceID, uploadAuthorizer.outboundToken(for: deviceID) != nil else {
+        guard let deviceID = peer.deviceID, uploadAuthorizer.outboundPass(for: deviceID) != nil else {
             return .direct
         }
         let endpoint = endpointResolver.cachedEndpoint(for: deviceID)
