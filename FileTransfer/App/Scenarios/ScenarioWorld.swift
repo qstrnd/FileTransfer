@@ -118,6 +118,8 @@ final class ScenarioWorld {
                 browserAccess.join(emoji: emoji, name: NameGenerator.names(for: emoji, language: language).first ?? emoji, browser: browser)
             case .browserAccess:
                 viewModel.browserAccess?.openSheet()
+            case .openLatestTransfer:
+                viewModel.opensLatestTransfer = true
             }
         }
         isSettled = true
@@ -171,6 +173,14 @@ final class ScenarioWorld {
                 record = TransferRecord(
                     peers: [peer], date: date, direction: seed.direction, type: .file,
                     detail: name, attachmentURLs: [url], fileBytes: Self.bytes(of: [url])
+                )
+            case .mixed(let count, let name):
+                var urls = ScenarioFiles.photos(count, in: folder, startingAt: photoIndex)
+                photoIndex += count
+                urls.insert(ScenarioFiles.document(named: name, in: folder), at: min(2, count))
+                record = TransferRecord(
+                    peers: [peer], date: date, direction: seed.direction, type: .file,
+                    detail: name, attachmentURLs: urls, fileBytes: Self.bytes(of: urls)
                 )
             }
             historyStore.add(record)

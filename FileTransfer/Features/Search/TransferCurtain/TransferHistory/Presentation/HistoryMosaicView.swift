@@ -72,6 +72,11 @@ final class HistoryMosaicView: UIView {
         tiles = []
     }
 
+    /// Where item `index` shows; hidden items are behind the last tile.
+    func tileView(for index: Int) -> UIView? {
+        tiles.indices.contains(index) ? tiles[index].view : tiles.last?.view
+    }
+
     // MARK: - Layout
 
     override func layoutSubviews() {
