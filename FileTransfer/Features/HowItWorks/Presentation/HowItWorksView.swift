@@ -1,13 +1,15 @@
 import SwiftUI
 
-/// What the app is for, told by two small phones in four short chapters. Shown
-/// once before the profile screen on first launch, and from the ⋯ menu.
+/// What the app is for, told by two small phones in four short chapters, then
+/// the permissions it needs. Shown once before the profile screen on first
+/// launch, and from the ⋯ menu.
 struct HowItWorksView: View {
     var viewModel: HowItWorksViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.freezesMotion) private var freezesMotion
     @Environment(\.layoutDirection) private var layoutDirection
-    @AccessibilityFocusState private var focusedTitle: StoryStep?
+    @Environment(\.scenePhase) private var scenePhase
+    @AccessibilityFocusState private var focusedTitle: HowItWorksPage?
 
     private var isStill: Bool { reduceMotion || freezesMotion }
 
@@ -24,11 +26,12 @@ struct HowItWorksView: View {
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
         .contentShape(Rectangle())
         .gesture(swipe)
-        .animation(isStill ? nil : .smooth(duration: 0.35), value: viewModel.step)
+        .animation(isStill ? nil : .smooth(duration: 0.35), value: viewModel.page)
         // The words need the room more than the picture does, but past this
         // size they'd push it off the screen.
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .onChange(of: viewModel.step) { _, step in focusedTitle = step }
+        .onChange(of: viewModel.page) { _, page in focusedTitle = page }
+        .onChange(of: scenePhase) { _, phase in viewModel.permissions.setActive(phase == .active) }
     }
 
     // MARK: Layouts
@@ -36,10 +39,12 @@ struct HowItWorksView: View {
     /// iPhones and iPads held upright, and a closed Duo.
     private func stacked(_ size: CGSize) -> some View {
         VStack(spacing: 0) {
-            HStack { Spacer(); skipButton }
-                .padding(.horizontal, 20)
-                .padding(.top, 8)
-            scene.padding(.vertical, size.height > 760 ? 12 : 4)
+            if !viewModel.isAtPermissions {
+                HStack { Spacer(); skipButton }
+                    .padding(.horizontal, 20)
+                    .padding(.top, 8)
+            }
+            stage(sidePadding: 20, isLarge: size.width > 600).padding(.vertical, size.height > 760 ? 12 : 4)
             words(alignment: .center)
                 .frame(maxWidth: 520)
                 .padding(.horizontal, 28)
@@ -56,7 +61,7 @@ struct HowItWorksView: View {
     /// Landscape phones, wide iPads, Macs and an open Duo.
     private func sideBySide(_ size: CGSize) -> some View {
         HStack(spacing: size.width * 0.04) {
-            scene.padding(.vertical, size.height > 500 ? 40 : 4)
+            stage(sidePadding: 0, isLarge: min(size.width, size.height) > 600).padding(.vertical, size.height > 500 ? 40 : 4)
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 words(alignment: .leading).layoutPriority(1)
@@ -76,6 +81,17 @@ struct HowItWorksView: View {
     }
 
     // MARK: Scene
+
+    @ViewBuilder
+    private func stage(sidePadding: CGFloat, isLarge: Bool) -> some View {
+        if viewModel.isAtPermissions {
+            PermissionCards(viewModel: viewModel.permissions, isLarge: isLarge)
+                .padding(.horizontal, sidePadding)
+                .transition(.opacity.combined(with: .offset(y: 24)))
+        } else {
+            scene.transition(.opacity)
+        }
+    }
 
     private var scene: some View {
         TimelineView(.animation(paused: isStill)) { context in
@@ -98,8 +114,9 @@ struct HowItWorksView: View {
 
     // MARK: Words
 
-    /// All four chapters are laid out, one is seen: the room they take stays
-    /// the same, so the picture above keeps its size from step to step.
+    /// All chapters are laid out, one is seen: the room they take stays the
+    /// same, so the picture above keeps its size from step to step. The
+    /// permissions have no picture, and their cards need the room.
     private func words(alignment: HorizontalAlignment) -> some View {
         ViewThatFits(in: .vertical) {
             wordsStack(alignment)
@@ -109,14 +126,14 @@ struct HowItWorksView: View {
 
     private func wordsStack(_ alignment: HorizontalAlignment) -> some View {
         ZStack(alignment: Alignment(horizontal: alignment, vertical: .top)) {
-            ForEach(StoryStep.allCases, id: \.self) { step in
-                let isShown = step == viewModel.step
+            ForEach(HowItWorksPage.all.filter { $0 == viewModel.page || !viewModel.isAtPermissions && $0 != .permissions }, id: \.self) { page in
+                let isShown = page == viewModel.page
                 VStack(alignment: alignment, spacing: 10) {
-                    Text(step.title)
+                    Text(page.title)
                         .modifier(StoryWordsFont(phone: .title, large: .largeTitle, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
-                        .accessibilityFocused($focusedTitle, equals: step)
-                    Text(step.explanation)
+                        .accessibilityFocused($focusedTitle, equals: page)
+                    Text(page.explanation)
                         .modifier(StoryWordsFont(phone: .body, large: .title3))
                         .foregroundStyle(.secondary)
                 }
@@ -124,7 +141,7 @@ struct HowItWorksView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .top))
                 .opacity(isShown ? 1 : 0)
-                .offset(x: isShown ? 0 : (step.rawValue > viewModel.step.rawValue ? 24 : -24))
+                .offset(x: isShown ? 0 : (page.index > viewModel.page.index ? 24 : -24))
                 .accessibilityHidden(!isShown)
             }
         }
@@ -135,8 +152,8 @@ struct HowItWorksView: View {
     private var controls: some View {
         VStack(spacing: 16) {
             HStack(spacing: 7) {
-                ForEach(StoryStep.allCases, id: \.self) { step in
-                    let isCurrent = step == viewModel.step
+                ForEach(HowItWorksPage.all, id: \.self) { page in
+                    let isCurrent = page == viewModel.page
                     Capsule()
                         .fill(isCurrent ? Color.accentColor : Color(.systemFill))
                         .frame(width: isCurrent ? 24 : 8, height: 8)
@@ -144,7 +161,7 @@ struct HowItWorksView: View {
             }
             .accessibilityHidden(true)
 
-            Button { viewModel.proceed() } label: {
+            Button { Task { await viewModel.proceed() } } label: {
                 Text(mainTitle)
                     .font(.headline)
                     .frame(maxWidth: .infinity)
@@ -153,15 +170,16 @@ struct HowItWorksView: View {
             .buttonStyle(.glassProminent)
             .buttonBorderShape(.capsule)
             .keyboardShortcut(.defaultAction)
+            .disabled(viewModel.isAtPermissions && viewModel.permissions.isAsking)
         }
     }
 
     private var mainTitle: LocalizedStringKey {
-        guard viewModel.isLastStep else { return "Continue" }
+        guard viewModel.isDone else { return "Continue" }
         return viewModel.isReplay ? "Done" : "Get Started"
     }
 
-    /// Keeps its room on the last step, where the main button does the same.
+    /// Not on the permissions, which have no way around them.
     private var skipButton: some View {
         Button { viewModel.skip() } label: {
             Text("Skip").font(.body.weight(.semibold)).padding(.horizontal, 4).frame(minHeight: 30)
@@ -169,9 +187,9 @@ struct HowItWorksView: View {
         .buttonStyle(.glass)
         .buttonBorderShape(.capsule)
         .keyboardShortcut(.cancelAction)
-        .opacity(viewModel.isLastStep ? 0 : 1)
-        .disabled(viewModel.isLastStep)
-        .accessibilityHidden(viewModel.isLastStep)
+        .opacity(viewModel.isAtPermissions ? 0 : 1)
+        .disabled(viewModel.isAtPermissions)
+        .accessibilityHidden(viewModel.isAtPermissions)
     }
 
     private var swipe: some Gesture {
@@ -201,6 +219,22 @@ private struct StoryWordsFont: ViewModifier {
 }
 
 // MARK: - Words
+
+private extension HowItWorksPage {
+    var title: LocalizedStringResource {
+        switch self {
+        case .story(let step): step.title
+        case .permissions: "Permissions"
+        }
+    }
+
+    var explanation: LocalizedStringResource {
+        switch self {
+        case .story(let step): step.explanation
+        case .permissions: "You can change your answers in Settings at any time."
+        }
+    }
+}
 
 private extension StoryStep {
     var title: LocalizedStringResource {
@@ -232,6 +266,8 @@ private extension StoryStep {
     }
 }
 
+#if DEBUG
 #Preview {
-    HowItWorksView(viewModel: HowItWorksViewModel(onFinish: {}))
+    HowItWorksView(viewModel: AppCoordinator(scenario: AppScenario(id: .storyFind)).firstLaunchStory!)
 }
+#endif

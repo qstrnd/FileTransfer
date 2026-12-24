@@ -11,8 +11,9 @@ import Foundation
 /// Device names follow the app's language, so screenshots are localized.
 nonisolated struct AppScenario: Sendable {
     enum ID: String, CaseIterable, Sendable {
-        /// First launch: the four chapters of the "How It Works" story.
-        case storyFind, storyConnect, storySend, storyBrowser
+        /// First launch: the four chapters of the "How It Works" story, then
+        /// the permissions: one granted, one still to be asked.
+        case storyFind, storyConnect, storySend, storyBrowser, storyPermissions
         /// First launch after the story: picking an emoji and a name.
         case onboarding
         /// No devices nearby yet.
@@ -81,8 +82,8 @@ nonisolated struct AppScenario: Sendable {
     }
 
     let id: ID
-    /// The chapter of the first-launch story on screen; nil once it was seen.
-    let story: StoryStep?
+    /// The page of the first-launch story on screen; nil once it was seen.
+    let story: HowItWorksPage?
     /// This device's emoji and name; nil shows onboarding.
     let me: (emoji: String, name: String)?
     /// What onboarding offers before a profile is saved: the device's own
@@ -133,7 +134,7 @@ nonisolated struct AppScenario: Sendable {
         ]
 
         switch id {
-        case .storyFind, .storyConnect, .storySend, .storyBrowser, .onboarding:
+        case .storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .onboarding:
             self.me = nil
             self.peers = []
             connected = []; history = []; events = []
@@ -212,10 +213,11 @@ nonisolated struct AppScenario: Sendable {
             ]
         }
         story = switch id {
-        case .storyFind: .find
-        case .storyConnect: .connect
-        case .storySend: .send
-        case .storyBrowser: .browser
+        case .storyFind: .story(.find)
+        case .storyConnect: .story(.connect)
+        case .storySend: .story(.send)
+        case .storyBrowser: .story(.browser)
+        case .storyPermissions: .permissions
         default: nil
         }
         lastRecipient = id == .quickResend ? 1 : nil

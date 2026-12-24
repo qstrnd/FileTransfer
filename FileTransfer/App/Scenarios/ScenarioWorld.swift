@@ -36,7 +36,7 @@ final class ScenarioWorld {
         self.scenario = scenario
         service = ScenarioNearbyService(scenario: scenario)
         adBanner = AdBannerViewModel(
-            gate: ScenarioAdRemovalGate(adFree: scenario.id != .advertisement),
+            gate: ScenarioAdRemovalGate(adFree: ![.advertisement, .storyPermissions].contains(scenario.id)),
             ads: ScenarioAdGate()
         )
         let container = try! ModelContainer(
@@ -197,6 +197,12 @@ final class ScenarioProfileStore: UserProfileStore {
 final class ScenarioHowItWorksStore: HowItWorksStore {
     let hasSeenStory = true
     func markStorySeen() {}
+}
+
+/// Asks nothing: the question stays open.
+final class ScenarioTrackingPermissionGate: TrackingPermissionGate {
+    let answer = PermissionAnswer.notAsked
+    func ask() async -> PermissionAnswer { .on }
 }
 
 /// Local network access is always granted, so no warning banner shows.

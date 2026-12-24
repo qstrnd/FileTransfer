@@ -20,6 +20,9 @@ final class AppCoordinator {
     private let service: any NearbySessionService
     /// Nil hides browser access; scenario mode brings its own.
     private let browserAccess: (any BrowserAccessGate)?
+    /// Nil where there are no ads (Mac).
+    private let trackingGate: (any TrackingPermissionGate)?
+    private let localNetworkGate: () -> any LocalNetworkAccessGate
     private let identityStore: any DeviceIdentityStore
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
@@ -54,12 +57,16 @@ final class AppCoordinator {
         howItWorksStore: any HowItWorksStore = UserDefaultsHowItWorksStore(),
         historyStore: TransferHistoryStore? = nil,
         adBanner: AdBannerViewModel? = nil,
+        trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
+        localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker() },
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
         self.howItWorksStore = howItWorksStore
+        self.trackingGate = trackingGate
+        self.localNetworkGate = localNetworkGate
         let history = historyStore ?? Self.makeHistoryStore()
         self.historyStore = history
         if let service {
@@ -135,15 +142,41 @@ final class AppCoordinator {
     // MARK: - How It Works
 
     /// - Parameter start: The first chapter shown; scenarios open on others.
-    func showFirstLaunchStory(from start: StoryStep = .find) {
-        firstLaunchStory = HowItWorksViewModel(start: start) { [weak self] in
-            self?.howItWorksStore.markStorySeen()
-            withAnimation(.smooth(duration: 0.4)) { self?.firstLaunchStory = nil }
-        }
+    func showFirstLaunchStory(from start: HowItWorksPage = .story(.find)) {
+        firstLaunchStory = HowItWorksViewModel(
+            start: start,
+            permissions: makePermissions(wasNetworkAsked: false),
+            onStoryTold: { [weak self] in self?.howItWorksStore.markStorySeen() },
+            onFinish: { [weak self] in withAnimation(.smooth(duration: 0.4)) { self?.firstLaunchStory = nil } }
+        )
     }
 
     func replayStory() {
-        replayedStory = HowItWorksViewModel(isReplay: true) { [weak self] in self?.replayedStory = nil }
+        replayedStory = HowItWorksViewModel(
+            isReplay: true,
+            // The Search screen has been using the network all along.
+            permissions: makePermissions(wasNetworkAsked: true),
+            onFinish: { [weak self] in self?.replayedStory = nil }
+        )
+    }
+
+    private func makePermissions(wasNetworkAsked: Bool) -> PermissionsViewModel {
+        // Finds out whether Remove Ads was bought; contacts no ad network.
+        Task { await adBanner?.start() }
+        return PermissionsViewModel(
+            networkGate: localNetworkGate(),
+            trackingGate: trackingGate,
+            hasAds: { [adBanner] in adBanner?.offersRemoval ?? false },
+            wasNetworkAsked: wasNetworkAsked
+        )
+    }
+
+    private static func makeTrackingGate() -> (any TrackingPermissionGate)? {
+        #if targetEnvironment(macCatalyst)
+        nil
+        #else
+        TrackingPermissionService()
+        #endif
     }
 
     // MARK: - Links

@@ -1,0 +1,144 @@
+import SwiftUI
+import UIKit
+
+/// One card for each system question: what it's for and what was answered.
+///
+/// The cards have no "Allow" button of their own. Apple's rules: a screen
+/// before a system question leads to it with a neutral "Continue" and offers
+/// no way around it.
+struct PermissionCards: View {
+    var viewModel: PermissionsViewModel
+    /// An iPad, a Mac or an open Duo: there's room for larger cards.
+    let isLarge: Bool
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            cards
+            ScrollView { cards }.scrollBounceBehavior(.basedOnSize)
+        }
+        .dynamicTypeSize((isLarge ? .xxLarge : .xSmall)...)
+        .frame(maxWidth: isLarge ? 560 : 460)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var cards: some View {
+        VStack(spacing: 14) {
+            ForEach(viewModel.permissions, id: \.self) { permission in
+                PermissionCard(
+                    permission: permission,
+                    answer: viewModel.answer(permission),
+                    isNext: !viewModel.isAsking && viewModel.next == permission
+                )
+            }
+        }
+        // Room for the next card's outline inside the scroll view.
+        .padding(2)
+    }
+}
+
+private struct PermissionCard: View {
+    let permission: PermissionsViewModel.Permission
+    let answer: PermissionAnswer
+    let isNext: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: permission.symbol)
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(permission.tint.gradient, in: .rect(cornerRadius: 12))
+                .dynamicTypeSize(.large)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(permission.title).font(.headline)
+                Text(permission.reason)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                ViewThatFits(in: .horizontal) {
+                    HStack { status; Spacer(minLength: 12); settingsButton }
+                    VStack(alignment: .leading, spacing: 8) { status; settingsButton }
+                }
+                .font(.subheadline.weight(.semibold))
+                .padding(.top, 6)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(16)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
+        .overlay {
+            RoundedRectangle(cornerRadius: 24)
+                .strokeBorder(Color.accentColor, lineWidth: 2)
+                .opacity(isNext ? 1 : 0)
+        }
+        .animation(.smooth(duration: 0.3), value: answer)
+        .animation(.smooth(duration: 0.3), value: isNext)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var status: some View {
+        HStack(spacing: 6) {
+            switch answer {
+            case .notAsked:
+                Image(systemName: "circle.dashed").accessibilityHidden(true)
+                Text("Not asked yet")
+            case .asking:
+                ProgressView().controlSize(.small)
+                Text("Checking…")
+            case .on:
+                Image(systemName: "checkmark.circle.fill").accessibilityHidden(true)
+                Text("On")
+            case .off:
+                Image(systemName: "minus.circle.fill").accessibilityHidden(true)
+                Text("Off")
+            }
+        }
+        .lineLimit(1)
+        .foregroundStyle(answer == .on ? AnyShapeStyle(.green) : AnyShapeStyle(.secondary))
+        .frame(minHeight: 24)
+    }
+
+    @ViewBuilder
+    private var settingsButton: some View {
+        if answer == .off {
+            Button {
+                guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+                UIApplication.shared.open(url)
+            } label: {
+                Text("Open Settings").lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .buttonStyle(.borderless)
+        }
+    }
+}
+
+private extension PermissionsViewModel.Permission {
+    var symbol: String {
+        switch self {
+        case .localNetwork: "wifi"
+        case .tracking: "megaphone.fill"
+        }
+    }
+
+    var tint: Color {
+        switch self {
+        case .localNetwork: .blue
+        case .tracking: .orange
+        }
+    }
+
+    var title: LocalizedStringResource {
+        switch self {
+        case .localNetwork: "Local Network"
+        case .tracking: "Ad Tracking"
+        }
+    }
+
+    var reason: LocalizedStringResource {
+        switch self {
+        case .localNetwork: "Needed to find devices nearby and send files to them."
+        case .tracking: "The app shows a small ad. Tracking lets ads fit you better. What you send is never shared with advertisers."
+        }
+    }
+}
