@@ -100,7 +100,6 @@ AR_T = {
     "Continue": "متابعة",
     "Skip": "تخطٍّ",
     "Get Started": "لنبدأ",
-    "This Device": "هذا الجهاز",
     # The invisible mark (U+200F) keeps these right to left although they
     # start with a Latin word.
     "Another iPhone": "\u200fiPhone آخر",

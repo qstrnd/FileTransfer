@@ -112,7 +112,6 @@ T = {
     "Continue": ["Weiter", "Continuar", "Continuer", "Continua", "Continuar", "Продолжить", "続ける", "계속", "继续"],
     "Skip": ["Überspringen", "Omitir", "Passer", "Salta", "Pular", "Пропустить", "スキップ", "건너뛰기", "跳过"],
     "Get Started": ["Los geht’s", "Empezar", "Commencer", "Inizia", "Começar", "Начать", "始める", "시작하기", "开始使用"],
-    "This Device": ["Dieses Gerät", "Este dispositivo", "Cet appareil", "Questo dispositivo", "Este dispositivo", "Это устройство", "このデバイス", "이 기기", "这台设备"],
     "Another iPhone": ["Anderes iPhone", "Otro iPhone", "Autre iPhone", "Altro iPhone", "Outro iPhone", "Другой iPhone", "別のiPhone", "다른 iPhone", "另一台 iPhone"],
     "Another Mac": ["Anderer Mac", "Otro Mac", "Autre Mac", "Altro Mac", "Outro Mac", "Другой Mac", "別のMac", "다른 Mac", "另一台 Mac"],
     "Another PC": ["Anderer PC", "Otro PC", "Autre PC", "Altro PC", "Outro PC", "Другой ПК", "別のPC", "다른 PC", "另一台 PC"],

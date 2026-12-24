@@ -84,8 +84,7 @@ struct StoryPhone<Curtain: View, Front: View>: View {
         .frame(width: 62, height: 62)
         .centered(x: 86, y: 88)
 
-        // Every phone calls itself this one, and any other "another".
-        StoryName(device: .me).foregroundStyle(.secondary).centered(x: 86, y: 131)
+        StoryName(device: owner).foregroundStyle(.secondary).centered(x: 86, y: 131)
         StoryBadge(symbol: "qrcode", size: 23, active: codeButtonActive)
             .scaleEffect(codeButtonScale)
             .centered(x: 112, y: 111)
@@ -146,29 +145,31 @@ private struct StoryBubble: View {
         .overlay(alignment: .bottomTrailing) {
             if device.isBrowser { StoryBadge(symbol: "globe", size: 18).offset(x: 3, y: 3) }
         }
-        .overlay { StoryName(device: device == .me ? .iPhone : device).offset(y: 37) }
+        .overlay { StoryName(device: device).offset(y: 37) }
         .scaleEffect(bubble.layer.scale)
         .opacity(bubble.layer.opacity)
     }
 }
 
 /// The name under a device. Names are the story's own, not the generated ones
-/// the app gives: they say what kind of device it is.
+/// the app gives: they say what kind of device it is. A device has the same
+/// name on its own screen and on every other one.
 struct StoryName: View {
     let device: StoryDevice
 
-    private var name: LocalizedStringKey {
+    private var name: Text {
         switch device {
-        case .me: "This Device"
-        case .iPhone: "Another iPhone"
-        case .mac: "Another Mac"
-        case .pc: "Another PC"
-        case .android: "Another Android"
+        // A model name, the same in every language.
+        case .me: Text(verbatim: "iPhone 17")
+        case .iPhone: Text("Another iPhone")
+        case .mac: Text("Another Mac")
+        case .pc: Text("Another PC")
+        case .android: Text("Another Android")
         }
     }
 
     var body: some View {
-        Text(name)
+        name
             .font(.system(size: 9.5, weight: .medium))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
