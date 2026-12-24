@@ -49,6 +49,11 @@ struct PeerEndpointTests {
         #expect(url?.absoluteString == "https://[fe80::1%25en0]:443")
     }
 
+    /// Without this no upload over such an address ever starts.
+    @Test func ipv4WithZone_dropsTheZone() {
+        #expect(PeerEndpoint(host: "192.168.1.10%en0", port: 8080).baseURL?.absoluteString == "https://192.168.1.10:8080")
+    }
+
     @Test func uploadURLComposition() {
         let base = PeerEndpoint(host: "10.0.0.2", port: 5000).baseURL
         let full = base.flatMap { URL(string: "/v1/transfer", relativeTo: $0) }

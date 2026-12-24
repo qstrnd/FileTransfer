@@ -140,7 +140,7 @@ final class BonjourPeerEndpointResolver: PeerEndpointResolving {
             @unknown default:        hostString = "\(host)"
             }
             // NWEndpoint.Host's description can carry an interface suffix
-            // (e.g. "192.168.1.5%en0"); keep it — PeerEndpoint.baseURL escapes it.
+            // (e.g. "192.168.1.5%en0"); keep it — PeerEndpoint.baseURL deals with it.
             endpoint = PeerEndpoint(host: hostString, port: port.rawValue)
         }
 
