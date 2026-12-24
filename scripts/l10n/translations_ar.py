@@ -101,10 +101,12 @@ AR_T = {
     "Skip": "تخطٍّ",
     "Get Started": "لنبدأ",
     "This Device": "هذا الجهاز",
-    "Another iPhone": "iPhone آخر",
-    "Another Mac": "Mac آخر",
+    # The invisible mark (U+200F) keeps these right to left although they
+    # start with a Latin word.
+    "Another iPhone": "\u200fiPhone آخر",
+    "Another Mac": "\u200fMac آخر",
     "Another PC": "كمبيوتر آخر",
-    "Another Android": "Android آخر",
+    "Another Android": "\u200fAndroid آخر",
     "Share between devices": "المشاركة بين الأجهزة",
     "Open FileTransfer on both. They find each other, with no account or internet needed.": "افتح FileTransfer على الجهازين. سيعثر كل منهما على الآخر، دون حساب أو إنترنت.",
     "Tap to connect": "اضغط للاتصال",

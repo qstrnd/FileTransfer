@@ -22,10 +22,7 @@ extension View {
 private struct Unmirrored: ViewModifier {
     @Environment(\.storyIsMirrored) private var isMirrored
     func body(content: Content) -> some View {
-        content
-            // Names mix scripts ("iPhone آخر"), so their word order needs it too.
-            .environment(\.layoutDirection, isMirrored ? .rightToLeft : .leftToRight)
-            .scaleEffect(x: isMirrored ? -1 : 1)
+        content.scaleEffect(x: isMirrored ? -1 : 1)
     }
 }
 
