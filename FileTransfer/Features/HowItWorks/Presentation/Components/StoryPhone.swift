@@ -152,15 +152,14 @@ private struct StoryBubble: View {
 }
 
 /// The name under a device. Names are the story's own, not the generated ones
-/// the app gives: they say what kind of device it is. A device has the same
-/// name on its own screen and on every other one.
+/// the app gives: they say which device is yours and what kind the others are.
+/// A device has the same name on its own screen and on every other one.
 struct StoryName: View {
     let device: StoryDevice
 
     private var name: Text {
         switch device {
-        // A model name, the same in every language.
-        case .me: Text(verbatim: "iPhone 17")
+        case .me: Text("My Device")
         case .iPhone: Text("Another iPhone")
         case .mac: Text("Another Mac")
         case .pc: Text("Another PC")
