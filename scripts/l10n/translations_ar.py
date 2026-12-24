@@ -124,7 +124,8 @@ AR_T = {
     "Write a message to share…": "اكتب رسالة للمشاركة…",
     "Yesterday": "أمس",
     "Your Identity": "هويتك",
-    "Your ad could be here": "مساحة إعلانية",
+    "Pay once to hide ads on all your devices.": "ادفع مرة واحدة لإخفاء الإعلانات على جميع أجهزتك.",
+    "Ad Privacy Choices": "خيارات خصوصية الإعلانات",
     "Your name": "اسمك",
     "Tap the emoji or name to edit": "اضغط على الرمز التعبيري أو الاسم لتعديله",
     "disconnected": "قُطع الاتصال",
@@ -255,6 +256,7 @@ AR_SHARE_T = {
 }
 
 AR_INFOPLIST = {
+    "NSUserTrackingUsageDescription": "سيُستخدم نشاطك لعرض إعلانات أنسب لك. لا تتم أبدًا مشاركة ما ترسله وتستقبله مع المعلنين.",
     "NSLocalNetworkUsageDescription": "يعثر FileTransfer على الأجهزة القريبة وينقل إليها نصوصك وصورك وملفاتك مباشرةً عبر الشبكة المحلية.",
     "NSPhotoLibraryAddUsageDescription": "يحفظ FileTransfer الصور والفيديوهات المستلمة في مكتبتك.",
 }

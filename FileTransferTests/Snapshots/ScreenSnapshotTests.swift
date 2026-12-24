@@ -26,15 +26,46 @@ struct ScreenSnapshotTests {
         try await assertScreen(scenario, style: .light)
     }
 
-    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage])
+    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement])
     func dark(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .dark)
+    }
+
+    /// With the history open there's no room above it: the ad moves to the
+    /// bottom of the screen, and the list's last row scrolls clear of it.
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func openHistoryWithAd(_ style: UIUserInterfaceStyle) async throws {
+        try await assertScreen(.advertisement, style: style, named: "advertisement-open") { curtain in
+            curtain.setOffset(curtain.expandedOffset, animated: true)
+        }
+    }
+
+    @Test func openHistoryScrolledToTheEndWithAd() async throws {
+        try await assertScreen(.advertisement, style: .light, named: "advertisement-open-end") { curtain in
+            curtain.setOffset(curtain.expandedOffset, animated: true)
+            await poll(times: 100)
+            let list = curtain.collectionView
+            for _ in 0..<3 {   // row heights are estimates until shown
+                list.layoutIfNeeded()
+                list.contentOffset.y = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+            }
+        }
+    }
+
+    /// Closing the history puts the ad back where it was.
+    @Test func closedHistoryLooksAsBefore() async throws {
+        try await assertScreen(.advertisement, style: .light) { curtain in
+            curtain.setOffset(curtain.expandedOffset, animated: true)
+            await poll(times: 100)
+            curtain.setOffset(curtain.collapsedOffset, animated: true)
+        }
     }
 
     // MARK: - Rendering
 
     private func assertScreen(
-        _ id: AppScenario.ID, style: UIUserInterfaceStyle,
+        _ id: AppScenario.ID, style: UIUserInterfaceStyle, named name: String? = nil,
+        then change: ((TransferCurtainViewController) async throws -> Void)? = nil,
         fileID: StaticString = #fileID, filePath: StaticString = #filePath,
         testName: String = #function, line: UInt = #line, column: UInt = #column
     ) async throws {
@@ -52,6 +83,9 @@ struct ScreenSnapshotTests {
         // UIKit animations (alert windows fading in, progress bars) off, so
         // every view is captured at its final frame.
         UIView.setAnimationsEnabled(false)
+        // The Pasteboard button is dimmed when there's nothing to paste, and
+        // a restarted simulator has nothing.
+        UIPasteboard.general.string = "FileTransfer"
         defer { UIView.setAnimationsEnabled(true) }
         let coordinator = AppCoordinator(scenario: AppScenario(id: id, language: "en"))
         let window = UIWindow(windowScene: scene)
@@ -67,14 +101,23 @@ struct ScreenSnapshotTests {
         // thumbnails and layout to settle. Counted polls, not a clock.
         await poll(until: { coordinator.scenarioWorld?.isSettled ?? true || coordinator.searchViewModel == nil })
         await poll(times: 150)
+        if let change {
+            let root = try #require(window.rootViewController)
+            try await change(#require(Self.curtain(in: root)))
+            await poll(times: 100)
+        }
 
         let image = Self.render(scene)
         assertSnapshot(
             of: image,
             as: .image(precision: 0.995, perceptualPrecision: 0.98),
             named: style == .dark ? "dark" : "light",
-            fileID: fileID, file: filePath, testName: "\(id.rawValue)", line: line, column: column
+            fileID: fileID, file: filePath, testName: name ?? "\(id.rawValue)", line: line, column: column
         )
+    }
+
+    private static func curtain(in controller: UIViewController) -> TransferCurtainViewController? {
+        controller as? TransferCurtainViewController ?? controller.children.lazy.compactMap(curtain).first
     }
 
     /// Every visible window of the scene, bottom to top, so alerts and toasts

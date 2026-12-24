@@ -45,7 +45,7 @@ struct RootView: View {
     var body: some View {
         ZStack {
             if let vm = coordinator.searchViewModel {
-                SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner,
+                SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner, adCard: coordinator.adCard,
                            onShowHowItWorks: coordinator.replayStory)
                     .transition(.opacity)
                     .zIndex(1)

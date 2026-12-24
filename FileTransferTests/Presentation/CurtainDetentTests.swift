@@ -44,4 +44,9 @@ struct CurtainDetentTests {
         let two = TransferCurtainViewController.detent(for: 410, velocity: 900, detents: [0, 400, 400])
         #expect(two == 400)
     }
+
+    @Test(arguments: [(0.0, false, false), (0.5, false, false), (0.7, false, true), (1, true, true), (0.5, true, true), (0.3, true, false)])
+    func adMovesToTheBottomAsTheSheetOpens(progress: CGFloat, isDocked: Bool, docks: Bool) {
+        #expect(TransferCurtainViewController.docksAccessory(progress: progress, isDocked: isDocked) == docks)
+    }
 }

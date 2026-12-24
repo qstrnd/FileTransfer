@@ -69,10 +69,13 @@ struct LandscapeSnapshotTests {
             "The test host has no window scene"
         )
         UIView.setAnimationsEnabled(false)
+        // The Pasteboard button is dimmed when there's nothing to paste, and
+        // a restarted simulator has nothing.
+        UIPasteboard.general.string = "FileTransfer"
         defer { UIView.setAnimationsEnabled(true) }
         let coordinator = AppCoordinator(scenario: AppScenario(id: scenario, language: "en"))
         let viewModel = try #require(coordinator.searchViewModel)
-        let adBanner = AdBannerViewModel(gate: FixedAdGate(adFree: !showsAd))
+        let adBanner = AdBannerViewModel(gate: ScenarioAdRemovalGate(adFree: !showsAd), ads: ScenarioAdGate())
         let screen = UIHostingController(rootView: Screen(viewModel: viewModel, adBanner: adBanner))
         screen.additionalSafeAreaInsets = phone.safeArea
         screen.traitOverrides.horizontalSizeClass = phone.widthClass
@@ -133,13 +136,4 @@ private struct Screen: View {
         SearchView(viewModel: viewModel, namespace: hero, adBanner: adBanner)
             .environment(\.freezesMotion, true)
     }
-}
-
-private struct FixedAdGate: AdRemovalGate {
-    let adFree: Bool
-    func isAdFree() async -> Bool { adFree }
-    func displayPrice() async -> String? { "$1.99" }
-    func purchase() async throws(AdRemovalError) -> Bool { false }
-    func restore() async -> Bool { false }
-    func entitlementUpdates() -> AsyncStream<Bool> { AsyncStream { $0.finish() } }
 }
