@@ -211,8 +211,10 @@ extension TransferCurtainViewController {
         preview.currentPreviewItemIndex = index
         present(preview, animated: true)
         #else
+        let tapped = dataSource?.indexPath(for: record.id).flatMap(collectionView.cellForItem) as? HistoryMosaicCell
         let viewer = HistoryViewerController(
-            urls: urls, index: index, showsGrid: showsGrid, gate: thumbnailGate ?? HistoryThumbnailService(),
+            urls: urls, index: index, firstImage: tapped?.image(for: index), showsGrid: showsGrid,
+            gate: thumbnailGate ?? HistoryThumbnailService(),
             saving: mediaSavingGate, showsLivePreview: showsLivePreviews
         )
         let screen = UINavigationController(rootViewController: viewer)

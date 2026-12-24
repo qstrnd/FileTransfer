@@ -11,6 +11,8 @@ import UniformTypeIdentifiers
 /// the item (its process draws it), so only it can swipe to the next one, and
 /// a tap or swipe there never reaches this controller.
 final class HistoryViewerController: UIViewController {
+    private static let rowHeight = HistoryViewerThumbnails.rowItemSize.height + 2 * HistoryViewerThumbnails.rowInset
+
     private let urls: [URL]
     private(set) var index: Int
     private let gate: any HistoryThumbnailGate
@@ -18,10 +20,18 @@ final class HistoryViewerController: UIViewController {
     /// Off in scripted runs: another process's drawing is missing from snapshots.
     private let showsLivePreview: Bool
 
+    /// The tapped tile's picture, so it's there while the viewer opens.
+    private let firstImage: UIImage?
+
     private let preview = QLPreviewController()
     private var indexObservation: NSKeyValueObservation?
     /// The item's thumbnail, until Quick Look has started.
-    private let placeholder = UIImageView()
+    let placeholder = UIImageView()
+    /// Around it, because the bar fades what's under it only in a scroll view,
+    /// and Quick Look's picture gets that fade too.
+    private let placeholderScroll = UIScrollView()
+    /// Instead of a thumbnail, for documents.
+    private let spinner = UIActivityIndicatorView(style: .medium)
     private var startTask: Task<Void, Never>?
     /// Pictures of the videos and sounds, which Quick Look shows in their
     /// place: inside another screen its player has no controls.
@@ -47,11 +57,12 @@ final class HistoryViewerController: UIViewController {
     }()
 
     init(
-        urls: [URL], index: Int, showsGrid: Bool = false, gate: any HistoryThumbnailGate,
+        urls: [URL], index: Int, firstImage: UIImage? = nil, showsGrid: Bool = false, gate: any HistoryThumbnailGate,
         saving: (any MediaSavingGate)?, showsLivePreview: Bool = true
     ) {
         self.urls = urls
         self.index = index
+        self.firstImage = firstImage
         self.gate = gate
         self.saving = saving
         self.showsLivePreview = showsLivePreview
@@ -90,7 +101,8 @@ final class HistoryViewerController: UIViewController {
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         layoutPlaceholder()
-        playButton.center = CGPoint(x: itemArea.midX, y: itemArea.midY)
+        playButton.center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
+        spinner.center = playButton.center
         guard !hasCenteredRow, row.bounds.width > 0 else { return }
         hasCenteredRow = true
         row.layoutIfNeeded()
@@ -127,31 +139,34 @@ final class HistoryViewerController: UIViewController {
         rowGlass.translatesAutoresizingMaskIntoConstraints = false
         fill(rowGlass.contentView, with: row)
         view.addSubview(rowGlass)
-        let height = HistoryViewerThumbnails.rowItemSize.height + 2 * HistoryViewerThumbnails.rowInset
         let fullWidth = rowGlass.widthAnchor.constraint(
             equalToConstant: HistoryViewerThumbnails.rowWidth(itemCount: urls.count))
         fullWidth.priority = .defaultHigh
         let safe = view.safeAreaLayoutGuide
+        // Pages end above the thumbnails.
+        preview.additionalSafeAreaInsets.bottom = Self.rowHeight + 16
         NSLayoutConstraint.activate([
             rowGlass.centerXAnchor.constraint(equalTo: safe.centerXAnchor),
             rowGlass.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 16),
             fullWidth,
-            rowGlass.heightAnchor.constraint(equalToConstant: height),
+            rowGlass.heightAnchor.constraint(equalToConstant: Self.rowHeight),
             rowGlass.bottomAnchor.constraint(equalTo: safe.bottomAnchor, constant: -8),
         ])
-        preview.additionalSafeAreaInsets.bottom = height + 16
     }
 
     // MARK: - Until Quick Look has started
 
     private func addPlaceholder() {
-        placeholder.clipsToBounds = true
-        placeholder.backgroundColor = .systemBackground
-        view.addSubview(placeholder)
+        placeholderScroll.contentInsetAdjustmentBehavior = .never
+        placeholderScroll.isUserInteractionEnabled = false
+        fill(view, with: placeholderScroll)
+        placeholderScroll.addSubview(placeholder)
+        placeholderScroll.addSubview(spinner)
+        if let firstImage { show(firstImage) }
     }
 
     private func start() async {
-        await showPlaceholder()
+        if firstImage == nil { await showPlaceholder() }
         guard showsLivePreview, !Task.isCancelled else { return }
         await makeStills()
         guard !Task.isCancelled else { return }
@@ -161,18 +176,33 @@ final class HistoryViewerController: UIViewController {
         for _ in 0..<160 where preview.view.subviews.isEmpty {
             try? await Task.sleep(for: .milliseconds(50))
         }
-        try? await Task.sleep(for: .seconds(1))
+        // A picture's thumbnail can stay longer: it looks the same.
+        try? await Task.sleep(for: placeholder.image == nil ? .milliseconds(300) : .seconds(1))
         guard !Task.isCancelled else { return }
-        UIView.animate(withDuration: 0.2) { self.placeholder.alpha = 0 }
+        UIView.animate(withDuration: 0.2) { self.placeholderScroll.alpha = 0 } completion: { _ in
+            self.placeholderScroll.isHidden = true
+        }
     }
 
     private func showPlaceholder() async {
         let shown = index
+        placeholder.image = nil
+        guard hasThumbnail(urls[shown]) else { return spinner.startAnimating() }
+        spinner.stopAnimating()
         let image = await gate.thumbnail(for: urls[shown]).flatMap(UIImage.init(data:))
-        guard shown == index else { return }
+        guard shown == index, let image else { return }
+        show(image)
+    }
+
+    private func show(_ image: UIImage) {
         placeholder.image = image
         layoutPlaceholder()
     }
+
+    /// Whether the item's thumbnail stands in for it. Where a page starts
+    /// depends on Quick Look's own controls, so a document appears only once
+    /// it's ready.
+    private func hasThumbnail(_ url: URL) -> Bool { isPicture(url) || isPlayable(url) }
 
     private func makeStills() async {
         for url in urls where isPlayable(url) {
@@ -183,28 +213,21 @@ final class HistoryViewerController: UIViewController {
         }
     }
 
-    /// The screen between the bar and the row of thumbnails.
-    private var itemArea: CGRect {
-        var area = view.bounds.inset(by: view.safeAreaInsets)
-        area.size.height -= preview.additionalSafeAreaInsets.bottom
-        return area
-    }
-
-    /// Where Quick Look puts the item: a picture in the middle, a page from the top.
+    /// Exactly where Quick Look puts a picture, so nothing moves when it takes
+    /// over: as large as fits the whole screen, bars included, and centered.
     private func layoutPlaceholder() {
         guard let size = placeholder.image?.size, size.width > 0, size.height > 0 else { return }
-        let area = itemArea
-        if isPicture(urls[index]) || isPlayable(urls[index]) {
-            let scale = min(area.width / size.width, area.height / size.height)
-            let fitted = CGSize(width: size.width * scale, height: size.height * scale)
-            placeholder.frame = CGRect(
-                x: area.midX - fitted.width / 2, y: area.midY - fitted.height / 2,
-                width: fitted.width, height: fitted.height)
-        } else {
-            placeholder.contentMode = .scaleAspectFit
-            let height = min(area.width * size.height / size.width, area.height)
-            placeholder.frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: height)
-        }
+        placeholder.frame = AVMakeRect(aspectRatio: size, insideRect: view.bounds)
+        placeholderScroll.contentSize = view.bounds.size
+        // Then it waits like a document, and appears once, in place.
+        placeholder.isHidden = showsLivePreview && isLongerThanScreen(size)
+        if placeholder.isHidden { spinner.startAnimating() } else { spinner.stopAnimating() }
+    }
+
+    /// Quick Look centers a picture longer than the screen only sometimes.
+    private func isLongerThanScreen(_ size: CGSize) -> Bool {
+        // A screenshot from the same screen isn't: its shape is a little rounded.
+        size.height * view.bounds.width > 1.01 * size.width * view.bounds.height
     }
 
     // MARK: - Videos and sound
@@ -246,7 +269,7 @@ final class HistoryViewerController: UIViewController {
     private func moved(to newIndex: Int) {
         guard newIndex != index else { return }
         index = newIndex
-        if preview.parent != nil { placeholder.isHidden = true } else { Task { await showPlaceholder() } }
+        if preview.parent != nil { placeholderScroll.isHidden = true } else { Task { await showPlaceholder() } }
         row.show(current: index, animated: true)
         grid.show(current: index, animated: false)
         updateBar()

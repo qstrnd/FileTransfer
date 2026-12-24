@@ -77,6 +77,11 @@ final class HistoryMosaicView: UIView {
         tiles.indices.contains(index) ? tiles[index].view : tiles.last?.view
     }
 
+    /// Item `index`'s picture, if it's a photo that has loaded.
+    func image(for index: Int) -> UIImage? {
+        tiles.indices.contains(index) ? (tiles[index].view as? UIImageView)?.image : nil
+    }
+
     // MARK: - Layout
 
     override func layoutSubviews() {

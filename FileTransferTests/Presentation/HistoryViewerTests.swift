@@ -17,9 +17,11 @@ struct HistoryViewerTests {
         func share(_ items: [ReceivedMediaItem]) {}
     }
 
-    private func viewer(_ names: [String], at index: Int = 0, showsGrid: Bool = false) -> HistoryViewerController {
+    private func viewer(
+        _ names: [String], at index: Int = 0, firstImage: UIImage? = nil, showsGrid: Bool = false
+    ) -> HistoryViewerController {
         let viewer = HistoryViewerController(
-            urls: names.map { URL(fileURLWithPath: "/tmp/\($0)") }, index: index, showsGrid: showsGrid,
+            urls: names.map { URL(fileURLWithPath: "/tmp/\($0)") }, index: index, firstImage: firstImage, showsGrid: showsGrid,
             gate: NoThumbnails(), saving: SavingSpy(), showsLivePreview: false
         )
         viewer.loadViewIfNeeded()
@@ -55,6 +57,23 @@ struct HistoryViewerTests {
         viewer.showGrid(true)
         viewer.open(1)
         #expect(viewer.navigationItem.title == "b.jpg")
+    }
+
+    private func picture(_ width: CGFloat, by height: CGFloat) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: width, height: height)).image { _ in }
+    }
+
+    /// Where Quick Look draws it, or the picture jumps once that has loaded.
+    @Test(arguments: [CGSize(width: 90, height: 160), CGSize(width: 40, height: 160), CGSize(width: 160, height: 90)])
+    func aPictureStartsAsLargeAsFitsTheWholeScreen(size: CGSize) {
+        let viewer = viewer(["a.jpg", "b.jpg"], firstImage: picture(size.width, by: size.height))
+        viewer.additionalSafeAreaInsets = UIEdgeInsets(top: 100, left: 0, bottom: 30, right: 0)
+        viewer.view.frame = CGRect(x: 0, y: 0, width: 400, height: 800)
+        viewer.view.layoutIfNeeded()
+        let frame = viewer.placeholder.frame
+        #expect(abs(frame.midX - 200) < 1 && abs(frame.midY - 400) < 1)
+        #expect(abs(frame.width - 400) < 1 || abs(frame.height - 800) < 1)
+        #expect(frame.width < 401 && frame.height < 801)
     }
 
     @Test func onlyVideosAndSoundsHaveAPlayButton() {
