@@ -9,10 +9,19 @@ import UIKit
 final class PreviewRimView: UIView {
 
     private static let rimWidth: CGFloat = 1.5
-    private let cornerRadius: CGFloat
+
+    struct Radii: Equatable {
+        var topLeft: CGFloat, topRight: CGFloat, bottomRight: CGFloat, bottomLeft: CGFloat
+    }
+
+    /// Set these for a preview whose corners differ, such as a mosaic tile.
+    var radii: Radii {
+        didSet { if radii != oldValue { setNeedsDisplay() } }
+    }
 
     init(cornerRadius: CGFloat) {
-        self.cornerRadius = cornerRadius
+        radii = Radii(topLeft: cornerRadius, topRight: cornerRadius,
+                      bottomRight: cornerRadius, bottomLeft: cornerRadius)
         super.init(frame: .zero)
         isOpaque = false
         backgroundColor = .clear
@@ -24,7 +33,8 @@ final class PreviewRimView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     /// Covers `preview` with the rim, above its current subviews.
-    static func cover(_ preview: UIView, cornerRadius: CGFloat) {
+    @discardableResult
+    static func cover(_ preview: UIView, cornerRadius: CGFloat) -> PreviewRimView {
         let rim = PreviewRimView(cornerRadius: cornerRadius)
         preview.addSubview(rim)
         NSLayoutConstraint.activate([
@@ -33,6 +43,7 @@ final class PreviewRimView: UIView {
             rim.leadingAnchor.constraint(equalTo: preview.leadingAnchor),
             rim.trailingAnchor.constraint(equalTo: preview.trailingAnchor),
         ])
+        return rim
     }
 
     // Colours resolve here, so UIKit redraws the rim when the appearance changes.
@@ -60,8 +71,20 @@ final class PreviewRimView: UIView {
     }
 
     private func outline(inset: CGFloat) -> UIBezierPath {
-        UIBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset),
-                     cornerRadius: max(0, cornerRadius - inset))
+        let rect = bounds.insetBy(dx: inset, dy: inset)
+        guard rect.width > 0, rect.height > 0 else { return UIBezierPath() }
+        let limit = min(rect.width, rect.height) / 2
+        func radius(_ value: CGFloat) -> CGFloat { min(max(0, value - inset), limit) }
+        let topLeft = CGPoint(x: rect.minX, y: rect.minY), topRight = CGPoint(x: rect.maxX, y: rect.minY)
+        let bottomRight = CGPoint(x: rect.maxX, y: rect.maxY), bottomLeft = CGPoint(x: rect.minX, y: rect.maxY)
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addArc(tangent1End: topRight, tangent2End: bottomRight, radius: radius(radii.topRight))
+        path.addArc(tangent1End: bottomRight, tangent2End: bottomLeft, radius: radius(radii.bottomRight))
+        path.addArc(tangent1End: bottomLeft, tangent2End: topLeft, radius: radius(radii.bottomLeft))
+        path.addArc(tangent1End: topLeft, tangent2End: topRight, radius: radius(radii.topLeft))
+        path.closeSubpath()
+        return UIBezierPath(cgPath: path)
     }
 }
 

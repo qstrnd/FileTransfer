@@ -320,6 +320,18 @@ P = {
 # Plural substitution for a count that sits among other arguments.
 # key -> (source pattern with %#@name@, argNum, {lang: (pattern, {category: value with %arg})})
 SUBST = {
+    "%@ and %lld more": ("more", 2, {
+        "en": ("%1$@ and %#@more@", {"one": "%arg more", "other": "%arg more"}),
+        "de": ("%1$@ und %#@more@", {"one": "%arg weitere", "other": "%arg weitere"}),
+        "es": ("%1$@ y %#@more@", {"one": "%arg más", "other": "%arg más"}),
+        "fr": ("%1$@ et %#@more@", {"one": "%arg autre", "other": "%arg autres"}),
+        "it": ("%1$@ e %#@more@", {"one": "%arg altro", "other": "altri %arg"}),
+        "pt-BR": ("%1$@ e %#@more@", {"one": "mais %arg", "other": "mais %arg"}),
+        "ru": ("%1$@ и %#@more@", {"one": "ещё %arg", "few": "ещё %arg", "many": "ещё %arg", "other": "ещё %arg"}),
+        "ja": ("%1$@、ほか%#@more@", {"other": "%arg件"}),
+        "ko": ("%1$@ 외 %#@more@", {"other": "%arg개"}),
+        "zh-Hans": ("%1$@ 及另外 %#@more@", {"other": "%arg 个"}),
+    }),
     "%@, %@ & %lld others": ("others", 3, {
         "en": ("%1$@, %2$@ & %#@others@", {"one": "%arg other", "other": "%arg others"}),
         "de": ("%1$@, %2$@ und %#@others@", {"one": "%arg weiterer", "other": "%arg weitere"}),

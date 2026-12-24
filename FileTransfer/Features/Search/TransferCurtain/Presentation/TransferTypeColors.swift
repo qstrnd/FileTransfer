@@ -55,7 +55,4 @@ extension UIColor {
                 : UIColor(red: 0.870, green: 0.930, blue: 1.000, alpha: 0.75) // #DEEDFF
         }
     }
-
-    /// Glass tint behind a history row's time, where photos run under it.
-    static var historyTimeGlass: UIColor { .transferCurtainBackground.withAlphaComponent(0.65) }
 }

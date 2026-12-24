@@ -2,7 +2,9 @@
 # Runs the screen snapshot tests on the pinned simulators they were recorded
 # on, both on iOS 27.3, creating them if they're missing:
 #   - "FileTransfer Snapshots" (iPhone 17 Pro): ScreenSnapshotTests, every
-#     scenario rendered in the test host, light and dark.
+#     scenario rendered in the test host, light and dark; then
+#     LandscapeSnapshotTests (every iPhone size in landscape) and
+#     HistorySnapshotTests (every kind of history row).
 #   - "FileTransfer Snapshots Duo" (iPhone Duo): DuoSnapshotTests, every
 #     scenario closed, half open and open. A UI test, because only UI tests
 #     can move the hinge; the status bar is pinned to 9:41 for it.
@@ -66,6 +68,10 @@ duo=$(simulator "FileTransfer Snapshots Duo" "com.apple.CoreSimulator.SimDeviceT
 run "FileTransfer Snapshots" "$phone" FileTransferTests/ScreenSnapshotTests \
   ScreenSnapshotTests build/snapshots.log
 phone_code=$?
+run "FileTransfer Snapshots" "$phone" FileTransferTests/LandscapeSnapshotTests \
+  LandscapeSnapshotTests build/snapshots-landscape.log || phone_code=1
+run "FileTransfer Snapshots" "$phone" FileTransferTests/HistorySnapshotTests \
+  HistorySnapshotTests build/snapshots-history.log || phone_code=1
 
 # The Duo tests capture the real screen, status bar included.
 xcrun simctl boot "$duo" 2>/dev/null

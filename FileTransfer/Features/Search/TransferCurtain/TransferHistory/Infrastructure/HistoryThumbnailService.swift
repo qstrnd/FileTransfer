@@ -94,7 +94,8 @@ final class HistoryThumbnailService: HistoryThumbnailGate, @unchecked Sendable {
             return nil
         }
         let thumbOptions: [CFString: Any] = [
-            kCGImageSourceThumbnailMaxPixelSize: 600,
+            // Sharp across a phone-wide history row at 3x.
+            kCGImageSourceThumbnailMaxPixelSize: 1000,
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true
         ]

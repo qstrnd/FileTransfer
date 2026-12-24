@@ -1,7 +1,8 @@
 import UIKit
 
 /// Base cell for all history rows.
-/// Three-column layout: avatar cluster (left 44×44) | content (centre) | badge+time (right, fixed 90pt wide).
+/// Avatar cluster (44×44) on the leading side; beside it a line with the badge
+/// and the time, and the content below that line, so nothing covers it.
 /// Subclasses add their content views to `contentContainer`.
 class HistoryBaseCell: UICollectionViewCell {
 
@@ -16,19 +17,10 @@ class HistoryBaseCell: UICollectionViewCell {
         return b
     }()
 
-    /// Clear, so the time reads as plain text, unless `showsGlassBehindTime`.
-    private let timeLabelPill: UIVisualEffectView = {
-        let v = UIVisualEffectView()
-        v.cornerConfiguration = .capsule()
-        v.translatesAutoresizingMaskIntoConstraints = false
-        return v
-    }()
-
     let timeLabel: UILabel = {
         let l = UILabel()
-        l.font = .systemFont(ofSize: 11)
+        l.font = .systemFont(ofSize: 12)
         l.textColor = .secondaryLabel
-        l.textAlignment = .right
         l.setContentHuggingPriority(.required, for: .horizontal)
         l.setContentCompressionResistancePriority(.required, for: .horizontal)
         l.translatesAutoresizingMaskIntoConstraints = false
@@ -46,20 +38,9 @@ class HistoryBaseCell: UICollectionViewCell {
     /// cells override to return `true`.
     func shouldDisplayMoreButton() -> Bool { false }
 
-    /// Puts the time on glass. For rows whose content runs under it.
-    var showsGlassBehindTime = false {
-        didSet {
-            guard showsGlassBehindTime != oldValue else { return }
-            guard showsGlassBehindTime else { timeLabelPill.effect = nil; return }
-            let glass = UIGlassEffect(style: .regular)
-            glass.tintColor = .historyTimeGlass
-            timeLabelPill.effect = glass
-        }
-    }
-
     // MARK: - Content area for subclasses
 
-    /// Sits between the avatar cluster and the right badge column.
+    /// Below the badge and time, from the avatar cluster to the trailing edge.
     /// Subclasses add their views here pinned to this container's edges.
     let contentContainer: UIView = {
         let v = UIView()
@@ -105,21 +86,12 @@ class HistoryBaseCell: UICollectionViewCell {
     // MARK: - Base layout
 
     private func setupBase() {
-        // contentContainer added first → sits behind header elements in Z-order
         contentView.addSubview(contentContainer)
         contentView.addSubview(separator)
 
-        // Fixed-width right column that holds badge + timestamp.
-        // Added after content → rendered on top.
-        let rightColumn = UIView()
-        rightColumn.translatesAutoresizingMaskIntoConstraints = false
-        rightColumn.addSubview(statusBadge)
-        rightColumn.addSubview(timeLabelPill)
-        // Above the glass, not in its content view (see `FileTypeLabel`).
-        rightColumn.addSubview(timeLabel)
-
+        contentView.addSubview(statusBadge)
+        contentView.addSubview(timeLabel)
         contentView.addSubview(avatarContainer)
-        contentView.addSubview(rightColumn)
         // Added last so it draws above the content; hidden unless the subclass opts in.
         contentView.addSubview(overflowButton)
         overflowButton.isHidden = !shouldDisplayMoreButton()
@@ -131,30 +103,16 @@ class HistoryBaseCell: UICollectionViewCell {
             avatarContainer.widthAnchor.constraint(equalToConstant: 44),
             avatarContainer.heightAnchor.constraint(equalToConstant: 44),
 
-            // Right column: fixed 90pt wide, spans full cell height, pinned to trailing edge
-            rightColumn.topAnchor.constraint(equalTo: contentView.topAnchor),
-            rightColumn.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
-            rightColumn.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
-            rightColumn.widthAnchor.constraint(equalToConstant: 90),
+            // Badge and time: one line above the content
+            statusBadge.topAnchor.constraint(equalTo: avatarContainer.topAnchor),
+            statusBadge.leadingAnchor.constraint(equalTo: avatarContainer.trailingAnchor, constant: 12),
+            timeLabel.centerYAnchor.constraint(equalTo: statusBadge.centerYAnchor),
+            timeLabel.leadingAnchor.constraint(greaterThanOrEqualTo: statusBadge.trailingAnchor, constant: 8),
+            timeLabel.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
 
-            // Badge: top of right column, trailing-aligned (natural width via intrinsicContentSize)
-            statusBadge.topAnchor.constraint(equalTo: rightColumn.topAnchor, constant: 14),
-            statusBadge.trailingAnchor.constraint(equalTo: rightColumn.trailingAnchor),
-
-            // Timestamp pill: below badge, trailing-aligned
-            timeLabelPill.topAnchor.constraint(equalTo: statusBadge.bottomAnchor, constant: 4),
-            timeLabelPill.trailingAnchor.constraint(equalTo: rightColumn.trailingAnchor),
-
-            // Time label insets inside pill
-            timeLabel.topAnchor.constraint(equalTo: timeLabelPill.topAnchor, constant: 2),
-            timeLabel.bottomAnchor.constraint(equalTo: timeLabelPill.bottomAnchor, constant: -2),
-            timeLabel.leadingAnchor.constraint(equalTo: timeLabelPill.leadingAnchor, constant: 7),
-            timeLabel.trailingAnchor.constraint(equalTo: timeLabelPill.trailingAnchor, constant: -7),
-
-            // Content container: between avatar.trailing and rightColumn.leading
-            contentContainer.topAnchor.constraint(equalTo: avatarContainer.topAnchor),
-            contentContainer.leadingAnchor.constraint(equalTo: avatarContainer.trailingAnchor, constant: 12),
-            contentContainer.trailingAnchor.constraint(equalTo: rightColumn.leadingAnchor, constant: -8),
+            contentContainer.topAnchor.constraint(equalTo: statusBadge.bottomAnchor, constant: 8),
+            contentContainer.leadingAnchor.constraint(equalTo: statusBadge.leadingAnchor),
+            contentContainer.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
             contentContainer.bottomAnchor.constraint(equalTo: separator.topAnchor),
 
             // Separator: hairline at cell bottom

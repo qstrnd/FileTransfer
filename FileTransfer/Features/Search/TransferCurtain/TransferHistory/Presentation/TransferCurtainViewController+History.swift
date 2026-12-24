@@ -6,7 +6,7 @@ extension TransferCurtainViewController {
     // MARK: - Cell type dispatch
 
     enum HistoryCellType {
-        case text, contact, singleMedia, multiItem, document
+        case text, contact, mosaic
     }
 
     func cellType(for record: TransferRecord) -> HistoryCellType {
@@ -15,18 +15,8 @@ extension TransferCurtainViewController {
             return .text
         case .contact:
             return .contact
-        case .photo:
-            switch record.attachmentURLs.count {
-            case 0:    return .text
-            case 1:    return .singleMedia
-            default:   return .multiItem
-            }
-        case .file:
-            switch record.attachmentURLs.count {
-            case 0:    return .text
-            case 1:    return .document
-            default:   return .multiItem
-            }
+        case .photo, .file:
+            return record.attachmentURLs.isEmpty ? .text : .mosaic
         }
     }
 
@@ -47,13 +37,7 @@ extension TransferCurtainViewController {
             cell.configure(with: record)
         }
 
-        let imageReg = UICollectionView.CellRegistration<HistoryMediaCell, UUID> { [weak self] cell, _, id in
-            guard let self, let record = recordsByID[id] else { return }
-            cell.configure(with: record, gate: thumbnailGate ?? HistoryThumbnailService())
-            attachMoreMenu(to: cell.overflowButton, for: record)
-        }
-
-        let multiReg = UICollectionView.CellRegistration<HistoryMultiItemCell, UUID> { [weak self] cell, _, id in
+        let mosaicReg = UICollectionView.CellRegistration<HistoryMosaicCell, UUID> { [weak self] cell, _, id in
             guard let self, let record = recordsByID[id] else { return }
             cell.configure(with: record, gate: thumbnailGate ?? HistoryThumbnailService())
             attachMoreMenu(to: cell.overflowButton, for: record)
@@ -65,12 +49,6 @@ extension TransferCurtainViewController {
                 ql.currentPreviewItemIndex = index
                 present(ql, animated: true)
             }
-        }
-
-        let docReg = UICollectionView.CellRegistration<HistoryDocumentCell, UUID> { [weak self] cell, _, id in
-            guard let self, let record = recordsByID[id] else { return }
-            cell.configure(with: record, gate: thumbnailGate ?? HistoryThumbnailService())
-            attachMoreMenu(to: cell.overflowButton, for: record)
         }
 
         // Section header registration
@@ -95,12 +73,8 @@ extension TransferCurtainViewController {
                 return cv.dequeueConfiguredReusableCell(using: textReg, for: indexPath, item: id)
             case .contact:
                 return cv.dequeueConfiguredReusableCell(using: contactReg, for: indexPath, item: id)
-            case .singleMedia:
-                return cv.dequeueConfiguredReusableCell(using: imageReg, for: indexPath, item: id)
-            case .multiItem:
-                return cv.dequeueConfiguredReusableCell(using: multiReg, for: indexPath, item: id)
-            case .document:
-                return cv.dequeueConfiguredReusableCell(using: docReg, for: indexPath, item: id)
+            case .mosaic:
+                return cv.dequeueConfiguredReusableCell(using: mosaicReg, for: indexPath, item: id)
             }
         }
 
@@ -335,7 +309,7 @@ extension TransferCurtainViewController: UICollectionViewDataSourcePrefetching {
         let urls = indexPaths
             .compactMap { dataSource?.itemIdentifier(for: $0) }
             .compactMap { recordsByID[$0] }
-            .flatMap(\.attachmentURLs)
+            .flatMap { $0.attachmentURLs.prefix(HistoryMosaicLayout.maxTiles) }
         gate.prefetch(urls)
     }
 }
