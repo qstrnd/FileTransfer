@@ -26,7 +26,7 @@ struct ScreenSnapshotTests {
         try await assertScreen(scenario, style: .light)
     }
 
-    @Test(arguments: [AppScenario.ID.nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement])
+    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement])
     func dark(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .dark)
     }

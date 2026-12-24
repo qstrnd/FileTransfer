@@ -1,0 +1,87 @@
+import Foundation
+import Observation
+
+/// One screen of "How It Works": a chapter of the story, or the permissions
+/// that follow it.
+nonisolated enum HowItWorksPage: Hashable, Sendable {
+    case story(StoryStep)
+    case permissions
+
+    static let all = StoryStep.allCases.map(Self.story) + [.permissions]
+    var index: Int { Self.all.firstIndex(of: self) ?? 0 }
+}
+
+/// Drives the "How It Works" story: which chapter plays, and what the buttons do.
+@Observable
+final class HowItWorksViewModel {
+    /// Reopened from the ⋯ menu, rather than shown on first launch.
+    let isReplay: Bool
+    let permissions: PermissionsViewModel
+    private(set) var playback: StoryPlayback
+    private(set) var isAtPermissions: Bool
+
+    private let onStoryTold: () -> Void
+    private let onFinish: () -> Void
+    private let now: () -> Date
+
+    /// - Parameter onStoryTold: The story is over and the permissions show.
+    ///   Changing a permission in Settings makes the system quit the app, and
+    ///   the story shouldn't start over after that.
+    init(
+        isReplay: Bool = false,
+        start: HowItWorksPage = .story(.find),
+        permissions: PermissionsViewModel,
+        now: @escaping () -> Date = { Date() },
+        onStoryTold: @escaping () -> Void = {},
+        onFinish: @escaping () -> Void
+    ) {
+        self.isReplay = isReplay
+        self.permissions = permissions
+        self.now = now
+        self.onStoryTold = onStoryTold
+        self.onFinish = onFinish
+        switch start {
+        case .story(let step):
+            playback = StoryPlayback(step: step, now: now())
+            isAtPermissions = false
+        case .permissions:
+            playback = StoryPlayback(step: .browser, now: now())
+            isAtPermissions = true
+        }
+    }
+
+    var step: StoryStep { playback.step }
+    var page: HowItWorksPage { isAtPermissions ? .permissions : .story(step) }
+    /// The main button leaves, because there's nothing left to show or ask.
+    var isDone: Bool { isAtPermissions && permissions.next == nil && !permissions.isAsking }
+
+    /// The main button: the next page, the next system question, or out.
+    func proceed() async {
+        guard isAtPermissions else { return showNext() }
+        if isDone { finish() } else { await permissions.askNext() }
+    }
+
+    /// A swipe forward; never leaves or asks anything by accident.
+    func showNext() {
+        if !isAtPermissions, !playback.advance(now: now()) { showPermissions() }
+    }
+
+    func showPrevious() {
+        if isAtPermissions { isAtPermissions = false } else { _ = playback.goBack(now: now()) }
+    }
+
+    /// On first launch the questions come anyway, so they stay explained.
+    func skip() {
+        if isReplay { finish() } else { showPermissions() }
+    }
+
+    private func showPermissions() {
+        isAtPermissions = true
+        onStoryTold()
+    }
+
+    private func finish() {
+        permissions.stop()
+        onFinish()
+    }
+}

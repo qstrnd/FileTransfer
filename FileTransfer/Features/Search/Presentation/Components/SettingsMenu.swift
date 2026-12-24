@@ -8,6 +8,7 @@ import SwiftUI
 struct SettingsMenu: View {
     @Bindable var viewModel: SettingsMenuViewModel
     var onEditProfile: () -> Void
+    var onShowHowItWorks: () -> Void
     /// Display name ("🦊 Clever Fox") of the device something was last sent
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
@@ -36,6 +37,7 @@ struct SettingsMenu: View {
             }
             Section {
                 Button("Edit Profile", systemImage: "person.crop.circle") { onEditProfile() }
+                Button("How It Works", systemImage: "questionmark.circle") { onShowHowItWorks() }
             }
             Section {
                 choiceMenu("Auto-connect", systemImage: "link",

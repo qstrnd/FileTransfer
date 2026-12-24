@@ -7,6 +7,10 @@ import SwiftUI
 @Observable
 final class AppCoordinator {
     private(set) var searchViewModel: SearchViewModel?
+    /// The story shown once before the profile screen on first launch.
+    private(set) var firstLaunchStory: HowItWorksViewModel?
+    /// The same story over the Search screen, reopened from the ⋯ menu.
+    var replayedStory: HowItWorksViewModel?
     /// App-scoped: the ad-free entitlement outlives any one Search screen.
     /// Nil where there are no ads (Mac).
     let adBanner: AdBannerViewModel?
@@ -16,9 +20,13 @@ final class AppCoordinator {
     private let service: any NearbySessionService
     /// Nil hides browser access; scenario mode brings its own.
     private let browserAccess: (any BrowserAccessGate)?
+    /// Nil where there are no ads (Mac).
+    private let trackingGate: (any TrackingPermissionGate)?
+    private let localNetworkGate: () -> any LocalNetworkAccessGate
     private let identityStore: any DeviceIdentityStore
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
+    private let howItWorksStore: any HowItWorksStore
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
@@ -46,13 +54,19 @@ final class AppCoordinator {
         identityStore: any DeviceIdentityStore = UserDefaultsDeviceIdentityStore(),
         connectionHistory: any ConnectionHistoryStore = UserDefaultsConnectionHistoryStore(),
         profileStore: any UserProfileStore = UserDefaultsUserProfileStore(),
+        howItWorksStore: any HowItWorksStore = UserDefaultsHowItWorksStore(),
         historyStore: TransferHistoryStore? = nil,
         adBanner: AdBannerViewModel? = nil,
+        trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
+        localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker() },
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
+        self.howItWorksStore = howItWorksStore
+        self.trackingGate = trackingGate
+        self.localNetworkGate = localNetworkGate
         let history = historyStore ?? Self.makeHistoryStore()
         self.historyStore = history
         if let service {
@@ -71,6 +85,8 @@ final class AppCoordinator {
         // Skip onboarding if the user has already set up their profile.
         if let profile = profileStore.savedProfile {
             searchViewModel = makeSearchViewModel(emoji: profile.emoji, name: profile.name)
+        } else if !howItWorksStore.hasSeenStory {
+            showFirstLaunchStory()
         }
     }
 
@@ -121,6 +137,46 @@ final class AppCoordinator {
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
             searchViewModel = nil
         }
+    }
+
+    // MARK: - How It Works
+
+    /// - Parameter start: The first chapter shown; scenarios open on others.
+    func showFirstLaunchStory(from start: HowItWorksPage = .story(.find)) {
+        firstLaunchStory = HowItWorksViewModel(
+            start: start,
+            permissions: makePermissions(wasNetworkAsked: false),
+            onStoryTold: { [weak self] in self?.howItWorksStore.markStorySeen() },
+            onFinish: { [weak self] in withAnimation(.smooth(duration: 0.4)) { self?.firstLaunchStory = nil } }
+        )
+    }
+
+    func replayStory() {
+        replayedStory = HowItWorksViewModel(
+            isReplay: true,
+            // The Search screen has been using the network all along.
+            permissions: makePermissions(wasNetworkAsked: true),
+            onFinish: { [weak self] in self?.replayedStory = nil }
+        )
+    }
+
+    private func makePermissions(wasNetworkAsked: Bool) -> PermissionsViewModel {
+        // Finds out whether Remove Ads was bought; contacts no ad network.
+        Task { await adBanner?.start() }
+        return PermissionsViewModel(
+            networkGate: localNetworkGate(),
+            trackingGate: trackingGate,
+            hasAds: { [adBanner] in adBanner?.offersRemoval ?? false },
+            wasNetworkAsked: wasNetworkAsked
+        )
+    }
+
+    private static func makeTrackingGate() -> (any TrackingPermissionGate)? {
+        #if targetEnvironment(macCatalyst)
+        nil
+        #else
+        TrackingPermissionService()
+        #endif
     }
 
     // MARK: - Links

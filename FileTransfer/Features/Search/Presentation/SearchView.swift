@@ -24,6 +24,7 @@ struct SearchView: View {
     var adBanner: AdBannerViewModel? = nil
     /// Draws an ad in that slot.
     var adCard: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
+    var onShowHowItWorks: () -> Void = {}
 
     @State private var showRings = false
     @State private var showText = false
@@ -331,6 +332,7 @@ struct SearchView: View {
         SettingsMenu(
             viewModel: viewModel.settings,
             onEditProfile: { viewModel.goBack() },
+            onShowHowItWorks: onShowHowItWorks,
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },
             removeAdsTitle: adBanner.flatMap { $0.offersRemoval ? $0.removeAdsTitle : nil },

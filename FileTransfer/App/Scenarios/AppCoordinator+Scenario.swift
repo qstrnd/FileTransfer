@@ -11,8 +11,11 @@ extension AppCoordinator {
             service: world.service,
             connectionHistory: world.connectionHistory,
             profileStore: world.profileStore,
+            howItWorksStore: ScenarioHowItWorksStore(),
             historyStore: world.historyStore,
             adBanner: world.adBanner,
+            trackingGate: ScenarioTrackingPermissionGate(),
+            localNetworkGate: { ScenarioLocalNetworkAccessGate() },
             searchViewModelFactory: { emoji, name, onBack in
                 let viewModel = world.makeSearchViewModel(emoji: emoji, name: name, onBack: onBack)
                 Task { await world.play(on: viewModel) }
@@ -20,6 +23,12 @@ extension AppCoordinator {
             }
         )
         self.scenarioWorld = world
+        if let story = scenario.story {
+            showFirstLaunchStory(from: story)
+            if story == .permissions {
+                Task { await firstLaunchStory?.permissions.askNext() }
+            }
+        }
         let device = scenario.device
         onboardingDeviceInfo = { DeviceInfo.Identity(emoji: device.emoji, name: device.name) }
     }
