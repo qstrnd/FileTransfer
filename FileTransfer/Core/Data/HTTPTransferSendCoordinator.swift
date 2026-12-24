@@ -18,7 +18,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private let checksummer: any Checksumming
     private let retryPolicy: TransferRetryPolicy
     private let endpointResolver: any PeerEndpointResolving
-    private weak var mpcFallback: (any MPCBatchFallback)?
+    private weak var directFallback: (any DirectBatchSending)?
     private let activityGate: (any TransferActivityGate)?
     private let authorizer: any UploadAuthorizing
 
@@ -27,7 +27,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     init(
         uploadGate: any FileUploadGate,
         endpointResolver: any PeerEndpointResolving,
-        mpcFallback: any MPCBatchFallback,
+        directFallback: any DirectBatchSending,
         checksummer: any Checksumming = StreamingSHA256Hasher(),
         retryPolicy: TransferRetryPolicy = TransferRetryPolicy(),
         activityGate: (any TransferActivityGate)? = nil,
@@ -36,7 +36,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         self.authorizer = authorizer
         self.uploadGate = uploadGate
         self.endpointResolver = endpointResolver
-        self.mpcFallback = mpcFallback
+        self.directFallback = directFallback
         self.checksummer = checksummer
         self.retryPolicy = retryPolicy
         self.activityGate = activityGate
@@ -51,7 +51,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         case waitingRetry
         case delivered
         case failed
-        case handedToMPC
+        case handedToDirect
     }
 
     private final class Item {
@@ -91,11 +91,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var endpoint: PeerEndpoint
         var items: [String: Item] = [:]
         let onItemCompleted: @MainActor (Result<Void, TransferSendError>) -> Void
-        var fellBackToMPC = false
-        var mpcMirrorTask: Task<Void, Never>?
+        var fellBackToDirect = false
+        var directMirrorTask: Task<Void, Never>?
         /// The MPC transfer carrying each item handed to MPC, by item key, so
         /// cancelling the item can cancel the transfer that carries it.
-        var mpcProgressByItemKey: [String: Progress] = [:]
+        var directProgressByItemKey: [String: Progress] = [:]
 
         init(transferID: String, peer: Peer, endpoint: PeerEndpoint,
              onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) {
@@ -227,7 +227,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     }
 
     private func startAttempt(itemKey: String, attempt: Int) {
-        guard let (batch, item) = lookup(itemKey), !batch.fellBackToMPC,
+        guard let (batch, item) = lookup(itemKey), !batch.fellBackToDirect,
               let sha256Hex = item.sha256Hex else { return }
         guard let localIdentity else {
             Self.log.error("no local identity — cannot build upload headers")
@@ -262,10 +262,10 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         switch item.state {
         case .delivered, .failed:
             return
-        case .handedToMPC:
+        case .handedToDirect:
             // The MPC transfer reports the cancellation through its own
             // completion, which settles one handed-over item.
-            batch.mpcProgressByItemKey[itemKey]?.cancel()
+            batch.directProgressByItemKey[itemKey]?.cancel()
         case .preparing, .waitingRetry, .uploading:
             item.retryTask?.cancel()
             item.retryTask = nil
@@ -288,15 +288,15 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
                 guard !Task.isCancelled else { return }
                 await self?.refreshEndpointAndRetry(itemKey: item.itemKey, attempt: attempt + 1)
             }
-        case .fallbackToMPC:
-            fallBackToMPC(batch, trigger: outcome)
+        case .fallbackToDirect:
+            fallBackToDirect(batch, trigger: outcome)
         case .fail:
             complete(item, in: batch, with: .failure(Self.sendError(from: outcome)))
         }
     }
 
     private func refreshEndpointAndRetry(itemKey: String, attempt: Int) async {
-        guard let (batch, item) = lookup(itemKey), !batch.fellBackToMPC,
+        guard let (batch, item) = lookup(itemKey), !batch.fellBackToDirect,
               case .waitingRetry = item.state else { return }
         // The endpoint may have gone stale (listener restarted on a new port);
         // re-resolve before retrying so IP/port changes heal mid-batch.
@@ -306,14 +306,14 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
                 batch.endpoint = fresh
             }
         }
-        guard let (batchAfter, itemAfter) = lookup(itemKey), !batchAfter.fellBackToMPC,
+        guard let (batchAfter, itemAfter) = lookup(itemKey), !batchAfter.fellBackToDirect,
               case .waitingRetry = itemAfter.state else { return }
         startAttempt(itemKey: itemKey, attempt: attempt)
     }
 
-    private func fallBackToMPC(_ batch: Batch, trigger: FileUploadOutcome) {
-        guard !batch.fellBackToMPC else { return }
-        batch.fellBackToMPC = true
+    private func fallBackToDirect(_ batch: Batch, trigger: FileUploadOutcome) {
+        guard !batch.fellBackToDirect else { return }
+        batch.fellBackToDirect = true
 
         // Stop everything still in flight or scheduled for this batch.
         for item in batch.items.values {
@@ -329,7 +329,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             }
         }
         guard !undelivered.isEmpty else { return }
-        for item in undelivered { item.state = .handedToMPC }
+        for item in undelivered { item.state = .handedToDirect }
 
         Self.log.warning("batch \(batch.transferID, privacy: .public): HTTP exhausted (\(String(describing: trigger), privacy: .public)) — falling back to MPC for \(undelivered.count) item(s)")
 
@@ -339,26 +339,26 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         // Bridge each MPC per-item terminal outcome straight through to the
         // batch's completion closure — identity doesn't matter to the UI,
         // only that the total count of terminal outcomes is exact.
-        var mpcProgresses: [Progress] = []
-        let onMPCItemCompleted: @MainActor (Result<Void, TransferSendError>) -> Void = { [weak self] result in
+        var directProgresses: [Progress] = []
+        let onDirectItemCompleted: @MainActor (Result<Void, TransferSendError>) -> Void = { [weak self] result in
             guard let self, let batch = batches[batch.transferID] else { return }
-            settleOneMPCItem(in: batch, result: result)
+            settleOneDirectItem(in: batch, result: result)
         }
 
-        if let mpcFallback {
+        if let directFallback {
             if !mediaFiles.isEmpty {
-                mpcProgresses += mpcFallback.sendMedia(mediaFiles, to: batch.peer,
+                directProgresses += directFallback.sendMedia(mediaFiles, to: batch.peer,
                                                        transferID: batch.transferID,
-                                                       onItemCompleted: onMPCItemCompleted)
+                                                       onItemCompleted: onDirectItemCompleted)
             }
             if !regularFiles.isEmpty {
-                mpcProgresses += mpcFallback.sendFiles(regularFiles, to: batch.peer,
+                directProgresses += directFallback.sendFiles(regularFiles, to: batch.peer,
                                                        transferID: batch.transferID,
-                                                       onItemCompleted: onMPCItemCompleted)
+                                                       onItemCompleted: onDirectItemCompleted)
             }
         }
 
-        guard !mpcProgresses.isEmpty else {
+        guard !directProgresses.isEmpty else {
             // MPC is also unavailable (no session / peer gone) — the honest end.
             Self.log.error("batch \(batch.transferID, privacy: .public): MPC fallback unavailable — failing \(undelivered.count) item(s)")
             for item in undelivered {
@@ -367,16 +367,16 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             return
         }
 
-        for (source, item) in zip(mpcProgresses, undelivered) {
-            batch.mpcProgressByItemKey[item.itemKey] = source
+        for (source, item) in zip(directProgresses, undelivered) {
+            batch.directProgressByItemKey[item.itemKey] = source
         }
-        mirrorMPCProgress(mpcProgresses, onto: undelivered.map(\.progress), in: batch)
+        mirrorDirectProgress(directProgresses, onto: undelivered.map(\.progress), in: batch)
     }
 
     /// Marks one still-handed-to-MPC item terminal and forwards the outcome.
-    private func settleOneMPCItem(in batch: Batch, result: Result<Void, TransferSendError>) {
+    private func settleOneDirectItem(in batch: Batch, result: Result<Void, TransferSendError>) {
         guard let item = batch.items.values.first(where: {
-            if case .handedToMPC = $0.state { true } else { false }
+            if case .handedToDirect = $0.state { true } else { false }
         }) else { return }
         if case .success = result {
             item.progress.completedUnitCount = item.progress.totalUnitCount
@@ -386,13 +386,13 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     /// Mirrors MPC transfer progress onto the original per-item Progress
     /// objects (the ones the send UI is polling) for the fallback's duration.
-    private func mirrorMPCProgress(_ sources: [Progress], onto targets: [Progress], in batch: Batch) {
-        batch.mpcMirrorTask = Task { [weak self] in
+    private func mirrorDirectProgress(_ sources: [Progress], onto targets: [Progress], in batch: Batch) {
+        batch.directMirrorTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(100))
                 guard let self, let batch = batches[batch.transferID] else { return }
                 let stillRunning = batch.items.values.contains {
-                    if case .handedToMPC = $0.state { true } else { false }
+                    if case .handedToDirect = $0.state { true } else { false }
                 }
                 guard stillRunning else { return }
                 for (source, target) in zip(sources, targets)
@@ -422,14 +422,14 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         }
         if allDone {
             Self.log.info("batch \(batch.transferID, privacy: .public) finished")
-            batch.mpcMirrorTask?.cancel()
+            batch.directMirrorTask?.cancel()
             batches[batch.transferID] = nil
             let anyFailed = batch.items.values.contains {
                 if case .failed = $0.state { true } else { false }
             }
             activityGate?.endActivity(key: batch.transferID, outcome: anyFailed ? .failure : .success)
             // The receiver only accepts whole batches; tell it this one won't be.
-            if anyFailed { mpcFallback?.abandonTransfer(batch.transferID, to: batch.peer) }
+            if anyFailed { directFallback?.abandonTransfer(batch.transferID, to: batch.peer) }
             if batches.isEmpty { onIdle?() }
         } else {
             notifyActivityProgress(batch)
@@ -472,7 +472,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 extension HTTPTransferSendCoordinator: FileUploadEvents {
 
     func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64) {
-        guard let (batch, item) = lookup(itemKey), !batch.fellBackToMPC,
+        guard let (batch, item) = lookup(itemKey), !batch.fellBackToDirect,
               case .uploading = item.state else { return }
         if totalBytes > 0 { item.progress.totalUnitCount = totalBytes }
         item.progress.completedUnitCount = sentBytes
@@ -489,7 +489,7 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
         case .delivered:
             item.progress.completedUnitCount = item.progress.totalUnitCount
             complete(item, in: batch, with: .success(()))
-        case .cancelled where batch.fellBackToMPC:
+        case .cancelled where batch.fellBackToDirect:
             break // expected: we cancelled it ourselves during fallback
         default:
             handleFailedAttempt(item, in: batch, outcome: outcome, attempt: attempt)

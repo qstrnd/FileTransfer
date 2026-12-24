@@ -29,13 +29,6 @@ nonisolated struct PeerPresence {
         peers.filter { (lastSeen[$0.id] ?? .distantPast) < scanStart }
     }
 
-    /// Entries in `peers` that are `peer` under an older name: same device,
-    /// different display name (the user renamed it or picked a new emoji).
-    static func earlierNames(of peer: Peer, in peers: [Peer]) -> [Peer] {
-        guard let deviceID = peer.deviceID else { return [] }
-        return peers.filter { $0.deviceID == deviceID && $0 != peer }
-    }
-
     /// `peers` with the connected ones first, otherwise in the same order.
     static func connectedFirst(_ peers: [Peer], isConnected: (Peer) -> Bool) -> [Peer] {
         peers.filter(isConnected) + peers.filter { !isConnected($0) }

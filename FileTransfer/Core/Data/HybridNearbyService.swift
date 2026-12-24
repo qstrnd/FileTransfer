@@ -19,7 +19,7 @@ final class HybridNearbyService: NearbySessionService {
 
     weak var delegate: (any NearbySessionServiceDelegate)?
 
-    private let mpc: MultipeerNearbyService
+    private let direct: any PeerConnectionService
     private let server: any FileTransferServerGate
     private let endpointResolver: any PeerEndpointResolving
     private let policy: any TransportPolicy
@@ -30,7 +30,7 @@ final class HybridNearbyService: NearbySessionService {
     private let uploadAuthorizer: any UploadAuthorizing
 
     init(
-        mpc: MultipeerNearbyService = MultipeerNearbyService(),
+        direct: any PeerConnectionService = MultipeerNearbyService(),
         server: any FileTransferServerGate = HTTPFileTransferServer(),
         endpointResolver: any PeerEndpointResolving = BonjourPeerEndpointResolver(),
         policy: any TransportPolicy = DefaultTransportPolicy(),
@@ -40,7 +40,7 @@ final class HybridNearbyService: NearbySessionService {
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared
     ) {
         self.uploadAuthorizer = uploadAuthorizer
-        self.mpc = mpc
+        self.direct = direct
         self.server = server
         self.endpointResolver = endpointResolver
         self.policy = policy
@@ -54,10 +54,10 @@ final class HybridNearbyService: NearbySessionService {
         self.httpSender = httpSender ?? HTTPTransferSendCoordinator(
             uploadGate: BackgroundURLSessionUploadClient.shared,
             endpointResolver: endpointResolver,
-            mpcFallback: mpc,
+            directFallback: direct,
             activityGate: activityGate
         )
-        mpc.delegate = self
+        direct.delegate = self
         server.delegate = self
         self.httpSender.onIdle = { [weak self] in
             self?.transferStackActivityChanged()
@@ -105,7 +105,7 @@ final class HybridNearbyService: NearbySessionService {
 
     func start(displayName: String, deviceID: UUID) {
         stopDeferred = false
-        mpc.start(displayName: displayName, deviceID: deviceID)
+        direct.start(displayName: displayName, deviceID: deviceID)
         if TransferFeatureFlags.httpDataPlane {
             server.start(deviceID: deviceID, displayName: displayName)
             endpointResolver.start()
@@ -132,16 +132,16 @@ final class HybridNearbyService: NearbySessionService {
     /// the transfer stack goes idle — or is cancelled by the next start().
     /// Uploads themselves are never cancelled; they continue in nsurlsessiond
     /// even after the process suspends.
-    func refreshDiscovery() { mpc.refreshDiscovery() }
+    func refreshDiscovery() { direct.refreshDiscovery() }
 
-    var isReceiving: Bool { server.activeReceptionCount > 0 || mpc.isReceiving }
+    var isReceiving: Bool { server.activeReceptionCount > 0 || direct.isReceiving }
 
     func stop() {
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.activeReceptionCount > 0)
         guard transfersActive else {
             stopDeferred = false
-            mpc.stop()
+            direct.stop()
             endpointResolver.stop()
             server.stop()
             backgroundKeeper.hasActiveWork = false
@@ -168,21 +168,21 @@ final class HybridNearbyService: NearbySessionService {
         if stopDeferred && !busy {
             Self.log.info("deferred stop completing — transfer stack idle")
             stopDeferred = false
-            mpc.stop()
+            direct.stop()
             endpointResolver.stop()
             server.stop()
         }
     }
 
-    func connect(to peer: Peer, isReconnect: Bool) { mpc.connect(to: peer, isReconnect: isReconnect) }
-    func cancelConnection(to peer: Peer)           { mpc.cancelConnection(to: peer) }
-    func disconnect(from peer: Peer)               { mpc.disconnect(from: peer) }
-    func send(text: String, to peer: Peer)         { mpc.send(text: text, to: peer) }
-    func sendContact(data: Data, to peer: Peer)    { mpc.sendContact(data: data, to: peer) }
-    func sendPing(to peer: Peer)                   { mpc.sendPing(to: peer) }
-    func sendPong(to peer: Peer)                   { mpc.sendPong(to: peer) }
-    func acceptInvitation(from peer: Peer)         { mpc.acceptInvitation(from: peer) }
-    func declineInvitation(from peer: Peer)        { mpc.declineInvitation(from: peer) }
+    func connect(to peer: Peer, isReconnect: Bool) { direct.connect(to: peer, isReconnect: isReconnect) }
+    func cancelConnection(to peer: Peer)           { direct.cancelConnection(to: peer) }
+    func disconnect(from peer: Peer)               { direct.disconnect(from: peer) }
+    func send(text: String, to peer: Peer)         { direct.send(text: text, to: peer) }
+    func sendContact(data: Data, to peer: Peer)    { direct.sendContact(data: data, to: peer) }
+    func sendPing(to peer: Peer)                   { direct.sendPing(to: peer) }
+    func sendPong(to peer: Peer)                   { direct.sendPong(to: peer) }
+    func acceptInvitation(from peer: Peer)         { direct.acceptInvitation(from: peer) }
+    func declineInvitation(from peer: Peer)        { direct.declineInvitation(from: peer) }
 
     // MARK: - Data plane (media/files — HTTP with MPC fallback)
 
@@ -192,8 +192,8 @@ final class HybridNearbyService: NearbySessionService {
         switch dataTransport(for: .media, to: peer, files: files.map(\.url)) {
         case .http(let endpoint):
             return httpSender.sendMedia(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
-        case .multipeer:
-            return mpc.sendMedia(files, to: peer, onItemCompleted: onItemCompleted)
+        case .direct:
+            return direct.sendMedia(files, to: peer, onItemCompleted: onItemCompleted)
         }
     }
 
@@ -203,17 +203,17 @@ final class HybridNearbyService: NearbySessionService {
         switch dataTransport(for: .file, to: peer, files: files.map(\.url)) {
         case .http(let endpoint):
             return httpSender.sendFiles(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
-        case .multipeer:
-            return mpc.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
+        case .direct:
+            return direct.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
         }
     }
 
     private func dataTransport(for payload: TransferPayloadKind, to peer: Peer, files: [URL]) -> TransferTransport {
-        guard TransferFeatureFlags.httpDataPlane else { return .multipeer }
+        guard TransferFeatureFlags.httpDataPlane else { return .direct }
         // HTTP needs the upload token the peer sent over Multipeer; without one
         // (older peer, or it hasn't arrived yet) the receiver would refuse.
         guard let deviceID = peer.deviceID, uploadAuthorizer.outboundToken(for: deviceID) != nil else {
-            return .multipeer
+            return .direct
         }
         let endpoint = endpointResolver.cachedEndpoint(for: deviceID)
         let totalBytes = files.reduce(Int64(0)) { sum, url in

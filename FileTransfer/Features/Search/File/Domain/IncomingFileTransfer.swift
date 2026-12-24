@@ -3,6 +3,7 @@ import Foundation
 struct IncomingFileTransfer: Identifiable {
     let id: String
     let senderName: String
+    var senderID: Peer.ID? = nil
     let totalCount: Int
     private(set) var received: [Int: ReceivedFile] = [:]
 

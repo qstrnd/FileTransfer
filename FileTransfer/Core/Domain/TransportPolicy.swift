@@ -24,9 +24,9 @@ nonisolated struct DefaultTransportPolicy: TransportPolicy {
     func transport(payload: TransferPayloadKind, totalBytes: Int64, endpoint: PeerEndpoint?) -> TransferTransport {
         switch payload {
         case .text, .contact, .control:
-            return .multipeer
+            return .direct
         case .media, .file:
-            guard let endpoint, totalBytes >= httpMinimumBytes else { return .multipeer }
+            guard let endpoint, totalBytes >= httpMinimumBytes else { return .direct }
             return .http(endpoint)
         }
     }

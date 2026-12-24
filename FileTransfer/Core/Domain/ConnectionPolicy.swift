@@ -1,6 +1,11 @@
+import Foundation
+
 /// Pure, stateless business rules for peer connections.
 /// All methods are static — no storage, no side effects, trivially testable.
 enum ConnectionPolicy {
+
+    /// Seconds a connection request waits for an answer.
+    nonisolated static let requestTimeout: TimeInterval = 30
 
     // MARK: - Initiation rules
 

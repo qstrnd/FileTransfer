@@ -3,7 +3,7 @@ import Foundation
 /// What the send coordinator should do after a failed upload attempt.
 nonisolated enum RetryDecision: Sendable, Equatable {
     case retry(after: Duration)
-    case fallbackToMPC
+    case fallbackToDirect
     case fail
 }
 
@@ -29,14 +29,14 @@ nonisolated struct TransferRetryPolicy: Sendable {
         case .rejected(let status) where status == 422 || (500...599).contains(status):
             return retryOrFallback(attempt: attempt)
         case .rejected:
-            return .fallbackToMPC
+            return .fallbackToDirect
         case .transport:
             return retryOrFallback(attempt: attempt)
         }
     }
 
     private func retryOrFallback(attempt: Int) -> RetryDecision {
-        guard attempt < maxAttempts else { return .fallbackToMPC }
+        guard attempt < maxAttempts else { return .fallbackToDirect }
         let exponent = max(0, attempt - 1)
         let delay = baseDelay * (1 << exponent)
         return .retry(after: min(delay, maxDelay))

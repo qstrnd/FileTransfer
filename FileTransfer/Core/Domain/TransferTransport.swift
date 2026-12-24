@@ -27,5 +27,6 @@ nonisolated enum TransferPayloadKind: Sendable {
 /// The route chosen for a payload.
 nonisolated enum TransferTransport: Sendable, Equatable {
     case http(PeerEndpoint)
-    case multipeer
+    /// Over the connection to the peer itself.
+    case direct
 }

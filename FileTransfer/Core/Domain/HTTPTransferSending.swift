@@ -31,14 +31,17 @@ protocol HTTPTransferSending: AnyObject {
     ) -> [Progress]
 }
 
-/// The slice of the MPC service the coordinator needs for mid-batch fallback:
+/// What the coordinator needs from the peer connection for mid-batch fallback:
 /// transferID-preserving bulk sends, so the receiver keeps accumulating the
 /// batch's remaining items under the ID the HTTP-delivered ones already used.
 @MainActor
-protocol MPCBatchFallback: AnyObject {
+protocol DirectBatchSending: AnyObject {
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
     func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
     /// Tells `peer` the sender gave up on `transferID`, so it drops the items
     /// it already has instead of waiting for the rest.
     func abandonTransfer(_ transferID: String, to peer: Peer)
 }
+
+/// A connection to nearby devices that can also carry a batch the HTTP path gave up on.
+typealias PeerConnectionService = NearbySessionService & DirectBatchSending

@@ -497,7 +497,7 @@ final class SearchViewModel {
         // Failsafe: fires 3 s after the MPC invitation timeout so MPC's own
         // didDisconnect has a chance to set the proper .rejected state first.
         Task {
-            try? await Task.sleep(for: .seconds(mcInvitationTimeout + 3))
+            try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout + 3))
             // A cancelled attempt's timer must not end the one after it.
             if peerStates[peer] == .connecting, connectAttempts[peer.id] == attempt {
                 log.warning("connect — failsafe fired for \(peer.displayName, privacy: .public); resetting to idle")
@@ -865,8 +865,8 @@ final class SearchViewModel {
     /// media/file transfer from them, or any outgoing batch (sends are
     /// batched per-batch, not per-peer, so any in-flight send counts).
     private func hasActiveTransfer(with peer: Peer) -> Bool {
-        if let media = receivingMediaTransfer, !media.isComplete, media.senderName == peer.displayName { return true }
-        if let file = receivingFileTransfer, !file.isComplete, file.senderName == peer.displayName { return true }
+        if let media = receivingMediaTransfer, !media.isComplete, media.senderID == peer.id { return true }
+        if let file = receivingFileTransfer, !file.isComplete, file.senderID == peer.id { return true }
         if let outgoing = outgoingMediaTransfer, !outgoing.isComplete { return true }
         if let outgoing = outgoingFileTransfer, !outgoing.isComplete { return true }
         return false
@@ -945,18 +945,29 @@ extension SearchViewModel: PeerSessionEvents {
         // If we deferred a peerLost for this peer, the peer came back — cancel the deferral.
         pendingLostPeers.remove(peer.id)
         presence.markSeen(peer, at: .now)
-        // Devices are told apart by name, and this one was here first.
-        if isBrowserVisitor(peer) { browserAccess?.yieldName(peer.displayName) }
-        guard !discoveredPeers.contains(peer) else { return }
-        // The same device under its previous name: it was renamed, so the old
-        // entry is gone. A connected one leaves through its own disconnect.
-        let renamed = PeerPresence.earlierNames(of: peer, in: discoveredPeers)
-            .filter { (peerStates[$0] ?? .idle) == .idle }
-        withAnimation(.spring(duration: 0.35)) {
-            for old in renamed { evictPeer(old) }
-            discoveredPeers.append(peer)
+        // A visitor on the web page gives its name up to a device with the app.
+        if browserAccess?.visitors.contains(where: { $0.displayName == peer.displayName }) == true {
+            browserAccess?.yieldName(peer.displayName)
+        }
+        if let known = discoveredPeers.first(where: { $0 == peer }) {
+            guard known.displayName != peer.displayName else { return }
+            rename(known, to: peer)
+        } else {
+            withAnimation(.spring(duration: 0.35)) { discoveredPeers.append(peer) }
         }
         maybeAutoReconnect(to: peer)
+    }
+
+    /// The same device under a new name keeps its place and its connection.
+    private func rename(_ old: Peer, to new: Peer) {
+        guard let index = discoveredPeers.firstIndex(of: old) else { return }
+        withAnimation(.spring(duration: 0.35)) {
+            discoveredPeers[index] = new
+            // Removed first: both have the same ID, and a dictionary would
+            // keep the key it already has, with the old name.
+            let state = peerStates.removeValue(forKey: old)
+            peerStates[new] = state
+        }
     }
 
     private func maybeAutoReconnect(to peer: Peer) {
@@ -1133,7 +1144,7 @@ extension SearchViewModel: PeerSessionEvents {
         // Auto-dismiss the alert after the MPC invitation timeout so the alert
         // does not linger forever. Show a brief banner so the user knows why it disappeared.
         Task {
-            try? await Task.sleep(for: .seconds(mcInvitationTimeout))
+            try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout))
             guard pendingInvitationFrom == peer, pendingInvitationID == requestID else { return }
             log.info("didReceiveInvitation — timeout; auto-dismissing alert for \(peer.displayName, privacy: .public)")
             withAnimation {
@@ -1211,7 +1222,7 @@ extension SearchViewModel: PeerSessionEvents {
               !abandonedTransferIDs.contains(transferID) else { return }
         lastReceiveActivity = .now
         receivingMediaTransfer = IncomingMediaTransfer(
-            id: transferID, senderName: peer.displayName, totalCount: totalCount
+            id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
         )
     }
 
@@ -1258,7 +1269,7 @@ extension SearchViewModel: PeerSessionEvents {
         lastReceiveActivity = .now
         if receivingMediaTransfer == nil || receivingMediaTransfer?.id != transferID {
             receivingMediaTransfer = IncomingMediaTransfer(
-                id: transferID, senderName: peer.displayName, totalCount: totalCount
+                id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
             )
         }
         receivingMediaTransfer?.add(url: url, at: index, kind: kind, fileName: fileName)
@@ -1314,7 +1325,7 @@ extension SearchViewModel: PeerSessionEvents {
               !abandonedTransferIDs.contains(transferID) else { return }
         lastReceiveActivity = .now
         receivingFileTransfer = IncomingFileTransfer(
-            id: transferID, senderName: peer.displayName, totalCount: totalCount
+            id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
         )
     }
 
@@ -1330,7 +1341,7 @@ extension SearchViewModel: PeerSessionEvents {
         lastReceiveActivity = .now
         if receivingFileTransfer == nil || receivingFileTransfer?.id != transferID {
             receivingFileTransfer = IncomingFileTransfer(
-                id: transferID, senderName: peer.displayName, totalCount: totalCount
+                id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
             )
         }
         receivingFileTransfer?.add(ReceivedFile(url: url, name: name), at: index)
@@ -1470,12 +1481,7 @@ extension SearchViewModel: BrowserAccessEvents {
     }
 
     func visitorRenamed(from old: BrowserVisitor, to new: BrowserVisitor) {
-        guard let index = discoveredPeers.firstIndex(of: old.peer) else { return }
-        withAnimation(.spring(duration: 0.35)) {
-            discoveredPeers[index] = new.peer
-            peerStates[new.peer] = peerStates[old.peer]
-            peerStates.removeValue(forKey: old.peer)
-        }
+        rename(old.peer, to: new.peer)
     }
 
     func visitorSent(text: String, from visitor: BrowserVisitor) {

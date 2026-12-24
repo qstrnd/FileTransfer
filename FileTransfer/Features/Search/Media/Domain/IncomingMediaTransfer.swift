@@ -3,6 +3,7 @@ import Foundation
 struct IncomingMediaTransfer: Identifiable {
     let id: String
     let senderName: String
+    var senderID: Peer.ID? = nil
     /// Number of user-visible items (not file count — LP sends 2 files per 1 item).
     let totalCount: Int
     private(set) var slots: [Int: ReceivedSlot] = [:]

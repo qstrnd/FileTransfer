@@ -303,6 +303,25 @@ struct SearchViewModelTests {
         #expect(vm.discoveredPeers.map(\.displayName) == ["🦉 Wise Owl"])
     }
 
+    @Test func peerDiscovered_connectedDeviceRenamed_staysConnected() {
+        let (vm, _) = makeVM()
+        let device = UUID()
+        let fox = Peer(displayName: "🦊 Cunning Fox", deviceID: device)
+        vm.peerDiscovered(fox)
+        vm.peerStates[fox] = .connected
+        vm.peerDiscovered(Peer(displayName: "🦉 Wise Owl", deviceID: device))
+        #expect(vm.connectedPeers.map(\.displayName) == ["🦉 Wise Owl"])
+    }
+
+    @Test func peerDiscovered_twoDevicesWithOneName_areBothListed() {
+        let (vm, _) = makeVM()
+        let first = Peer(displayName: "🦊 Fox", deviceID: UUID()), second = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        vm.peerDiscovered(first)
+        vm.peerDiscovered(second)
+        vm.peerStates[first] = .connected
+        #expect(vm.discoveredPeers.count == 2 && vm.connectedPeers == [first])
+    }
+
     // MARK: - sweepAbsentPeers
 
     @Test func sweepAbsentPeers_dropsIdlePeersTheRescanDoesNotFind() async {

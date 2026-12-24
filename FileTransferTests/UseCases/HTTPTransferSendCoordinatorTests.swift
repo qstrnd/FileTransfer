@@ -37,7 +37,7 @@ private final class FakeEndpointResolver: PeerEndpointResolving {
 }
 
 @MainActor
-private final class FakeMPCFallback: MPCBatchFallback {
+private final class FakeMPCFallback: DirectBatchSending {
     /// When false, sends return [] — simulating "no MPC session / peer gone".
     var available = true
     private(set) var mediaCalls: [(files: [MediaFileToSend], transferID: String)] = []
@@ -95,7 +95,7 @@ private struct Harness {
         coordinator = HTTPTransferSendCoordinator(
             uploadGate: uploadGate,
             endpointResolver: resolver,
-            mpcFallback: mpc,
+            directFallback: mpc,
             checksummer: InstantChecksummer(),
             retryPolicy: retryPolicy
         )

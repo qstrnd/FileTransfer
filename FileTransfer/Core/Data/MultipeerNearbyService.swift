@@ -2,9 +2,6 @@ import Foundation
 import MultipeerConnectivity
 import OSLog
 
-/// Invitation timeout in seconds — shared between the MPC call and the VM failsafe.
-let mcInvitationTimeout: TimeInterval = 30
-
 @MainActor
 final class MultipeerNearbyService: NSObject, NearbySessionService {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "MPC")
@@ -141,8 +138,8 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
             return
         }
         let context = isReconnect ? Self.reconnectContext : nil
-        MultipeerNearbyService.log.info("connect — inviting \(peer.displayName, privacy: .public) isReconnect=\(isReconnect) timeout=\(mcInvitationTimeout)s")
-        browser.invitePeer(peerID, to: session, withContext: context, timeout: mcInvitationTimeout)
+        MultipeerNearbyService.log.info("connect — inviting \(peer.displayName, privacy: .public) isReconnect=\(isReconnect) timeout=\(ConnectionPolicy.requestTimeout)s")
+        browser.invitePeer(peerID, to: session, withContext: context, timeout: ConnectionPolicy.requestTimeout)
     }
 
     /// There is no link to a peer that hasn't answered, and MPC can't recall an
@@ -158,7 +155,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
         // Never connects: the peer always refuses it. MPC needs it alive until then.
         let session = MCSession(peer: myPeerID, securityIdentity: nil, encryptionPreference: .required)
         cancelSessions[peer.id] = session
-        browser.invitePeer(peerID, to: session, withContext: Self.cancelContext, timeout: mcInvitationTimeout)
+        browser.invitePeer(peerID, to: session, withContext: Self.cancelContext, timeout: ConnectionPolicy.requestTimeout)
     }
 
     /// The inviting peer withdrew: refuses its pending invitation and reports
@@ -256,7 +253,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
                     )
                 }
                 let result: Result<Void, TransferSendError> =
-                    error.map { .failure(.multipeerFailed($0.localizedDescription)) } ?? .success(())
+                    error.map { .failure(.directFailed($0.localizedDescription)) } ?? .success(())
                 Task { @MainActor in onItemCompleted(result) }
             }
             if let progress = session.sendResource(at: file.url, withName: resource.name, toPeer: peerID, withCompletionHandler: completion) {
@@ -288,7 +285,7 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
                     )
                 }
                 let result: Result<Void, TransferSendError> =
-                    error.map { .failure(.multipeerFailed($0.localizedDescription)) } ?? .success(())
+                    error.map { .failure(.directFailed($0.localizedDescription)) } ?? .success(())
                 Task { @MainActor in onItemCompleted(result) }
             }
             if let progress = session.sendResource(at: file.url, withName: resource.name, toPeer: peerID, withCompletionHandler: completion) {
@@ -340,11 +337,11 @@ final class MultipeerNearbyService: NSObject, NearbySessionService {
     }
 }
 
-// MARK: - MPCBatchFallback
+// MARK: - DirectBatchSending
 
 // The transferID-preserving overloads above are exactly the fallback surface
 // HTTPTransferSendCoordinator needs; the conformance is declarative.
-extension MultipeerNearbyService: MPCBatchFallback {}
+extension MultipeerNearbyService: DirectBatchSending {}
 
 // MARK: - MCSessionDelegate
 

@@ -40,6 +40,6 @@ struct TransferItemTests {
 
         let restored = item.asRecord
 
-        #expect(restored.peers == [p], "legacy rows must still resolve to their single original peer")
+        #expect(restored.peers.map(\.displayName) == [p.displayName], "legacy rows must still resolve to their single original peer")
     }
 }

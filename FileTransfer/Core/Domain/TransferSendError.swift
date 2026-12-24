@@ -16,7 +16,7 @@ enum TransferSendError: Error, Sendable, Equatable {
     case timedOut
     case cancelled
     /// The MPC data-plane send failed (also used when MPC was the primary transport).
-    case multipeerFailed(String)
+    case directFailed(String)
     /// The source file disappeared before it could be read/uploaded.
     case sourceFileMissing
 }
@@ -30,7 +30,7 @@ extension TransferSendError: LocalizedError {
         case .checksumMismatch:           String(localized: "Transfer arrived corrupted")
         case .timedOut:                   String(localized: "Transfer timed out")
         case .cancelled:                  String(localized: "Transfer cancelled")
-        case .multipeerFailed:            String(localized: "Nearby connection failed")
+        case .directFailed:            String(localized: "Nearby connection failed")
         case .sourceFileMissing:          String(localized: "File is no longer available")
         }
     }
