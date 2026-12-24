@@ -1,8 +1,7 @@
 import Foundation
 
-/// Metadata for one incoming HTTP-delivered transfer item, decoded from
-/// request headers. Mirrors what `MediaTransferResource`/`FileTransferResource`
-/// carry in MPC resource names so both transports feed the same delegate flow.
+/// Metadata for one incoming transfer item, decoded from
+/// request headers, or from the header of a file sent over the connection.
 nonisolated struct IncomingTransferItemInfo: Sendable, Equatable {
     enum Payload: String, Sendable { case media, file }
 

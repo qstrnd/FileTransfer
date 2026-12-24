@@ -67,13 +67,6 @@ struct PeerSuppliedNameTests {
         #expect(TransferHTTPHeaders.decode(headers(transferID: "../x", name: "a.txt")) == nil)
         #expect(TransferHTTPHeaders.decode(headers(name: "a.txt", total: "999999")) == nil)
     }
-
-    @Test func mpcResourceNamesAreSanitized() throws {
-        let unsafe = FileTransferResource(transferID: "abc", index: 0, total: 1, fileName: "../../evil.txt").name
-        let parsed = try #require(FileTransferResource(parsing: unsafe))
-        #expect(parsed.fileName == "_.._evil.txt")
-        #expect(FileTransferResource(parsing: "file_.._0_1_6869") == nil)
-    }
 }
 
 struct UploadTokenAuthorizerTests {

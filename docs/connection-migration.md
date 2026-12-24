@@ -1,21 +1,21 @@
 # Moving off Multipeer Connectivity
 
-Status: planned, not built. Proven in a throwaway program on one Mac (2026-12-24); peer-to-peer Wi-Fi between real devices is untested.
+Status: built (2026-12-24), Multipeer is gone. Tested with real connections on one machine; peer-to-peer Wi-Fi and background uploads between real devices are untested.
 
 ## Why
 
-Xcode 27 deprecates all of Multipeer Connectivity ("Use Network Framework instead"). It still works, but it won't get fixes, and it has cost us crashes and dropped Mac ↔ iPhone connections. Apple's guide is [TN3213](https://developer.apple.com/documentation/technotes/tn3213-moving-from-multipeer-connectivity-to-network-framework).
+Xcode 27 deprecates all of Multipeer Connectivity ("Use Network Framework instead"). It still works, but it won't get fixes, and it had cost us crashes and dropped Mac ↔ iPhone connections. Apple's guide is [TN3213](https://developer.apple.com/documentation/technotes/tn3213-moving-from-multipeer-connectivity-to-network-framework).
 
-Two gaps close along the way:
+Two gaps closed along the way:
 
-- **Files on the same Wi-Fi are sent unencrypted.** They go over plain `http://` (`PeerEndpoint.baseURL`), and so does the upload token. Only text and control messages use Multipeer's encryption.
-- **A device's identity isn't proven.** A modified app could announce a known device's ID and be let in without a request (see "Multipeer identity" in TODO.md).
+- **Files on the same Wi-Fi were sent unencrypted.** They went over plain `http://` (`PeerEndpoint.baseURL`), and so did the upload token. Only text and control messages used Multipeer's encryption.
+- **A device's identity wasn't proven.** A modified app could announce a known device's ID and be let in without a request.
 
-No version is on the App Store yet, so there are no public users to keep compatible with.
+No version was on the App Store, so there were no public users to keep compatible with: a build with the new connection and an older one don't see each other.
 
 ## Target
 
-| Job | Today | After |
+| Job | Before | Now |
 |---|---|---|
 | Finding devices | Multipeer browser and advertiser | Bonjour through `NetworkBrowser` / `NetworkListener`, with peer-to-peer Wi-Fi on |
 | Asking to connect, text, pings | `MCSession`, one per device | One QUIC connection per device |
@@ -34,16 +34,15 @@ Not chosen: Wi-Fi Aware (needs its own pairing step, and doesn't cover the Mac a
 - Devices accepted before the change have no saved key, so they ask once more.
 - The device ID is still announced over Bonjour, as today, as a hint for whom to call. It no longer grants anything.
 
-## Steps
+## How it fits together
 
-Each is its own pull request. Multipeer stays the default until step 5.
+- `NetworkNearbyService` finds devices and holds one `PeerLink` per device. `PeerChannel` reads and writes `PeerMessage`s and files on the QUIC connection.
+- The device that asks opens the control stream and says hello. Texts keep their order there; every file gets a stream of its own.
+- A wrong key is refused right after the connection is made, not during the handshake: refusing it there makes the system retry on every interface without saying so.
+- If two devices ask each other at once, both keep the connection opened by the one with the higher ID, and nobody sees a request.
+- `HTTPFileTransferServer` serves HTTPS with the same key. The uploading side compares it with the one proved on the connection. The expected key is stored in the upload task, because the system can start the app in the background just to ask about it.
 
-1. **Make room.** `HybridNearbyService`, `HTTPTransferSendCoordinator` and `TransferTransport` name Multipeer directly; put a gate there. Key peers by device ID instead of display name (`Peer.id`), so two devices with the same name no longer collide. Nothing visible changes.
-2. **Identity and messages.** The key, the certificate, and a versioned message format: hello, accept, decline, cancel, text, ping, abandon, upload token. Unit tests only.
-3. **The new connection**, behind `TransferFeatureFlags.networkConnections` (off). Two real instances talk to each other in tests, then two simulators run the full flow.
-4. **Encrypt uploads.** HTTPS with the same identity. To prove first: a background upload has to accept our own certificate while the app is suspended. If it can't, encrypt the file contents with a key sent over the QUIC connection instead.
-5. **Real devices.** A TestFlight build with the flag on, checked with the list below.
-6. **Remove Multipeer**: the service, `PeerRegistry`, and `_ft-demo` from `Info.plist`.
+If background uploads turn out to fail on real devices because of that question, the way out is to encrypt the file contents with a key sent over the connection, and upload over HTTP.
 
 ## What the test program showed
 

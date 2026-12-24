@@ -5,7 +5,7 @@ import Foundation
 /// `onItemCompleted` closure of `sendMedia`/`sendFiles` so failures are
 /// reported honestly instead of being silently logged.
 enum TransferSendError: Error, Sendable, Equatable {
-    /// No route to the peer: HTTP endpoint unresolved and MPC session unavailable.
+    /// No route to the peer: no upload server found and not connected.
     case peerUnreachable
     /// TCP/connection-level failure talking to the peer's server.
     case connectionFailed(String)
@@ -15,7 +15,7 @@ enum TransferSendError: Error, Sendable, Equatable {
     case checksumMismatch
     case timedOut
     case cancelled
-    /// The MPC data-plane send failed (also used when MPC was the primary transport).
+    /// Sending over the connection to the peer failed.
     case directFailed(String)
     /// The source file disappeared before it could be read/uploaded.
     case sourceFileMissing

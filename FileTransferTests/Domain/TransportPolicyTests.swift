@@ -15,17 +15,17 @@ struct TransportPolicyTests {
         #expect(policy.transport(payload: .file, totalBytes: 1_000, endpoint: endpoint) == .http(endpoint))
     }
 
-    @Test func media_withoutEndpoint_fallsBackToMPC() {
+    @Test func media_withoutEndpoint_fallsBackToDirect() {
         #expect(policy.transport(payload: .media, totalBytes: 1_000_000, endpoint: nil) == .direct)
     }
 
-    @Test func controlPayloads_alwaysMPC_evenWithEndpoint() {
+    @Test func controlPayloads_alwaysDirect_evenWithEndpoint() {
         #expect(policy.transport(payload: .text, totalBytes: 10, endpoint: endpoint) == .direct)
         #expect(policy.transport(payload: .contact, totalBytes: 10_000, endpoint: endpoint) == .direct)
         #expect(policy.transport(payload: .control, totalBytes: 3, endpoint: endpoint) == .direct)
     }
 
-    @Test func minimumBytesThreshold_routesSmallPayloadsToMPC() {
+    @Test func minimumBytesThreshold_routesSmallPayloadsToDirect() {
         let thresholdPolicy = DefaultTransportPolicy(httpMinimumBytes: 1_000_000)
         #expect(thresholdPolicy.transport(payload: .media, totalBytes: 999_999, endpoint: endpoint) == .direct)
         #expect(thresholdPolicy.transport(payload: .media, totalBytes: 1_000_000, endpoint: endpoint) == .http(endpoint))

@@ -37,8 +37,8 @@ private final class FakeEndpointResolver: PeerEndpointResolving {
 }
 
 @MainActor
-private final class FakeMPCFallback: DirectBatchSending {
-    /// When false, sends return [] — simulating "no MPC session / peer gone".
+private final class FakeDirectFallback: DirectBatchSending {
+    /// When false, sends return [] — simulating "no connection / peer gone".
     var available = true
     private(set) var mediaCalls: [(files: [MediaFileToSend], transferID: String)] = []
     private(set) var fileCalls: [(files: [FileToSend], transferID: String)] = []
@@ -84,7 +84,7 @@ private struct Harness {
     let coordinator: HTTPTransferSendCoordinator
     let uploadGate: FakeUploadGate
     let resolver: FakeEndpointResolver
-    let mpc: FakeMPCFallback
+    let direct: FakeDirectFallback
     let endpoint = PeerEndpoint(host: "10.0.0.9", port: 1234)
     let peer = Peer(displayName: "🦊 Bob", deviceID: UUID())
     let authorizer = UploadTokenAuthorizer()
@@ -92,11 +92,11 @@ private struct Harness {
     init(retryPolicy: TransferRetryPolicy = TransferRetryPolicy(maxAttempts: 2, baseDelay: .milliseconds(1), maxDelay: .milliseconds(4))) {
         uploadGate = FakeUploadGate()
         resolver = FakeEndpointResolver()
-        mpc = FakeMPCFallback()
+        direct = FakeDirectFallback()
         coordinator = HTTPTransferSendCoordinator(
             uploadGate: uploadGate,
             endpointResolver: resolver,
-            directFallback: mpc,
+            directFallback: direct,
             checksummer: InstantChecksummer(),
             retryPolicy: retryPolicy,
             authorizer: authorizer
@@ -160,7 +160,7 @@ struct HTTPTransferSendCoordinatorTests {
         #expect(ids.count == 1)
     }
 
-    @Test func transportFailure_retriesThenFallsBackToMPC_withSameTransferID() async throws {
+    @Test func transportFailure_retriesThenFallsBackToDirect_withSameTransferID() async throws {
         let harness = Harness()
         let fileURL = harness.makeTempFile("doc.pdf")
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -178,15 +178,15 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
         #expect(harness.uploadGate.requests.count == 2, "second attempt expected after backoff")
 
-        // Attempt 2 fails → maxAttempts (2) exhausted → MPC fallback.
+        // Attempt 2 fails → maxAttempts (2) exhausted → direct fallback.
         harness.uploadGate.finish(harness.uploadGate.requests[1].itemKey, with: .transport("refused"))
         await harness.settle()
 
-        #expect(harness.mpc.fileCalls.count == 1)
-        #expect(harness.mpc.fileCalls[0].transferID == transferID, "fallback must preserve the batch transferID")
-        #expect(outcomes.isEmpty, "items handed to MPC are not terminal yet")
+        #expect(harness.direct.fileCalls.count == 1)
+        #expect(harness.direct.fileCalls[0].transferID == transferID, "fallback must preserve the batch transferID")
+        #expect(outcomes.isEmpty, "items handed to the connection are not terminal yet")
 
-        harness.mpc.completeAll(with: .success(()))
+        harness.direct.completeAll(with: .success(()))
         #expect(outcomes.count == 1)
         #expect((try? outcomes[0].get()) != nil)
     }
@@ -204,14 +204,14 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
 
         #expect(harness.uploadGate.requests.count == 1, "400 must not be retried over HTTP")
-        #expect(harness.mpc.mediaCalls.count == 1)
+        #expect(harness.direct.mediaCalls.count == 1)
     }
 
-    @Test func mpcUnavailable_reportsHonestFailure() async throws {
+    @Test func directUnavailable_reportsHonestFailure() async throws {
         let harness = Harness()
         let fileURL = harness.makeTempFile("y.mov")
         defer { try? FileManager.default.removeItem(at: fileURL) }
-        harness.mpc.available = false
+        harness.direct.available = false
 
         var outcomes: [Result<Void, TransferSendError>] = []
         let files = [MediaFileToSend(url: fileURL, logicalIndex: 0, logicalTotal: 1, kind: .regular, suggestedName: nil)]
@@ -271,20 +271,20 @@ struct HTTPTransferSendCoordinatorTests {
         let transferID = harness.uploadGate.requests[0].headers[TransferHTTPHeaders.transferID]!
 
         // First item fails terminally (maxAttempts 1) → batch falls back;
-        // the second item's in-flight upload must be cancelled and re-sent via MPC.
+        // the second item's in-flight upload must be cancelled and re-sent via the connection.
         harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .transport("reset"))
         await harness.settle()
 
         #expect(harness.uploadGate.cancelledPrefixes == [transferID])
-        #expect(harness.mpc.mediaCalls.count == 1)
-        #expect(harness.mpc.mediaCalls[0].files.count == 2, "both undelivered items go to MPC")
+        #expect(harness.direct.mediaCalls.count == 1)
+        #expect(harness.direct.mediaCalls[0].files.count == 2, "both undelivered items go to the connection")
 
         // The cancelled task's outcome must not double-drive the state machine.
         harness.uploadGate.finish(harness.uploadGate.requests[1].itemKey, with: .cancelled)
         await harness.settle()
         #expect(outcomes.isEmpty)
 
-        harness.mpc.completeAll(with: .success(()))
+        harness.direct.completeAll(with: .success(()))
         #expect(outcomes.count == 2)
     }
 
@@ -315,7 +315,7 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
         #expect(harness.uploadGate.requests.count == 2, "no retry of the cancelled item")
         #expect(outcomes.count == 1)
-        #expect(harness.mpc.abandoned.isEmpty, "the batch hasn't ended yet")
+        #expect(harness.direct.abandoned.isEmpty, "the batch hasn't ended yet")
     }
 
     @Test func batchEndingWithAFailure_tellsTheReceiverToDropIt() async throws {
@@ -334,7 +334,7 @@ struct HTTPTransferSendCoordinatorTests {
         progresses[0].cancel()
         await harness.settle()
 
-        #expect(harness.mpc.abandoned == [transferID])
+        #expect(harness.direct.abandoned == [transferID])
         #expect(harness.coordinator.isIdle)
     }
 
@@ -349,6 +349,6 @@ struct HTTPTransferSendCoordinatorTests {
         harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .delivered)
         await harness.settle()
 
-        #expect(harness.mpc.abandoned.isEmpty)
+        #expect(harness.direct.abandoned.isEmpty)
     }
 }

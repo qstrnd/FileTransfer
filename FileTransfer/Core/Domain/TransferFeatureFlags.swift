@@ -4,9 +4,9 @@ import Foundation
 /// toggle capabilities while they're being stabilized. Flip a constant and
 /// rebuild; no runtime configuration.
 nonisolated enum TransferFeatureFlags {
-    /// HTTP data plane as the preferred bulk transport (with MPC fallback):
+    /// HTTP data plane as the preferred bulk transport (with direct fallback):
     /// the local-network upload server, Bonjour endpoint resolution, and
-    /// media/file routing over HTTP. When off, every payload rides MPC and
+    /// media/file routing over HTTP. When off, every payload uses the connection and
     /// no server is started or advertised.
     static let httpDataPlane = true
 

@@ -3,7 +3,7 @@ import Foundation
 /// Remembers when each discovered peer was last reported nearby, so peers that
 /// went away without a "lost" event can be dropped.
 ///
-/// Multipeer discovery doesn't always report a peer leaving (an app that is
+/// Discovery doesn't always report a peer leaving (an app that is
 /// force-quit or suspended can linger for minutes). A fresh scan reports every
 /// peer that is still advertising, so a peer not reported since a scan started
 /// is gone.

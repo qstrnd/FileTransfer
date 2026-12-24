@@ -61,11 +61,10 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private let onFinish: @Sendable (HTTPConnectionHandler, Outcome) -> Void
     /// Fired once, right after the head parses and the item is accepted —
     /// before body bytes stream in — so the server can bump its in-flight
-    /// count and announce the transfer's start as soon as it begins (matching
-    /// MPC's resource-start semantics; vital for a single large file whose
+    /// count and announce the transfer's start as soon as it begins (vital for a single large file whose
     /// only item would otherwise announce nothing until fully received).
     /// `firstOfTransfer` is true for the first announcing item of a
-    /// transferID (LP companion videos never claim it, matching MPC).
+    /// transferID (LP companion videos never claim it, like the direct path).
     private let onBodyStart: @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ firstOfTransfer: Bool) -> Void
 
     // Confined to `queue` (all connection callbacks and timers run there).
@@ -165,7 +164,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             finish(.failed("missing/invalid X-FT headers"), response: .badRequest)
             return
         }
-        // Only peers with a live, user-accepted Multipeer session hold a token;
+        // Only peers with a live, user-accepted connection hold a token;
         // anyone else on the network is refused before a byte is stored.
         guard authorizer.isAuthorized(token: TransferHTTPHeaders.authToken(in: head.headers),
                                       from: decoded.sender.deviceID) else {
@@ -195,7 +194,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         receivedBytes = 0
         hasher = SHA256()
 
-        // Same naming convention as the MPC receive path (incl. the _lpv tag).
+        // Same naming convention as the direct receive path (incl. the _lpv tag).
         let kindTag = decoded.item.kind == .livePhotoVideo ? "_lpv" : ""
         let dest = FileManager.default.temporaryDirectory.appendingPathComponent(
             "http_recv_\(decoded.item.transferID)_\(decoded.item.index)\(kindTag)_\(UUID().uuidString.prefix(8)).\(decoded.item.fileExtension)"
@@ -209,7 +208,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         fileHandle = handle
         bodyStarted = true
         // Announce the transfer as soon as its first item starts arriving.
-        // LP companion videos never announce (matching MPC), so they must not
+        // LP companion videos never announce (like the direct path), so they must not
         // consume the transfer's one "first item" flag.
         let isFirst = decoded.item.kind != .livePhotoVideo
             && ledger.markStarted(transferID: decoded.item.transferID)

@@ -6,7 +6,7 @@ import OSLog
 /// concrete host:port, keyed by the deviceID UUID that the server uses as its
 /// Bonjour service instance name.
 ///
-/// Resolution strategy: MPC cannot expose peer IP addresses, and a background
+/// Resolution strategy: a background
 /// `URLSessionUploadTask` needs a literal `http://host:port` URL — so when a
 /// browse result appears we eagerly open a short-lived probe `NWConnection`
 /// to the service endpoint, read the resolved remote host:port off its path
@@ -89,7 +89,7 @@ final class BonjourPeerEndpointResolver: PeerEndpointResolving {
             current[deviceID] = endpoint
         }
 
-        // Services that vanished: drop cache so sends fall back to MPC and a
+        // Services that vanished: drop cache so sends fall back to the connection and a
         // reappearing service re-resolves (fresh port after listener restart).
         for stale in knownServices.keys where current[stale] == nil {
             Self.log.info("service lost for \(stale, privacy: .public)")

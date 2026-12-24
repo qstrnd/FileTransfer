@@ -5,9 +5,9 @@ import OSLog
 ///
 /// For each batch it computes checksums, starts uploads through the
 /// `FileUploadGate`, applies `TransferRetryPolicy` to failed attempts
-/// (re-resolving the peer's endpoint between attempts), falls back to MPC for
+/// (re-resolving the peer's endpoint between attempts), falls back to the connection for
 /// the batch's undelivered remainder — preserving the transferID so the
-/// receiver sees one coherent incoming transfer — and, only when MPC is also
+/// receiver sees one coherent incoming transfer — and, only when that is also
 /// unavailable, reports per-item failures. `onItemCompleted` fires exactly
 /// once per file no matter which transport carried it.
 @MainActor
@@ -93,7 +93,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         let onItemCompleted: @MainActor (Result<Void, TransferSendError>) -> Void
         var fellBackToDirect = false
         var directMirrorTask: Task<Void, Never>?
-        /// The MPC transfer carrying each item handed to MPC, by item key, so
+        /// The direct transfer carrying each item handed to the connection, by item key, so
         /// cancelling the item can cancel the transfer that carries it.
         var directProgressByItemKey: [String: Progress] = [:]
 
@@ -266,7 +266,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         case .delivered, .failed:
             return
         case .handedToDirect:
-            // The MPC transfer reports the cancellation through its own
+            // The direct transfer reports the cancellation through its own
             // completion, which settles one handed-over item.
             batch.directProgressByItemKey[itemKey]?.cancel()
         case .preparing, .waitingRetry, .uploading:
@@ -334,12 +334,12 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         guard !undelivered.isEmpty else { return }
         for item in undelivered { item.state = .handedToDirect }
 
-        Self.log.warning("batch \(batch.transferID, privacy: .public): HTTP exhausted (\(String(describing: trigger), privacy: .public)) — falling back to MPC for \(undelivered.count) item(s)")
+        Self.log.warning("batch \(batch.transferID, privacy: .public): HTTP exhausted (\(String(describing: trigger), privacy: .public)) — falling back to the connection for \(undelivered.count) item(s)")
 
         let mediaFiles = undelivered.compactMap { if case .media(let f) = $0.source { f } else { nil } }
         let regularFiles = undelivered.compactMap { if case .file(let f) = $0.source { f } else { nil } }
 
-        // Bridge each MPC per-item terminal outcome straight through to the
+        // Bridge each per-item terminal outcome straight through to the
         // batch's completion closure — identity doesn't matter to the UI,
         // only that the total count of terminal outcomes is exact.
         var directProgresses: [Progress] = []
@@ -362,8 +362,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         }
 
         guard !directProgresses.isEmpty else {
-            // MPC is also unavailable (no session / peer gone) — the honest end.
-            Self.log.error("batch \(batch.transferID, privacy: .public): MPC fallback unavailable — failing \(undelivered.count) item(s)")
+            // The connection is also unavailable (no session / peer gone) — the honest end.
+            Self.log.error("batch \(batch.transferID, privacy: .public): direct fallback unavailable — failing \(undelivered.count) item(s)")
             for item in undelivered {
                 complete(item, in: batch, with: .failure(.peerUnreachable))
             }
@@ -376,7 +376,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         mirrorDirectProgress(directProgresses, onto: undelivered.map(\.progress), in: batch)
     }
 
-    /// Marks one still-handed-to-MPC item terminal and forwards the outcome.
+    /// Marks one still-handed-over item terminal and forwards the outcome.
     private func settleOneDirectItem(in batch: Batch, result: Result<Void, TransferSendError>) {
         guard let item = batch.items.values.first(where: {
             if case .handedToDirect = $0.state { true } else { false }
@@ -387,7 +387,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         complete(item, in: batch, with: result)
     }
 
-    /// Mirrors MPC transfer progress onto the original per-item Progress
+    /// Mirrors direct transfer progress onto the original per-item Progress
     /// objects (the ones the send UI is polling) for the fallback's duration.
     private func mirrorDirectProgress(_ sources: [Progress], onto targets: [Progress], in batch: Batch) {
         batch.directMirrorTask = Task { [weak self] in
@@ -484,7 +484,7 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
 
     func uploadFinished(itemKey: String, outcome: FileUploadOutcome) {
         guard let (batch, item) = lookup(itemKey) else { return }
-        // Outcomes for items already handed to MPC (their HTTP task was
+        // Outcomes for items already handed to the connection (their HTTP task was
         // cancelled) or otherwise settled must not re-enter the state machine.
         guard case .uploading(let attempt) = item.state else { return }
 

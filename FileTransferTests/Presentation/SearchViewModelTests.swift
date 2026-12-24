@@ -447,7 +447,7 @@ struct SearchViewModelTests {
     @Test func peerDisconnected_withoutPriorLostPeer_peerRemainsInGrid() {
         // Regression: peerDisconnected must NOT remove the peer from discoveredPeers
         // when the browser never fired lostPeer (the peer is still advertising nearby).
-        // MPC's browser is edge-triggered and won't re-fire foundPeer for a peer it
+        // Discovery is edge-triggered and won't re-fire foundPeer for a peer it
         // hasn't lost, so removing here would permanently hide the peer's bubble.
         let (vm, _) = makeVM()
         let p = peer()
@@ -904,7 +904,7 @@ struct SearchViewModelTests {
         vm.peerStates[p] = .connecting
         vm.peerConnected(p)
 
-        // A large upload is arriving from this peer when its MPC session
+        // A large upload is arriving from this peer when its connection
         // drops (sender backgrounded and suspended; upload continues).
         vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
         vm.peerDisconnected(p)

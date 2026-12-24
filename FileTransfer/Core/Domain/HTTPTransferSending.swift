@@ -1,7 +1,7 @@
 import Foundation
 
 /// Orchestrates a batch of media/file uploads to one peer over HTTP:
-/// checksums, per-item retries, mid-batch MPC fallback, and honest terminal
+/// checksums, per-item retries, mid-batch direct fallback, and honest terminal
 /// outcomes. The facade routes here when `TransportPolicy` picks HTTP.
 ///
 /// `onItemCompleted` fires exactly once per file with its terminal outcome,

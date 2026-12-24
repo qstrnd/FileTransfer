@@ -309,8 +309,8 @@ final class SearchViewModel {
     }
 
     /// Called the moment the app enters the background.
-    /// Normally stops the MPC service so peers receive a `.notConnected`
-    /// callback immediately rather than waiting for the session to time out.
+    /// Normally stops the service so peers hear about it
+    /// immediately rather than waiting for the session to time out.
     ///
     /// Exception — when background transfer is off and a send is in flight:
     /// the transfer only runs while the app is foreground, so instead of
@@ -391,7 +391,7 @@ final class SearchViewModel {
     }
 
     /// Called when the app returns to the foreground. Tears down the current
-    /// MPC session (disconnecting all peers) and restarts advertising/browsing
+    /// connections (disconnecting all peers) and restarts advertising/browsing
     /// so discovery begins fresh without stale peer state.
     func handleForeground() {
         refreshSharedItems()
@@ -497,7 +497,7 @@ final class SearchViewModel {
 
         let attempt = UUID()
         connectAttempts[peer.id] = attempt
-        // Failsafe: fires 3 s after the MPC invitation timeout so MPC's own
+        // Failsafe: fires 3 s after the request times out, so the service's own
         // didDisconnect has a chance to set the proper .rejected state first.
         Task {
             try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout + 3))
@@ -939,7 +939,7 @@ final class SearchViewModel {
 extension SearchViewModel: PeerSessionEvents {
     func peerDiscovered(_ peer: Peer) {
         log.info("didDiscover — \(peer.displayName, privacy: .public) deviceID=\(peer.deviceID?.uuidString ?? "nil", privacy: .public)")
-        // MPC can report the local device's own advertiser in edge cases (e.g. after
+        // The service can report this device itself in edge cases (e.g. after
         // a service restart). Reject by UUID so we never show ourselves as a peer.
         guard peer.deviceID != deviceID else {
             log.warning("didDiscover — ignoring self-discovery for \(peer.displayName, privacy: .public)")
@@ -1022,7 +1022,7 @@ extension SearchViewModel: PeerSessionEvents {
         log.info("didConnect — \(peer.displayName, privacy: .public) currentState=\(String(describing: preState), privacy: .public)")
 
         // Only honour connection events for peers we explicitly interacted with.
-        // If preState is nil or .idle the connection is unsolicited (e.g. MPC
+        // If preState is nil or .idle the connection is unsolicited (e.g. an
         // auto-reconnect after returning from background). Accepting it would
         // silently restore the connected UI even though we reset on foreground.
         guard preState == .connecting || preState == .connected else {
@@ -1145,7 +1145,7 @@ extension SearchViewModel: PeerSessionEvents {
         pendingInvitationFrom = peer
         haptics.warning()
 
-        // Auto-dismiss the alert after the MPC invitation timeout so the alert
+        // Auto-dismiss the alert once the request times out so the alert
         // does not linger forever. Show a brief banner so the user knows why it disappeared.
         Task {
             try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout))

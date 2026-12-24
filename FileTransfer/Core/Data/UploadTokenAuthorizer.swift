@@ -3,9 +3,9 @@ import Foundation
 
 /// In-memory `UploadAuthorizing`. Tokens are 256-bit random values, never
 /// persisted, and compared in constant time. Thread-safe: the HTTP server
-/// validates on connection queues while MPC issues on the main actor.
+/// validates on connection queues while tokens are issued on the main actor.
 nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchecked Sendable {
-    /// One authorizer for the whole transfer stack, so the MPC side that issues
+    /// One authorizer for the whole transfer stack, so the side that issues
     /// tokens and the HTTP side that checks them agree.
     static let shared = UploadTokenAuthorizer()
 

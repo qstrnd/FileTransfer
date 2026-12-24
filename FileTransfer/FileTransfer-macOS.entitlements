@@ -5,10 +5,10 @@
 	<!-- Mac App Store builds must be sandboxed. -->
 	<key>com.apple.security.app-sandbox</key>
 	<true/>
-	<!-- Multipeer browsing and HTTP uploads to peers. -->
+	<!-- Finding, connecting and uploading to peers. -->
 	<key>com.apple.security.network.client</key>
 	<true/>
-	<!-- Multipeer advertising and the local HTTP receive server. -->
+	<!-- Being found and connected to, and the local upload server. -->
 	<key>com.apple.security.network.server</key>
 	<true/>
 	<!-- Files the user picks to send, and where they save received files. -->

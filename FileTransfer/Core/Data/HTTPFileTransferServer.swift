@@ -9,7 +9,7 @@ import OSLog
 /// `_ftdata._tcp` with the device's stable UUID as the service instance name
 /// (and in the TXT record), which is what `BonjourPeerEndpointResolver` on the
 /// sending side matches against. Advertises only between `start()`/`stop()`,
-/// mirroring the MPC advertiser lifecycle.
+/// like the connection's own listener.
 @MainActor
 final class HTTPFileTransferServer: FileTransferServerGate {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HTTPServer")
@@ -149,8 +149,7 @@ final class HTTPFileTransferServer: FileTransferServerGate {
         guard handlerRefs[id] != nil, bodyStartedIDs.insert(id).inserted else { return }
         setActiveReceptions(activeReceptionCount + 1)
         // Announced at body start — not delivery — so a single large file
-        // shows up as an in-progress transfer from its first byte, matching
-        // MPC's resource-start semantics.
+        // shows up as an in-progress transfer from its first byte.
         if firstOfTransfer {
             let peer = Peer(displayName: sender.displayName, deviceID: sender.deviceID)
             delegate?.serverDidStartReceiving(item: item, from: peer)
