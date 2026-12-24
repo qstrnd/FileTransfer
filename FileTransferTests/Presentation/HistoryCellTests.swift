@@ -38,6 +38,23 @@ struct HistoryCellTests {
         #expect(height(of: cell) > collapsed + 50)
     }
 
+    @Test func theBubbleIsAsWideAsItsText() throws {
+        func bubbleWidth(_ text: String) throws -> CGFloat {
+            let cell = HistoryTextCell(frame: CGRect(x: 0, y: 0, width: 402, height: 200))
+            cell.configure(with: record(.text, detail: text))
+            _ = height(of: cell)
+            cell.layoutIfNeeded()
+            let text = try #require(descendants(of: cell).first { $0 is UITextView })
+            return try #require(text.superview?.superview).frame.width
+        }
+        let short = try bubbleWidth("Hi")
+        let medium = try bubbleWidth("See you at eight")
+        let long = try bubbleWidth(String(repeating: "A long message. ", count: 30))
+        #expect(short < 60)
+        #expect(short < medium && medium < long)
+        #expect(long > 300)
+    }
+
     @Test func filesAreNamedAndPhotosCounted() {
         #expect(HistoryMosaicCell.title(for: record(.file, files: ["a.pdf"])) == "a.pdf")
         let two = HistoryMosaicCell.title(for: record(.file, files: ["a.pdf", "b.key"]))

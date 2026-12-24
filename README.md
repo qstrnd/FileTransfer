@@ -42,7 +42,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
 
 **Transfer history**
-- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Links show with a link symbol and open on a tap; a long press offers Copy and Share.
+- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". Links show with a link symbol and open on a tap; a long press offers Copy and Share.
 - Open any item in Quick Look, send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
 - Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically.
 - The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open.
