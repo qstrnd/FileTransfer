@@ -20,6 +20,7 @@ final class FileTypeLabel: UIView {
 
         textLabel.font = .systemFont(ofSize: 12, weight: .semibold)
         textLabel.textAlignment = .center
+        textLabel.setContentCompressionResistancePriority(.required, for: .vertical)
         textLabel.translatesAutoresizingMaskIntoConstraints = false
         // Above the glass, not in its content view: over a dark picture the glass
         // switches its content to dark mode, which would put the pale dark-mode

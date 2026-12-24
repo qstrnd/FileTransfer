@@ -1,96 +1,58 @@
 import SwiftUI
 import UIKit
 
-/// Items shared in from another app's share sheet, shown above the curtain
-/// until the user sends or discards them. Not modal: the user still taps
-/// devices in the grid to connect before tapping Send.
+/// Items shared in from another app's share sheet. Takes the place of the
+/// curtain's device count and share buttons until the user sends or discards
+/// them, so it covers neither the hero, the devices nor the ad. Not modal: the
+/// user still taps devices in the grid to connect before tapping Send.
 struct SharedItemsCard: View {
     let plan: ShareSendPlan
-    let hasConnections: Bool
-    /// One row with symbols for buttons, for an iPhone in landscape: the full
-    /// card would leave no room for the devices.
-    var compact = false
+    let connectedCount: Int
     let onDiscard: () -> Void
     let onSend: () -> Void
 
     @State private var thumbnail: UIImage?
 
     var body: some View {
-        Group {
-            if compact { compactContent } else { fullContent }
-        }
-        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
-        .frame(maxWidth: 420)
-        .task(id: plan.id) { thumbnail = await Self.loadThumbnail(for: plan) }
-        .accessibilityElement(children: .contain)
-    }
-
-    private var fullContent: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(spacing: 0) {
             HStack(spacing: 12) {
-                preview(size: 48)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Shared from another app")
-                        .font(.headline)
-                        .lineLimit(1)
+                preview(size: 44)
+                VStack(alignment: .leading, spacing: 1) {
                     Text(summary)
+                        .font(.headline)
+                    Text(connectedCount > 0 ? "Shared from another app" : "Select devices to send to")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
             }
-            if !hasConnections {
-                Text("Select devices to send to")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+            Spacer(minLength: 8)
             HStack(spacing: 10) {
-                discardButton { Text("Discard") }
-                sendButton { Text("Send") }
+                Button("Discard", role: .destructive, action: onDiscard)
+                    .buttonStyle(SharedCardButtonStyle(isPrimary: false))
+                Button(action: onSend) {
+                    if connectedCount > 0 {
+                        Text("Send to \(connectedCount) devices")
+                    } else {
+                        Text("Send")
+                    }
+                }
+                .buttonStyle(SharedCardButtonStyle(isPrimary: true))
+                // Stays tappable without devices: the tap explains what's missing.
+                .opacity(connectedCount > 0 ? 1 : 0.6)
             }
         }
-        .padding(16)
-    }
-
-    /// What was shared matters more than its picture, so the thumbnail goes
-    /// first where both don't fit (a closed iPhone Duo).
-    private var compactContent: some View {
-        ViewThatFits(in: .horizontal) {
-            compactRow(showsPreview: true)
-            compactRow(showsPreview: false)
-        }
-    }
-
-    private func compactRow(showsPreview: Bool) -> some View {
-        HStack(spacing: 8) {
-            if showsPreview { preview(size: 40) }
-            Text(summary)
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            discardButton { Image(systemName: "xmark") }
-                .frame(width: 48)
-                .accessibilityLabel("Discard")
-            sendButton { Image(systemName: "paperplane.fill") }
-                .frame(width: 48)
-                .accessibilityLabel("Send")
-        }
-        .padding(.leading, showsPreview ? 14 : 20)
-        .padding([.vertical, .trailing], 8)
-    }
-
-    private func discardButton(@ViewBuilder label: () -> some View) -> some View {
-        Button(role: .destructive, action: onDiscard, label: label)
-            .buttonStyle(.card(.destructive))
-    }
-
-    private func sendButton(@ViewBuilder label: () -> some View) -> some View {
-        Button(action: onSend, label: label)
-            .buttonStyle(.card(.primary))
-            // Stays tappable without devices: the tap explains what's missing.
-            .opacity(hasConnections ? 1 : 0.5)
+        .foregroundStyle(Color(.sharedCardText))
+        .padding(12)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // A solid color, unlike anything else in the curtain: what was just
+        // shared has to be the first thing the user sees.
+        .background(Color(.sharedCardFill), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // The curtain's header has a fixed height, like the rest of its text.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .task(id: plan.id) { thumbnail = await Self.loadThumbnail(for: plan) }
+        .accessibilityElement(children: .contain)
     }
 
     // MARK: - Preview
@@ -104,9 +66,8 @@ struct SharedItemsCard: View {
             } else {
                 Image(systemName: symbol)
                     .font(.title2)
-                    .foregroundStyle(.tint)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(.tertiarySystemFill))
+                    .background(Color(.sharedCardSecondaryFill))
             }
         }
         .frame(width: size, height: size)
@@ -148,5 +109,22 @@ struct SharedItemsCard: View {
         return await Task.detached(priority: .userInitiated) {
             await UIImage(contentsOfFile: url.path)?.byPreparingThumbnail(ofSize: CGSize(width: 144, height: 144))
         }.value
+    }
+}
+
+private struct SharedCardButtonStyle: ButtonStyle {
+    let isPrimary: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.body.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, isPrimary ? 12 : 18)
+            .frame(maxWidth: isPrimary ? .infinity : nil, minHeight: 44)
+            .foregroundStyle(Color(isPrimary ? .sharedCardFill : .sharedCardText))
+            .background(Color(isPrimary ? .sharedCardText : .sharedCardSecondaryFill), in: .capsule)
+            .contentShape(.capsule)
+            .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

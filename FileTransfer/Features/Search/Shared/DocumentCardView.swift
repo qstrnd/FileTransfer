@@ -131,11 +131,18 @@ final class DocumentCardView: UIView {
         rim = PreviewRimView.cover(self, cornerRadius: cornerRadius)
         addSubview(badge)
         let iconCenter = placeholderIcon.centerYAnchor.constraint(equalTo: centerYAnchor, constant: -8)
-        iconCenter.priority = .defaultHigh
+        iconCenter.priority = .defaultLow
+        let iconTop = placeholderIcon.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: 6)
+        // Below required: the tile has no height until its row is laid out.
+        iconTop.priority = UILayoutPriority(999)
+        for axis in [NSLayoutConstraint.Axis.horizontal, .vertical] {
+            placeholderIcon.setContentCompressionResistancePriority(UILayoutPriority(740), for: axis)
+        }
         NSLayoutConstraint.activate([
             placeholderIcon.centerXAnchor.constraint(equalTo: centerXAnchor),
             iconCenter,
-            // In a small tile the icon moves up, clear of the label.
+            iconTop,
+            // In a small tile the icon moves up and shrinks, clear of the label.
             placeholderIcon.bottomAnchor.constraint(lessThanOrEqualTo: badge.topAnchor, constant: -2),
             placeholderIcon.widthAnchor.constraint(lessThanOrEqualTo: widthAnchor, multiplier: 0.5),
             placeholderIcon.heightAnchor.constraint(lessThanOrEqualTo: heightAnchor, multiplier: 0.5),

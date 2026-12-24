@@ -62,18 +62,6 @@ struct PeerCell: View {
                         .frame(width: size, height: size)
                         .opacity(rejectedRingOpacity)
                 }
-                .overlay(alignment: .topLeading) {
-                    if state == .connected {
-                        badge("minus", action: onDisconnect ?? onTap)
-                            .accessibilityLabel(Text("Disconnect"))
-                            .offset(x: -4, y: -4)
-                            .transition(
-                                .scale(scale: 0.5).combined(with: .opacity)
-                                .animation(.spring(duration: 0.3))
-                            )
-                    }
-                }
-
                 .overlay(alignment: .bottomTrailing) {
                     if isBrowserVisitor {
                         Image(systemName: "globe")
@@ -93,11 +81,12 @@ struct PeerCell: View {
         }
         .buttonStyle(.plain)
         .disabled(state == .connecting)
-        // Outside the button: a disabled button's label takes no taps.
+        // Outside the button: a disabled button's label takes no taps. One badge
+        // for both states, so it stays put when a request becomes a connection.
         .overlay(alignment: .top) {
-            if state == .connecting {
-                badge("xmark", action: onCancel)
-                    .accessibilityLabel(Text("Cancel"))
+            if state == .connecting || state == .connected {
+                minusBadge(action: state == .connecting ? onCancel : onDisconnect ?? onTap)
+                    .accessibilityLabel(state == .connecting ? Text("Cancel") : Text("Disconnect"))
                     .frame(width: size, height: size, alignment: .topLeading)
                     .offset(x: -4, y: -4)
                     .transition(
@@ -129,10 +118,11 @@ struct PeerCell: View {
 
     // MARK: - Badge
 
-    /// The small glass button at the bubble's corner: minus disconnects, × cancels.
-    private func badge(_ symbol: String, action: @escaping () -> Void) -> some View {
+    /// The small glass button at the bubble's corner: takes the device off,
+    /// whether it's connected or still being asked.
+    private func minusBadge(action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: symbol)
+            Image(systemName: "minus")
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.secondary)
                 .glassBubble(diameter: 28)

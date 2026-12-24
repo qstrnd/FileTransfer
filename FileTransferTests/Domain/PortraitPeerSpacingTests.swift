@@ -25,4 +25,14 @@ struct PortraitPeerSpacingTests {
         #expect(spacing(402, 210).rowGap == 39)
         #expect(spacing(440, 255).rowGap == 56)
     }
+
+    @Test func `the last peer is centred only when it has a row to itself`() {
+        let result = spacing(402, 210)
+        let three = result.centers(count: 3, width: 402)
+        #expect(three[0].x + three[1].x == 402)
+        #expect(three[0].y == three[1].y)
+        #expect(three[2] == CGPoint(x: 201, y: three[0].y + 127 + result.rowGap))
+        #expect(result.contentHeight(count: 3) == 2 * 127 + result.rowGap)
+        #expect(result.contentHeight(count: 0) == 0)
+    }
 }

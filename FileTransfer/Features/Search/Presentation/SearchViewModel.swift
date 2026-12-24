@@ -115,6 +115,11 @@ final class SearchViewModel {
         peerStates.filter { $0.value == .connected }.map(\.key).sorted { $0.displayName < $1.displayName }
     }
 
+    /// Every device in the order it was found, those connected ahead of the rest.
+    var peersConnectedFirst: [Peer] {
+        PeerPresence.connectedFirst(discoveredPeers) { peerStates[$0] == .connected }
+    }
+
     /// nil while the self-discovery probe is checking, true once it confirms
     /// local network access, false if it couldn't within the timeout (Local
     /// Network permission off, or no Wi-Fi — the probe can't tell which).
@@ -734,6 +739,19 @@ final class SearchViewModel {
         case .files(let files):
             sendFiles(files.map(\.url))
         }
+    }
+
+    /// Makes way for items shared from another app. What needs an answer stays
+    /// (a connection request, a send in progress), and so does something
+    /// received that isn't in the history: closing it would lose it.
+    func closeWindowsForSharedItems() {
+        browserAccess?.closeSheet()
+        quickSendPeer = nil
+        if pendingPasteboardShare != nil { cancelPasteboardShare() }
+        guard isHistoryEnabled else { return }
+        receivedMessage = nil
+        receivedMedia = nil
+        receivedFiles = nil
     }
 
     /// Dropped without sending: deletes the copies.

@@ -27,6 +27,9 @@ struct HistorySnapshotTests {
     /// An iPad's column: the mosaic stops growing.
     @Test func wide() async throws { try await assertRows(.photos, style: .light, width: 700) }
 
+    /// A phone's column in landscape: the labels stay whole in small tiles.
+    @Test func narrow() async throws { try await assertRows(.documents, style: .light, width: 340) }
+
     // MARK: - Rows
 
     private static let fox = Peer(displayName: "🦊 Clever Fox")
@@ -127,7 +130,7 @@ struct HistorySnapshotTests {
         try #require(isDrawn, "The list wasn't drawn: origin \(origin), window \(window.frame)")
         assertSnapshot(
             of: image, as: .image(precision: 0.995, perceptualPrecision: 0.98),
-            named: (style == .dark ? "dark" : "light") + (rightToLeft ? "-rtl" : "") + (width == 402 ? "" : "-wide"),
+            named: (style == .dark ? "dark" : "light") + (rightToLeft ? "-rtl" : "") + (width == 402 ? "" : width > 402 ? "-wide" : "-narrow"),
             fileID: fileID, file: filePath, testName: rows.rawValue, line: line, column: column
         )
     }

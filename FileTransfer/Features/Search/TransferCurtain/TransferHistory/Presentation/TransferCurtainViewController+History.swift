@@ -117,6 +117,7 @@ extension TransferCurtainViewController {
             disabledBanner.isHidden = true
             emptyStateView.isHidden = !isEmpty
         }
+        updateHint()
     }
 
     /// Rebuilds the layout only when the list's disabled-banner header should
@@ -144,8 +145,14 @@ extension TransferCurtainViewController {
             action.image = UIImage(systemName: "trash")
             return UISwipeActionsConfiguration(actions: [action])
         }
-        let layout = UICollectionViewCompositionalLayout.list(using: config)
-        if isHistoryDisabled && !history.isEmpty {
+        let showsBanner = isHistoryDisabled && !history.isEmpty
+        let layout = UICollectionViewCompositionalLayout { section, environment in
+            var config = config
+            // Right below the divider there is nothing to keep a distance from.
+            if section == 0, !showsBanner { config.headerTopPadding = Self.firstHeadingTopPadding }
+            return NSCollectionLayoutSection.list(using: config, layoutEnvironment: environment)
+        }
+        if showsBanner {
             // Global header pinned above the first row, so the banner reads as
             // the list's first element when older entries remain.
             let size = NSCollectionLayoutSize(
@@ -217,10 +224,15 @@ extension TransferCurtainViewController {
             message: String(localized: "This removes it from your history and can't be undone."),
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+        cancelDelete = { [weak self] in
+            self?.cancelDelete = nil
             completion(false)
+        }
+        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { [weak self] _ in
+            self?.cancelDelete?()
         })
         alert.addAction(UIAlertAction(title: String(localized: "Delete"), style: .destructive) { [weak self] _ in
+            self?.cancelDelete = nil
             self?.onDeleteRecord?(id)
             completion(true)
         })
@@ -268,22 +280,8 @@ extension TransferCurtainViewController: UICollectionViewDelegate {
         present(ql, animated: true)
     }
 
-    // Sticky section headers clamp to the collection view's own frame, not
-    // its content inset — so a content-inset-based gap would stay pinned at
-    // a fixed distance from the divider forever, no matter how far the list
-    // scrolls. Instead, once scrolling starts, we collapse
-    // collectionViewTopConstraint's constant to 0, sliding the collection
-    // view's frame (and the header already pinned to its top) up to the
-    // divider, while the "RECENT TRANSFERS" overlay fades out in step.
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        let hidden = scrollView.contentOffset.y > 0.5
-        guard hidden != isHistoryHeaderHidden else { return }
-        isHistoryHeaderHidden = hidden
-        collectionViewTopConstraint.constant = hidden ? 0 : historyHeaderHeight
-        UIView.animate(withDuration: 0.2) {
-            self.historyHeaderView.alpha = hidden ? 0 : 1
-            self.view.layoutIfNeeded()
-        }
+        updateHint()
     }
 }
 

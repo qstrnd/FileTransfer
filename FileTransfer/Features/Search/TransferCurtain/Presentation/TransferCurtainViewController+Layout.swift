@@ -18,14 +18,15 @@ extension TransferCurtainViewController {
         //   grab area:        8 (top pad) + 5 (pill) + 8 (bottom pad) = 21
         //   selection row:   36 + 12 (gap below)                      = 48
         //   actions row:     80 + 14 (gap) + 1 (divider)              = 95
-        //   history header:  historyHeaderHeight (44)
-        let minimizedPeek: CGFloat = 21 + 48 + 95 + historyHeaderHeight   // = 208
+        //   first heading:   historyHeaderHeight (44)
+        let header: CGFloat = 21 + 48 + 95
+        let minimizedPeek = header + historyHeaderHeight   // = 208
         var peek = minimizedPeek
         // In portrait there is room below the peer list, so the collapsed
-        // sheet also reveals the most recent transfer instead of only the
-        // "Recent transfers" header — the list reads as content, not chrome.
+        // sheet also reveals the most recent transfer instead of only its
+        // day's heading — the list reads as content, not chrome.
         if isPortrait, let firstItemBottom = firstHistoryItemBottom() {
-            peek = min(peek + firstItemBottom + 8, sheetView.bounds.height * Self.maxCollapsedFraction)
+            peek = min(max(peek, header + firstItemBottom + 8), sheetView.bounds.height * Self.maxCollapsedFraction)
         }
         expandedOffset = 0
         collapsedOffset = max(0, sheetView.bounds.height - peek)
@@ -116,7 +117,18 @@ extension TransferCurtainViewController {
             applyTopAccessory(transform: ty, progress: progress)
         }
 
-        hintLabel.isHidden = isPinnedExpanded || progress > 0.5
+        updateHint()
+    }
+
+    /// "Drag up for full history" shares the first heading's line, so it shows
+    /// only while that heading is at rest there and the sheet isn't open.
+    func updateHint() {
+        let range = collapsedOffset - expandedOffset
+        let isOpen = isPinnedExpanded || range <= 0 || currentOffset < expandedOffset + range / 2
+        hintLabel.isHidden = isOpen || history.isEmpty || isShowingListBanner
+        let alpha: CGFloat = collectionView.contentOffset.y > 0.5 ? 0 : 1
+        guard hintLabel.alpha != alpha else { return }
+        UIView.animate(withDuration: 0.2) { self.hintLabel.alpha = alpha }
     }
 
     /// Fades in the opaque surface. The list gets the same color: the system
@@ -133,6 +145,69 @@ extension TransferCurtainViewController {
         guard let accessory = topAccessoryHost?.view else { return }
         accessory.transform = transform
         accessory.alpha = max(0, 1 - progress * 2)
+    }
+
+    // MARK: - Shared card
+
+    /// Shows items shared from another app in place of the device count and the
+    /// share buttons; nil brings those back.
+    func setSharedCard(_ content: AnyView?) {
+        guard let content else {
+            guard let host = sharedCardHost else { return }
+            sharedCardHost = nil
+            selectionRow.isHidden = false
+            actionsRow.isHidden = false
+            host.willMove(toParent: nil)
+            UIView.animate(withDuration: 0.25) {
+                host.view.alpha = 0
+                self.selectionRow.alpha = 1
+                self.actionsRow.alpha = 1
+            } completion: { _ in
+                host.view.removeFromSuperview()
+                host.removeFromParent()
+            }
+            return
+        }
+        if let host = sharedCardHost {
+            host.rootView = content
+            return
+        }
+        let host = UIHostingController(rootView: content)
+        host.safeAreaRegions = []
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        addChild(host)
+        headerView.addSubview(host.view)
+        // Slightly wider than the rows it covers: a card, not another row.
+        NSLayoutConstraint.activate([
+            host.view.topAnchor.constraint(equalTo: selectionRow.topAnchor),
+            host.view.bottomAnchor.constraint(equalTo: actionsRow.bottomAnchor),
+            host.view.leadingAnchor.constraint(equalTo: headerView.leadingAnchor, constant: -8),
+            host.view.trailingAnchor.constraint(equalTo: headerView.trailingAnchor, constant: 8),
+        ])
+        host.didMove(toParent: self)
+        sharedCardHost = host
+
+        let showCard = {
+            host.view.alpha = 1
+            host.view.transform = .identity
+            self.selectionRow.alpha = 0
+            self.actionsRow.alpha = 0
+        }
+        // Hidden too, so VoiceOver skips what the card covers.
+        let hideRows = {
+            guard self.sharedCardHost != nil else { return }
+            self.selectionRow.isHidden = true
+            self.actionsRow.isHidden = true
+        }
+        guard hasSnappedInitially else {
+            showCard()
+            hideRows()
+            return
+        }
+        host.view.alpha = 0
+        host.view.transform = CGAffineTransform(scaleX: 0.9, y: 0.9)
+        UIView.animate(springDuration: 0.5, bounce: 0.3, animations: showCard) { _ in hideRows() }
     }
 
     // MARK: - Top accessory
@@ -184,6 +259,9 @@ extension TransferCurtainViewController {
             return sorted.last(where: { $0 < offset - 1 }) ?? sorted.first!
         }
     }
+
+    /// Space between the divider and the first day's heading.
+    static let firstHeadingTopPadding: CGFloat = 6
 
     // MARK: - View hierarchy
 
@@ -239,7 +317,7 @@ extension TransferCurtainViewController {
         clearButton.translatesAutoresizingMaskIntoConstraints = false
         clearButton.addTarget(self, action: #selector(clearTapped), for: .touchUpInside)
 
-        let selRow = UIView()
+        let selRow = selectionRow
         selRow.translatesAutoresizingMaskIntoConstraints = false
         selRow.addSubview(countLabel)
         selRow.addSubview(clearButton)
@@ -258,7 +336,7 @@ extension TransferCurtainViewController {
         let actionButtons: [UIView] = TransferFeatureFlags.contactSharing
             ? [pasteboardButton, contactButton, fileButton, photoButton, textButton]
             : [pasteboardButton, fileButton, photoButton, textButton]
-        let actionsRow = UIStackView(arrangedSubviews: actionButtons)
+        actionButtons.forEach(actionsRow.addArrangedSubview)
         actionsRow.axis = .horizontal
         actionsRow.distribution = .fillEqually
         actionsRow.translatesAutoresizingMaskIntoConstraints = false
@@ -269,41 +347,19 @@ extension TransferCurtainViewController {
         divider.translatesAutoresizingMaskIntoConstraints = false
         headerView.addSubview(divider)
 
-        // History section header — overlays the top of the collection view (see
-        // below); brought back to front after the collection view is added so
-        // it draws above scrolled content instead of being covered by it.
-        historyHeaderView.translatesAutoresizingMaskIntoConstraints = false
-        sheetView.addSubview(historyHeaderView)
-
-        let historyTitle = UILabel()
-        historyTitle.text = String(localized: "Recent Transfers").localizedUppercase
-        historyTitle.font = .systemFont(ofSize: 12, weight: .semibold)
-        historyTitle.textColor = .secondaryLabel
-        historyTitle.translatesAutoresizingMaskIntoConstraints = false
-        historyHeaderView.addSubview(historyTitle)
-
         hintLabel.text = String(localized: "Drag up for full history")
         hintLabel.font = .systemFont(ofSize: 12)
         hintLabel.textColor = .secondaryLabel
-        hintLabel.textAlignment = .right
-        hintLabel.setContentHuggingPriority(.required, for: .horizontal)
+        hintLabel.adjustsFontSizeToFitWidth = true
+        hintLabel.minimumScaleFactor = 0.7
         hintLabel.translatesAutoresizingMaskIntoConstraints = false
-        historyHeaderView.addSubview(hintLabel)
 
-        // Collection view — anchored below the divider via collectionViewTopConstraint
-        // (see its declaration), so history content starts in the same place
-        // historyHeaderView occupies at rest. As the list scrolls, the sticky
-        // section header rises to that same spot while historyHeaderView
-        // fades out (see scrollViewDidScroll).
+        // The list starts right below the divider with its first day's heading.
         collectionView.backgroundColor = .clear
         collectionView.showsVerticalScrollIndicator = false
         collectionView.translatesAutoresizingMaskIntoConstraints = false
         sheetView.addSubview(collectionView)
-        sheetView.bringSubviewToFront(historyHeaderView)
-
-        collectionViewTopConstraint = collectionView.topAnchor.constraint(
-            equalTo: headerView.bottomAnchor, constant: historyHeaderHeight
-        )
+        sheetView.addSubview(hintLabel)
 
         // Empty state
         emptyStateView.translatesAutoresizingMaskIntoConstraints = false
@@ -383,21 +439,15 @@ extension TransferCurtainViewController {
             divider.heightAnchor.constraint(equalToConstant: 0.5),
             divider.bottomAnchor.constraint(equalTo: headerView.bottomAnchor),
 
-            // History section header — overlays the top of the collection view
-            historyHeaderView.topAnchor.constraint(equalTo: headerView.bottomAnchor),
-            historyHeaderView.leadingAnchor.constraint(equalTo: sheetView.leadingAnchor, constant: 20),
-            historyHeaderView.trailingAnchor.constraint(equalTo: sheetView.trailingAnchor, constant: -20),
-            historyHeaderView.heightAnchor.constraint(equalToConstant: historyHeaderHeight),
-            historyTitle.leadingAnchor.constraint(equalTo: historyHeaderView.leadingAnchor),
-            historyTitle.centerYAnchor.constraint(equalTo: historyHeaderView.centerYAnchor),
-            hintLabel.trailingAnchor.constraint(equalTo: historyHeaderView.trailingAnchor),
-            hintLabel.centerYAnchor.constraint(equalTo: historyHeaderView.centerYAnchor),
-            hintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: historyTitle.trailingAnchor, constant: 8),
+            // Hint: on the first heading's line, above the end of the rows.
+            hintLabel.trailingAnchor.constraint(equalTo: sheetView.trailingAnchor, constant: -16),
+            hintLabel.topAnchor.constraint(
+                equalTo: headerView.bottomAnchor,
+                constant: Self.firstHeadingTopPadding + HistorySectionHeaderView.verticalPadding
+            ),
+            hintLabel.widthAnchor.constraint(lessThanOrEqualTo: sheetView.widthAnchor, multiplier: 0.55),
 
-            // Collection view: top constraint is collectionViewTopConstraint
-            // (activated below), animated between historyHeaderHeight (rest)
-            // and 0 (scrolled) — see collectionViewTopConstraint's doc comment.
-            collectionViewTopConstraint,
+            collectionView.topAnchor.constraint(equalTo: headerView.bottomAnchor),
             collectionView.leadingAnchor.constraint(equalTo: sheetView.leadingAnchor),
             collectionView.trailingAnchor.constraint(equalTo: sheetView.trailingAnchor),
             collectionView.bottomAnchor.constraint(equalTo: sheetView.bottomAnchor),
@@ -409,7 +459,7 @@ extension TransferCurtainViewController {
 
             // Disabled banner — centred near the top of the list area.
             disabledBanner.centerXAnchor.constraint(equalTo: collectionView.centerXAnchor),
-            disabledBanner.topAnchor.constraint(equalTo: collectionView.topAnchor, constant: 24),
+            disabledBanner.topAnchor.constraint(equalTo: collectionView.topAnchor, constant: 56),
             disabledBanner.widthAnchor.constraint(equalTo: collectionView.widthAnchor, constant: -40),
         ])
     }

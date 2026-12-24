@@ -8,20 +8,18 @@ struct FittedPeerGrid: View {
     var bottomInset: CGFloat
     var topInset: CGFloat = 8
 
-    private static let sideInset: CGFloat = 8
-
     var body: some View {
         GeometryReader { geo in
             let area = CGSize(
-                width: geo.size.width - 2 * Self.sideInset,
+                width: geo.size.width - 2 * PeerGridFit.sideInset,
                 height: max(0, geo.size.height - bottomInset - topInset)
             )
-            let peers = viewModel.discoveredPeers
+            let peers = viewModel.peersConnectedFirst
             let fit = PeerGridFit(count: peers.count, in: area)
             let height = max(area.height, fit.contentHeight)
             ScrollView {
                 // Placed by position rather than in stacks, so a peer glides to
-                // its new place when another one appears or leaves.
+                // its new place when it connects, or when another appears or leaves.
                 ZStack {
                     ForEach(Array(zip(peers, fit.centers(width: area.width))), id: \.0.id) { peer, center in
                         cell(peer, size: fit.cellSize)

@@ -41,10 +41,6 @@ struct SearchView: View {
     /// Bottom of the portrait hero (circle and name), from the top of the
     /// safe area. Peers start just below it and scroll up behind it.
     @State private var portraitHeroBottom: CGFloat = 255
-    /// Height of the shared-items card plus its gap, or 0 when there's none.
-    /// The peer grid keeps this much clear at its bottom, so every device
-    /// stays tappable above the card.
-    @State private var sharedCardCover: CGFloat = 0
     /// The same as `portraitCurtainCover`, for the open Duo's landscape curtain.
     @State private var landscapeCurtainCover: CGFloat = 208
     @Environment(\.scenePhase) private var scenePhase
@@ -62,8 +58,12 @@ struct SearchView: View {
                     height: geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
                 )
             )
-            let curtainPanelWidth = landscapeStyle.curtainWidth(in: geo.size)
-            let curtainRightMargin: CGFloat = 16
+            let curtainPanelWidth = landscapeStyle.curtainWidth(
+                in: geo.size,
+                screenWidth: geo.size.width + geo.safeAreaInsets.leading + geo.safeAreaInsets.trailing,
+                trailingInset: geo.safeAreaInsets.trailing
+            )
+            let curtainRightMargin = landscapeStyle.curtainTrailingMargin(inset: geo.safeAreaInsets.trailing)
             let leftWidth: CGFloat = geo.size.width - curtainPanelWidth - curtainRightMargin
             // Portrait iPad: centre the sheet at 2/3 of portrait width; iPhone full-width.
             let portraitMaxSheetWidth: CGFloat? = isIPad
@@ -79,8 +79,7 @@ struct SearchView: View {
                                 safeAreaBottom: geo.safeAreaInsets.bottom)
             } else {
                 portraitLayout(maxSheetWidth: portraitMaxSheetWidth,
-                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing),
-                               height: geo.size.height + geo.safeAreaInsets.bottom)
+                               sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing))
             }
         }
         .background(ToastHost())
@@ -200,6 +199,15 @@ struct SearchView: View {
             hideDelay: 0.2
         ))
         .modifier(BrowserAccessPresenter(viewModel: viewModel.browserAccess))
+        // Whatever was open would hide what was just shared from another app.
+        .onChange(of: viewModel.pendingSharedItems?.id) { _, shared in
+            guard shared != nil else { return }
+            textShare = nil
+            mediaPicker = nil
+            filePicker = nil
+            showContactPicker = false
+            viewModel.closeWindowsForSharedItems()
+        }
         .sheet(item: $textShare) { destination in
             TextShareView(
                 onSend: { text in
@@ -407,24 +415,8 @@ struct SearchView: View {
 
     nonisolated private static let portraitSpace = "searchPortrait"
 
-    /// Room one row of devices needs below the hero: bubble, name and gap.
-    private static let peerRowRoom: CGFloat = 150
-
-    /// On short screens (a closed iPhone Duo) the shared-items card fills the
-    /// gap between the hero and the curtain, leaving no device to tap. The
-    /// hero then steps aside for the devices until the share is sent or
-    /// discarded.
-    private func heroMakesRoom(height: CGFloat) -> Bool {
-        sharedCardCover > 0 && !viewModel.discoveredPeers.isEmpty
-            && height - portraitHeroBottom - portraitCurtainCover - sharedCardCover < Self.peerRowRoom
-    }
-
-    /// - Parameter height: from the top safe area to the screen's bottom edge.
-    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat, height: CGFloat) -> some View {
-        let hidesHero = heroMakesRoom(height: height)
-        // Without the hero, the first row starts just below the menu button.
-        let gridTop: CGFloat = hidesHero ? 36 : portraitHeroBottom
-        return ZStack {
+    private func portraitLayout(maxSheetWidth: CGFloat?, sideColumnWidth: CGFloat) -> some View {
+        ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
             // Peers fill the whole screen behind the hero: the first row starts
@@ -438,9 +430,9 @@ struct SearchView: View {
                 } else {
                     SearchPeerGrid(
                         viewModel: viewModel,
-                        topPadding: gridTop + 24,
-                        curtainCover: portraitCurtainCover + sharedCardCover,
-                        fadeUnderHeroBottom: gridTop
+                        topPadding: portraitHeroBottom + 24,
+                        curtainCover: portraitCurtainCover,
+                        fadeUnderHeroBottom: portraitHeroBottom
                     )
                     .transition(.opacity)
                 }
@@ -458,19 +450,9 @@ struct SearchView: View {
                     } action: { portraitHeroBottom = $0 }
                 Spacer(minLength: 0)
             }
-            .opacity(hidesHero ? 0 : 1)
-            .allowsHitTesting(!hidesHero)
-            .accessibilityHidden(hidesHero)
         }
-        .animation(.easeInOut(duration: 0.35), value: hidesHero)
         .coordinateSpace(.named(Self.portraitSpace))
         .overlay(alignment: .topTrailing) { portraitMenuButton(sideColumnWidth: sideColumnWidth) }
-        // Above the collapsed curtain; an expanded curtain covers it.
-        .overlay(alignment: .bottom) {
-            sharedItemsCard()
-                .padding(.bottom, portraitCurtainCover + 12)
-                .ignoresSafeArea(edges: .bottom)
-        }
         .overlay {
             portraitCurtainView(maxSheetWidth: maxSheetWidth).ignoresSafeArea()
         }
@@ -569,7 +551,7 @@ struct SearchView: View {
                 } else {
                     FittedPeerGrid(
                         viewModel: viewModel,
-                        bottomInset: bottomMargin + (showsAd ? AdBannerView.height + 12 : 0) + sharedCardCover,
+                        bottomInset: bottomMargin + (showsAd ? AdBannerView.height + 12 : 0),
                         topInset: menuAbovePeers ? 56 : 8
                     )
                     .transition(.opacity)
@@ -579,15 +561,12 @@ struct SearchView: View {
             .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
         }
         .overlay(alignment: .bottom) {
-            VStack(spacing: 12) {
-                sharedItemsCard(compact: style == .phone, margin: adMargin)
-                if let adBanner {
-                    AdBannerView(viewModel: adBanner)
-                        .frame(maxWidth: 520)
-                        .padding(.horizontal, adMargin)
-                }
+            if let adBanner {
+                AdBannerView(viewModel: adBanner)
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, adMargin)
+                    .padding(.bottom, bottomMargin)
             }
-            .padding(.bottom, bottomMargin)
         }
         .ignoresSafeArea(.container, edges: .bottom)
     }
@@ -611,25 +590,16 @@ struct SearchView: View {
         .padding(.top, LandscapeStyle.phoneTopMargin)
     }
 
-    /// Items shared in from another app, waiting for devices; empty otherwise.
-    private func sharedItemsCard(compact: Bool = false, margin: CGFloat = 16) -> some View {
-        ZStack {
-            if let plan = viewModel.pendingSharedItems {
-                SharedItemsCard(
-                    plan: plan,
-                    hasConnections: !viewModel.connectedPeers.isEmpty,
-                    compact: compact,
-                    onDiscard: tapShare { viewModel.discardSharedItems() },
-                    onSend: { viewModel.sendSharedItems() }
-                )
-                .padding(.horizontal, margin)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+    /// Items shared in from another app, waiting for devices; nil otherwise.
+    private var sharedItemsCard: AnyView? {
+        viewModel.pendingSharedItems.map { plan in
+            AnyView(SharedItemsCard(
+                plan: plan,
+                connectedCount: viewModel.connectedPeers.count,
+                onDiscard: tapShare { viewModel.discardSharedItems() },
+                onSend: { viewModel.sendSharedItems() }
+            ))
         }
-        .animation(.spring(duration: 0.35), value: viewModel.pendingSharedItems?.id)
-        .onGeometryChange(for: CGFloat.self) { proxy in
-            proxy.size.height > 0 ? proxy.size.height + 12 : 0
-        } action: { sharedCardCover = $0 }
     }
 
     /// Wraps a share-button action with a light tap haptic — every curtain
@@ -647,6 +617,7 @@ struct SearchView: View {
             onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },
             onSharePasteboard: tapShare { viewModel.beginPasteboardShare() },
+            sharedCard: sharedItemsCard,
             topAccessory: adBanner.map { AnyView(AdBannerView(viewModel: $0)) },
             onCoveredHeightChange: { portraitCurtainCover = $0 }
         )
@@ -665,6 +636,7 @@ struct SearchView: View {
             onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },
             onSharePasteboard: tapShare { viewModel.beginPasteboardShare() },
+            sharedCard: sharedItemsCard,
             onCoveredHeightChange: { landscapeCurtainCover = $0 }
         )
     }

@@ -59,7 +59,6 @@ AR_T = {
     "Other instances of this app on the same network will discover you.": "ستعثر عليك الأجهزة الأخرى التي تستخدم هذا التطبيق على الشبكة نفسها.",
     "Pasteboard": "الحافظة",
     "Received": "مستلم",
-    "Recent Transfers": "عمليات النقل الأخيرة",
     "Remove Ads": "إزالة الإعلانات",
     "Remove Ads · %@": "إزالة الإعلانات · %@",
     "Restore Purchases": "استعادة المشتريات",

@@ -13,6 +13,8 @@ class HistoryBaseCell: UICollectionViewCell {
 
     let statusBadge: HistoryStatusBadge = {
         let b = HistoryStatusBadge()
+        // In a narrow column the time gets shorter, not the badge.
+        b.setContentCompressionResistancePriority(.required, for: .horizontal)
         b.translatesAutoresizingMaskIntoConstraints = false
         return b
     }()
@@ -22,7 +24,7 @@ class HistoryBaseCell: UICollectionViewCell {
         l.font = .systemFont(ofSize: 12)
         l.textColor = .secondaryLabel
         l.setContentHuggingPriority(.required, for: .horizontal)
-        l.setContentCompressionResistancePriority(.required, for: .horizontal)
+        l.setContentCompressionResistancePriority(.defaultHigh, for: .horizontal)
         l.translatesAutoresizingMaskIntoConstraints = false
         return l
     }()

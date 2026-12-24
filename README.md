@@ -18,7 +18,8 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Devices that have connected before connect right away, without a request. With Auto-connect off, a device asks every time.
 - While a request waits for an answer, the × badge cancels it. The prompt on the other device closes, and a message there says who canceled.
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
-- Disconnect one device with its minus badge, or all of them with Disconnect All.
+- Disconnect one device with its minus badge, or all of them with Disconnect All. The same badge cancels a request that is still waiting.
+- Connected devices move to the front, in the top row.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
 
@@ -29,7 +30,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Files**: any document from the Files app, with its original name.
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
-- **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a card; select devices and tap Send, or Discard. Items not sent within a day, or replaced by a newer share, are deleted.
+- **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a blue card at the top of the curtain, in place of the share buttons; select devices and tap Send, or Discard. Anything open in the app closes and the curtain returns to its usual height, so the card is always in view and covers neither your bubble nor the devices. Items not sent within a day, or replaced by a newer share, are deleted.
 - Progress shows per item and in bytes. If some items fail, the app says how many.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).
@@ -65,7 +66,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Platforms and layout**
 - iPhone, iPad and Mac (Mac Catalyst).
-- Portrait and landscape. In landscape the history has its own column next to the devices: open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
+- Portrait and landscape. In landscape the history has its own column next to the devices (up to half the screen on iPhone): open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
 - Liquid Glass throughout: device bubbles, share buttons, Sent, Received and file type labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable. Photo and document previews have a lit glass rim.
@@ -96,7 +97,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
   - "FileTransfer Snapshots" (iPhone 17 Pro): every scenario but `quickResend` in light mode, and the busiest in dark mode (`FileTransferTests/Snapshots/__Snapshots__`).
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
-  Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them; check the new images in the diff.
+  Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them (`--record-changed` only those that differ); check the new images in the diff.
 - **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, no ads. Scenarios are `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor` and `browserManage` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.

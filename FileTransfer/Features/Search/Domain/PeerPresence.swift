@@ -35,4 +35,9 @@ nonisolated struct PeerPresence {
         guard let deviceID = peer.deviceID else { return [] }
         return peers.filter { $0.deviceID == deviceID && $0 != peer }
     }
+
+    /// `peers` with the connected ones first, otherwise in the same order.
+    static func connectedFirst(_ peers: [Peer], isConnected: (Peer) -> Bool) -> [Peer] {
+        peers.filter(isConnected) + peers.filter { !isConnected($0) }
+    }
 }

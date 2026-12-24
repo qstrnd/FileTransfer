@@ -253,6 +253,31 @@ struct SearchViewModelTests {
         #expect(vm.pendingInvitationFrom == p)
     }
 
+    // MARK: - closeWindowsForSharedItems
+
+    @Test func sharedItems_closeWhatIsAlsoInTheHistory() {
+        let (vm, _) = makeVM()
+        vm.settings.historyRetention = .month
+        vm.receivedMessage = TransferMessage(senderName: "🦊 Fox", text: "Hi")
+        vm.pendingInvitationFrom = peer()
+
+        vm.closeWindowsForSharedItems()
+
+        #expect(vm.receivedMessage == nil)
+        // Someone is waiting for that answer.
+        #expect(vm.pendingInvitationFrom != nil)
+    }
+
+    @Test func sharedItems_keepReceivedTextWhenNothingElseHasIt() {
+        let (vm, _) = makeVM()
+        vm.settings.historyRetention = .disabled
+        vm.receivedMessage = TransferMessage(senderName: "🦊 Fox", text: "Hi")
+
+        vm.closeWindowsForSharedItems()
+
+        #expect(vm.receivedMessage != nil)
+    }
+
     // MARK: - peerDiscovered
 
     @Test func peerDiscovered_selfDeviceID_isIgnored() {

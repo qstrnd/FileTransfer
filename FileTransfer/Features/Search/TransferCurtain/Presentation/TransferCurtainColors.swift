@@ -52,4 +52,24 @@ extension UIColor {
 
     /// "+N" on `historyHiddenCountDim`.
     static var historyHiddenCountText: UIColor { .white }
+
+    /// The card for items shared from another app. Deep enough for white text
+    /// in both appearances.
+    static var sharedCardFill: UIColor {
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 20/255, green: 84/255, blue: 184/255, alpha: 1)
+                : UIColor(red: 0/255, green: 98/255, blue: 220/255, alpha: 1)
+        }
+    }
+
+    /// Text on `sharedCardFill`, and the fill of its Send button.
+    static var sharedCardText: UIColor { .white }
+
+    /// The quieter button and the symbol's background on `sharedCardFill`.
+    static var sharedCardSecondaryFill: UIColor {
+        UIColor { traits in
+            UIColor(white: 1, alpha: traits.userInterfaceStyle == .dark ? 0.16 : 0.2)
+        }
+    }
 }

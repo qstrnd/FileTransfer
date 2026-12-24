@@ -25,15 +25,34 @@ nonisolated enum LandscapeStyle: Equatable {
         }
     }
 
-    /// - Parameter size: The screen without its safe area.
-    func curtainWidth(in size: CGSize) -> CGFloat {
+    /// - Parameters:
+    ///   - size: The screen without its safe area.
+    ///   - screenWidth: The whole screen's, safe area included.
+    ///   - trailingInset: The safe area's.
+    func curtainWidth(in size: CGSize, screenWidth: CGFloat, trailingInset: CGFloat) -> CGFloat {
         switch self {
         case .wide:            min(size.width * 0.44, 560)
-        // The width it has on the largest iPhones wherever that leaves room for
-        // the peers. A closed Duo gets the least its share buttons' names need.
-        case .phone:           max(min(max(size.width * 0.44, 366), size.width * 0.56), 340)
+        case .phone:
+            // Half the screen, or a little less where three peers couldn't
+            // stand side by side next to that. Small screens can't have both:
+            // there the curtain gets what its rows need, and a closed Duo the
+            // least its share buttons' names do.
+            max(
+                min(screenWidth / 2, size.width - curtainTrailingMargin(inset: trailingInset) - Self.threePeersWidth),
+                min(366, size.width * 0.56),
+                340
+            )
         case .heroOverCurtain: max(min(size.height * 0.85, 340), size.width * 0.44)
         }
+    }
+
+    /// Three of `PeerGridFit`'s narrowest columns, with the grid's side insets.
+    private static let threePeersWidth = 3 * PeerGridFit.minColumnWidth + 2 * PeerGridFit.sideInset
+
+    /// Between the curtain and the safe area's trailing edge. On a phone the
+    /// inset beside the camera is a margin already, so none is added to it.
+    func curtainTrailingMargin(inset: CGFloat) -> CGFloat {
+        self == .phone && inset >= 16 ? 0 : 16
     }
 
     /// Just enough to set the curtain apart from the screen's edge. The hero
