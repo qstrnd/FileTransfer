@@ -87,6 +87,36 @@ struct BrowserAccessRulesTests {
         #expect(BrowserDescription(userAgent: userAgent) == BrowserDescription(browser: browser, system: system))
     }
 
+    @Test func aMacWithATouchScreenIsAnIPad() {
+        let agent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15"
+        #expect(BrowserDescription(userAgent: agent, hasTouch: true).system == "iPad")
+        #expect(BrowserDescription(userAgent: "Windows NT 10.0", hasTouch: true).system == "Windows")
+    }
+
+    // MARK: - The name a visitor starts with
+
+    @Test(arguments: [
+        ("Annas-iPhone.fritz.box", "Annas iPhone"),
+        ("Galaxy-S24.lan", "Galaxy S24"),
+        ("MacBook-Pro-2.local.", "MacBook Pro 2"),
+        ("DESKTOP-4F7K2A1.home", "DESKTOP-4F7K2A1"),
+        ("a-name-that-goes-on-and-on-and-on", "a name that goes on and"),
+        ("192-168-1-5.lan", nil), ("ip-10-0-0-5.internal", nil), ("dhcp-24.lan", nil), ("192.168.1.5", nil),
+        ("a4b1c2d3e4f5.lan", nil), ("android-3f2a9c41d8e0b7aa", nil), ("android.lan", nil),
+        ("9f3c2a10-1b2c-4d5e-8f90-123456789abc.local", nil),
+        ("localhost", nil), ("xn--mller-kva.lan", nil), ("", nil), ("...", nil),
+    ] as [(String, String?)])
+    func networkName(_ raw: String, _ expected: String?) {
+        #expect(VisitorName.readable(raw) == expected)
+    }
+
+    @Test func withoutANetworkNameTheKindOfDeviceIsProposed() {
+        #expect(VisitorName.proposed(networkName: nil, browser: .init(browser: "Chrome", system: "Windows")) == "Windows PC")
+        #expect(VisitorName.proposed(networkName: "10-0-0-5.lan", browser: .init(browser: "Safari", system: "iPhone")) == "iPhone")
+        #expect(VisitorName.proposed(networkName: "Annas-iPhone.lan", browser: .init(browser: "Safari", system: "iPhone")) == "Annas iPhone")
+        #expect(VisitorName.proposed(networkName: nil, browser: .init(browser: nil, system: nil)) == nil)
+    }
+
     // MARK: - What the page shows
 
     private let joined = Date(timeIntervalSince1970: 10_000)

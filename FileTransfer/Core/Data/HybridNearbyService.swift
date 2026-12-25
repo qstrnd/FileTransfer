@@ -1,25 +1,21 @@
 import Foundation
 import OSLog
 
-/// Facade over the app's two nearby transports.
+/// Two ways to reach a nearby device behind one `NearbySessionService`.
 ///
-/// MultipeerConnectivity remains the control plane — discovery, invitations,
-/// text/contact/ping payloads — and the fallback data plane. Bulk payloads
-/// (media, files) are routed over a direct local-network HTTP connection to
-/// the peer's `HTTPFileTransferServer` when one is reachable, falling back to
-/// MPC otherwise (see `TransportPolicy`).
-///
-/// Externally this class is just a `NearbySessionService`: `AppCoordinator`
-/// swaps it in for `MultipeerNearbyService` and nothing else in the app can
-/// tell which transport carried a given item — received items surface through
-/// the same delegate callbacks, and sends return the same `[Progress]`.
+/// The connection to the device (`NetworkNearbyService`) finds it and carries
+/// requests, texts and pings. Photos and files are uploaded to the device's own
+/// HTTPS server when it can be reached, because the system can continue an
+/// upload while the app is in the background; otherwise they go over the
+/// connection too (see `TransportPolicy`). The rest of the app can't tell the
+/// difference.
 @MainActor
 final class HybridNearbyService: NearbySessionService {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HybridTransfer")
 
     weak var delegate: (any NearbySessionServiceDelegate)?
 
-    private let mpc: MultipeerNearbyService
+    private let direct: any PeerConnectionService
     private let server: any FileTransferServerGate
     private let endpointResolver: any PeerEndpointResolving
     private let policy: any TransportPolicy
@@ -30,7 +26,7 @@ final class HybridNearbyService: NearbySessionService {
     private let uploadAuthorizer: any UploadAuthorizing
 
     init(
-        mpc: MultipeerNearbyService = MultipeerNearbyService(),
+        direct: any PeerConnectionService = NetworkNearbyService(),
         server: any FileTransferServerGate = HTTPFileTransferServer(),
         endpointResolver: any PeerEndpointResolving = BonjourPeerEndpointResolver(),
         policy: any TransportPolicy = DefaultTransportPolicy(),
@@ -40,13 +36,13 @@ final class HybridNearbyService: NearbySessionService {
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared
     ) {
         self.uploadAuthorizer = uploadAuthorizer
-        self.mpc = mpc
+        self.direct = direct
         self.server = server
         self.endpointResolver = endpointResolver
         self.policy = policy
         self.activityGate = activityGate
         // Mini composition root for the transfer stack: the coordinator needs
-        // the same MPC instance (for transferID-preserving fallback), the
+        // the same connection (for transferID-preserving fallback), the
         // same resolver (for endpoint refresh between retries), and the same
         // activity gate (so send + receive activities share one controller).
         // The upload client is the shared background-session instance so cold
@@ -54,10 +50,10 @@ final class HybridNearbyService: NearbySessionService {
         self.httpSender = httpSender ?? HTTPTransferSendCoordinator(
             uploadGate: BackgroundURLSessionUploadClient.shared,
             endpointResolver: endpointResolver,
-            mpcFallback: mpc,
+            directFallback: direct,
             activityGate: activityGate
         )
-        mpc.delegate = self
+        direct.delegate = self
         server.delegate = self
         self.httpSender.onIdle = { [weak self] in
             self?.transferStackActivityChanged()
@@ -70,7 +66,7 @@ final class HybridNearbyService: NearbySessionService {
     /// ends in success when the count reaches the expected total. Keyed
     /// member format: media "<index>" (logical items; LP videos excluded),
     /// files "<index>". Mixed-transport batches merge naturally because the
-    /// MPC fallback preserves the transferID.
+    /// fallback preserves the transferID.
     private var receiveTallies: [String: (received: Set<Int>, total: Int)] = [:]
 
     private func trackReceiveStart(transferID: String, totalCount: Int, peer: Peer) {
@@ -101,11 +97,11 @@ final class HybridNearbyService: NearbySessionService {
         }
     }
 
-    // MARK: - NearbySessionService (control plane — always MPC)
+    // MARK: - NearbySessionService (over the connection)
 
     func start(displayName: String, deviceID: UUID) {
         stopDeferred = false
-        mpc.start(displayName: displayName, deviceID: deviceID)
+        direct.start(displayName: displayName, deviceID: deviceID)
         if TransferFeatureFlags.httpDataPlane {
             server.start(deviceID: deviceID, displayName: displayName)
             endpointResolver.start()
@@ -123,25 +119,25 @@ final class HybridNearbyService: NearbySessionService {
     ///
     /// The view model calls stop() on every backgrounding. With background
     /// continuation enabled and a transfer running (outgoing batches or
-    /// inbound receptions), tearing MPC down here is what made the peer see
+    /// inbound receptions), tearing the connection down here is what made the peer see
     /// us as "disconnected" the instant we backgrounded, mid-transfer. So
-    /// instead the whole teardown is deferred: MPC and the endpoint resolver
+    /// instead the whole teardown is deferred: the connection and the endpoint resolver
     /// stay up (pongs keep flowing and upload retries can re-resolve while
     /// the process lives), the server drains, and a background task keeps the
     /// process alive as long as iOS allows. The deferred stop completes when
     /// the transfer stack goes idle — or is cancelled by the next start().
     /// Uploads themselves are never cancelled; they continue in nsurlsessiond
     /// even after the process suspends.
-    func refreshDiscovery() { mpc.refreshDiscovery() }
+    func refreshDiscovery() { direct.refreshDiscovery() }
 
-    var isReceiving: Bool { server.activeReceptionCount > 0 || mpc.isReceiving }
+    var isReceiving: Bool { server.activeReceptionCount > 0 || direct.isReceiving }
 
     func stop() {
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.activeReceptionCount > 0)
         guard transfersActive else {
             stopDeferred = false
-            mpc.stop()
+            direct.stop()
             endpointResolver.stop()
             server.stop()
             backgroundKeeper.hasActiveWork = false
@@ -168,23 +164,23 @@ final class HybridNearbyService: NearbySessionService {
         if stopDeferred && !busy {
             Self.log.info("deferred stop completing — transfer stack idle")
             stopDeferred = false
-            mpc.stop()
+            direct.stop()
             endpointResolver.stop()
             server.stop()
         }
     }
 
-    func connect(to peer: Peer, isReconnect: Bool) { mpc.connect(to: peer, isReconnect: isReconnect) }
-    func cancelConnection(to peer: Peer)           { mpc.cancelConnection(to: peer) }
-    func disconnect(from peer: Peer)               { mpc.disconnect(from: peer) }
-    func send(text: String, to peer: Peer)         { mpc.send(text: text, to: peer) }
-    func sendContact(data: Data, to peer: Peer)    { mpc.sendContact(data: data, to: peer) }
-    func sendPing(to peer: Peer)                   { mpc.sendPing(to: peer) }
-    func sendPong(to peer: Peer)                   { mpc.sendPong(to: peer) }
-    func acceptInvitation(from peer: Peer)         { mpc.acceptInvitation(from: peer) }
-    func declineInvitation(from peer: Peer)        { mpc.declineInvitation(from: peer) }
+    func connect(to peer: Peer, isReconnect: Bool) { direct.connect(to: peer, isReconnect: isReconnect) }
+    func cancelConnection(to peer: Peer)           { direct.cancelConnection(to: peer) }
+    func disconnect(from peer: Peer)               { direct.disconnect(from: peer) }
+    func send(text: String, to peer: Peer)         { direct.send(text: text, to: peer) }
+    func sendContact(data: Data, to peer: Peer)    { direct.sendContact(data: data, to: peer) }
+    func sendPing(to peer: Peer)                   { direct.sendPing(to: peer) }
+    func sendPong(to peer: Peer)                   { direct.sendPong(to: peer) }
+    func acceptInvitation(from peer: Peer)         { direct.acceptInvitation(from: peer) }
+    func declineInvitation(from peer: Peer)        { direct.declineInvitation(from: peer) }
 
-    // MARK: - Data plane (media/files — HTTP with MPC fallback)
+    // MARK: - Data plane (media/files — HTTPS, or the connection)
 
     @discardableResult
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
@@ -192,8 +188,8 @@ final class HybridNearbyService: NearbySessionService {
         switch dataTransport(for: .media, to: peer, files: files.map(\.url)) {
         case .http(let endpoint):
             return httpSender.sendMedia(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
-        case .multipeer:
-            return mpc.sendMedia(files, to: peer, onItemCompleted: onItemCompleted)
+        case .direct:
+            return direct.sendMedia(files, to: peer, onItemCompleted: onItemCompleted)
         }
     }
 
@@ -203,17 +199,17 @@ final class HybridNearbyService: NearbySessionService {
         switch dataTransport(for: .file, to: peer, files: files.map(\.url)) {
         case .http(let endpoint):
             return httpSender.sendFiles(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
-        case .multipeer:
-            return mpc.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
+        case .direct:
+            return direct.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
         }
     }
 
     private func dataTransport(for payload: TransferPayloadKind, to peer: Peer, files: [URL]) -> TransferTransport {
-        guard TransferFeatureFlags.httpDataPlane else { return .multipeer }
-        // HTTP needs the upload token the peer sent over Multipeer; without one
+        guard TransferFeatureFlags.httpDataPlane else { return .direct }
+        // HTTP needs the upload token the peer sent over the connection; without one
         // (older peer, or it hasn't arrived yet) the receiver would refuse.
-        guard let deviceID = peer.deviceID, uploadAuthorizer.outboundToken(for: deviceID) != nil else {
-            return .multipeer
+        guard let deviceID = peer.deviceID, uploadAuthorizer.outboundPass(for: deviceID) != nil else {
+            return .direct
         }
         let endpoint = endpointResolver.cachedEndpoint(for: deviceID)
         let totalBytes = files.reduce(Int64(0)) { sum, url in
@@ -226,7 +222,7 @@ final class HybridNearbyService: NearbySessionService {
     }
 }
 
-// MARK: - NearbySessionServiceDelegate (verbatim forwarding from MPC)
+// MARK: - NearbySessionServiceDelegate (forwarded from the connection)
 
 extension HybridNearbyService: NearbySessionServiceDelegate {
     func didDiscover(peer: Peer)                  { delegate?.didDiscover(peer: peer) }
@@ -236,6 +232,7 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     func didReceiveInvitation(from peer: Peer)    { delegate?.didReceiveInvitation(from: peer) }
     func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
     func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }
+    func didFindDifferentKey(for peer: Peer)      { delegate?.didFindDifferentKey(for: peer) }
     func didReceive(message: TransferMessage)     { delegate?.didReceive(message: message) }
     func didReceiveContact(data: Data, from peer: Peer) { delegate?.didReceiveContact(data: data, from: peer) }
     func didReceivePing(from peer: Peer)          { delegate?.didReceivePing(from: peer) }
@@ -246,6 +243,10 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
             activityGate?.endActivity(key: transferID, outcome: .failure)
         }
         delegate?.didAbandonTransfer(transferID: transferID, from: peer)
+    }
+
+    func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {
+        httpSender.peerReceived(bytes, ofItem: itemKey, from: peer)
     }
 
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
@@ -290,15 +291,15 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
 // MARK: - FileTransferServerDelegate (HTTP receptions → same delegate callbacks)
 
 extension HybridNearbyService: FileTransferServerDelegate {
-    // HTTP receptions funnel through the same forwarding methods the MPC
+    // HTTP receptions funnel through the same forwarding methods the
     // delegate path uses, so delegate fan-out and Live Activity accounting
     // live in exactly one place per event.
 
     func serverDidStartReceiving(item: IncomingTransferItemInfo, from peer: Peer) {
         switch item.payload {
         case .media:
-            // Match the MPC path's behavior: LP companion videos never announce
-            // a transfer start (MultipeerNearbyService skips .livePhotoVideo).
+            // Like the direct path: LP companion videos never announce
+            // a transfer start.
             guard item.kind != .livePhotoVideo else { return }
             didStartReceivingMedia(transferID: item.transferID, totalCount: item.total, from: peer)
         case .file:
@@ -319,6 +320,10 @@ extension HybridNearbyService: FileTransferServerDelegate {
                 at: url, name: item.fileName ?? "file", from: peer
             )
         }
+    }
+
+    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, from peer: Peer) {
+        direct.reportReceived(bytes, ofItem: item.itemKey, to: peer)
     }
 
     func serverReceptionActivityChanged(activeCount: Int) {

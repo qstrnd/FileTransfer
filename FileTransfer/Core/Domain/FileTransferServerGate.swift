@@ -1,8 +1,7 @@
 import Foundation
 
-/// Metadata for one incoming HTTP-delivered transfer item, decoded from
-/// request headers. Mirrors what `MediaTransferResource`/`FileTransferResource`
-/// carry in MPC resource names so both transports feed the same delegate flow.
+/// Metadata for one incoming transfer item, decoded from
+/// request headers, or from the header of a file sent over the connection.
 nonisolated struct IncomingTransferItemInfo: Sendable, Equatable {
     enum Payload: String, Sendable { case media, file }
 
@@ -17,6 +16,9 @@ nonisolated struct IncomingTransferItemInfo: Sendable, Equatable {
     let fileName: String?
     /// Lowercase extension without dot; used to name the received temp file.
     let fileExtension: String
+
+    /// Names the item on both devices.
+    var itemKey: String { "\(transferID)/\(index)/\(kind.rawValue)" }
 }
 
 /// Receiving side of the HTTP data plane: a local server peers upload to.
@@ -40,6 +42,8 @@ protocol FileTransferServerDelegate: AnyObject {
     func serverDidStartReceiving(item: IncomingTransferItemInfo, from peer: Peer)
     /// Item fully received and checksum-verified, stored at `url`.
     func serverDidReceive(item: IncomingTransferItemInfo, at url: URL, from peer: Peer)
+    /// `bytes` of the item have arrived so far. Sent a few times a second.
+    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, from peer: Peer)
     /// In-flight reception count changed (drives background task lifetime).
     func serverReceptionActivityChanged(activeCount: Int)
 }

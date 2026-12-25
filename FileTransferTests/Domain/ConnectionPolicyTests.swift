@@ -24,27 +24,36 @@ struct ConnectionPolicyTests {
         #expect(ConnectionPolicy.canInitiate(from: .connected) == false)
     }
 
-    // MARK: - isKnown
+    // MARK: - Known devices
 
-    @Test func isKnown_returnsFalse_whenNoPeerDeviceID() {
-        let peer = Peer(displayName: "🐟 Fish", deviceID: nil)
+    private let id = UUID()
+    private func history(key: String?) -> InMemoryConnectionHistoryStore {
         let history = InMemoryConnectionHistoryStore()
-        #expect(ConnectionPolicy.isKnown(peer, history: history) == false)
+        history.record(ConnectionRecord(deviceID: id, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: key))
+        return history
+    }
+    private func fish(key: String?) -> Peer { Peer(displayName: "🐟 Fish", deviceID: id, keyFingerprint: key) }
+
+    @Test func isKnown_needsTheSameKey() {
+        #expect(ConnectionPolicy.isKnown(fish(key: "a"), history: history(key: "a")))
+        #expect(!ConnectionPolicy.isKnown(fish(key: "b"), history: history(key: "a")))
+        #expect(!ConnectionPolicy.isKnown(fish(key: nil), history: history(key: "a")))
     }
 
-    @Test func isKnown_returnsFalse_whenNotInHistory() {
-        let peer = Peer(displayName: "🐟 Fish", deviceID: UUID())
-        let history = InMemoryConnectionHistoryStore()
-        #expect(ConnectionPolicy.isKnown(peer, history: history) == false)
+    @Test func isKnown_isFalseForADeviceAcceptedBeforeKeysExisted() {
+        #expect(!ConnectionPolicy.isKnown(fish(key: "a"), history: history(key: nil)))
+        #expect(!ConnectionPolicy.isKnown(fish(key: nil), history: history(key: nil)))
+        #expect(!ConnectionPolicy.canReconnect(to: fish(key: nil), history: history(key: nil)))
     }
 
-    @Test func isKnown_returnsTrue_whenInHistory() {
-        let id = UUID()
-        let peer = Peer(displayName: "🐟 Fish", deviceID: id)
-        let history = InMemoryConnectionHistoryStore()
-        history.record(ConnectionRecord(deviceID: id, displayName: peer.displayName, lastConnected: .now))
-        #expect(ConnectionPolicy.isKnown(peer, history: history) == true)
+    @Test func isKnown_isFalseForAStrangerOrANameAlone() {
+        let stranger = Peer(displayName: "🐟 Fish", deviceID: UUID(), keyFingerprint: "a")
+        #expect(!ConnectionPolicy.isKnown(stranger, history: history(key: "a")))
+        #expect(!ConnectionPolicy.isKnown(Peer(displayName: "🐟 Fish", keyFingerprint: "a"), history: history(key: "a")))
+    }
+
+    @Test func canReconnect_onceAKeyIsSaved() {
+        #expect(ConnectionPolicy.canReconnect(to: fish(key: nil), history: history(key: "a")))
+        #expect(!ConnectionPolicy.canReconnect(to: Peer(displayName: "🐟 Fish"), history: history(key: "a")))
     }
 }
-
-// InMemoryConnectionHistoryStore lives in Core/Data/ and is available via @testable import.

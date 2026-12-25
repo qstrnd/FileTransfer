@@ -24,7 +24,8 @@ nonisolated struct BrowserDescription: Equatable, Sendable {
         self.system = system
     }
 
-    init(userAgent: String) {
+    /// An iPad's browser claims to be a Mac's; only its touch screen gives it away.
+    init(userAgent: String, hasTouch: Bool = false) {
         // Order matters: Edge, Opera and Samsung Internet also say "Chrome",
         // and nearly everything says "Safari".
         let browsers = [
@@ -37,6 +38,7 @@ nonisolated struct BrowserDescription: Equatable, Sendable {
             ("Windows", "Windows"), ("CrOS", "ChromeOS"), ("Macintosh", "Mac"), ("Linux", "Linux"),
         ]
         browser = browsers.first { userAgent.contains($0.0) }?.1
-        system = systems.first { userAgent.contains($0.0) }?.1
+        let claimed = systems.first { userAgent.contains($0.0) }?.1
+        system = claimed == "Mac" && hasTouch ? "iPad" : claimed
     }
 }

@@ -25,9 +25,9 @@ Steps:
    - `HTTPTransfer`: batches, retries, fallback, "cancelling …".
    - `UploadClient`: each upload starting and finishing.
    - `HybridTransfer`: "stop deferred", "deferred stop completing".
-   - `MPC`: "abandonTransfer".
+   - `Nearby`: finding, connecting and the direct file path.
 
-Send over HTTP, the normal path, by connecting the devices first and waiting a few seconds before sending. The upload token travels over Multipeer, and until it arrives sends use Multipeer instead. The log line `route … → http` confirms HTTP.
+Send over HTTPS, the normal path, by connecting the devices first and waiting a few seconds before sending. The upload token travels over the connection, and until it arrives files go over the connection too. The log line `route … → http` confirms HTTP.
 
 ## 1. Sender goes to the background
 

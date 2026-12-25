@@ -2,23 +2,25 @@ import Foundation
 
 struct Peer: Sendable, Identifiable, Hashable, Codable {
     let displayName: String
-    /// Stable UUID advertised by the remote device via MPC discoveryInfo.
-    /// `nil` when connecting to a legacy peer that doesn't include one.
+    /// The device's stable ID. Nil for a device known only by name, such as
+    /// one in an old history record.
     let deviceID: UUID?
+    /// Fingerprint of the key this device proved it holds (on a connection),
+    /// or must prove (when connecting to a known one). Nil when only discovered:
+    /// the ID anyone can announce, the key nobody else has.
+    let keyFingerprint: String?
 
-    nonisolated var id: String { displayName }
+    /// Two devices can share a name, and one device can change its name, so
+    /// the device ID decides. The name stands in when there is no ID.
+    nonisolated var id: String { deviceID?.uuidString ?? displayName }
 
-    // Equality and hashing are keyed on displayName only, consistent with `id`.
-    // This ensures that Peer(displayName: X, deviceID: nil) — produced by the
-    // advertiser callback before the browser fires foundPeer — and
-    // Peer(displayName: X, deviceID: someUUID) — produced after foundPeer — are
-    // treated as the same peer for peerStates dictionary lookups.
-    nonisolated static func == (lhs: Peer, rhs: Peer) -> Bool { lhs.displayName == rhs.displayName }
-    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(displayName) }
+    nonisolated static func == (lhs: Peer, rhs: Peer) -> Bool { lhs.id == rhs.id }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    nonisolated init(displayName: String, deviceID: UUID? = nil) {
+    nonisolated init(displayName: String, deviceID: UUID? = nil, keyFingerprint: String? = nil) {
         self.displayName = displayName
         self.deviceID = deviceID
+        self.keyFingerprint = keyFingerprint
     }
 }
 

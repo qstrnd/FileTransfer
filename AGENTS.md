@@ -163,7 +163,7 @@ Features/Search/UseCases/SomeUseCase.swift
 **Gate ownership.** A gate lives in the Domain folder of the layer that consumes it. Feature-specific gates belong in `Features/<Name>/Domain/`, **not** `Core/Domain/`. Promote to `Core/Domain/` only when two or more features genuinely consume the same gate.
 
 **When to create a gate:**
-- A use case or ViewModel needs something requiring a framework import (Photos, AVFoundation, MultipeerConnectivity, SwiftData).
+- A use case or ViewModel needs something requiring a framework import (Photos, AVFoundation, Network, SwiftData).
 - A behaviour must be mockable for tests.
 - The same capability could plausibly have more than one implementation.
 

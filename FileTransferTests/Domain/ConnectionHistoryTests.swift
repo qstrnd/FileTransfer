@@ -134,4 +134,19 @@ struct LastRecipientHistoryTests {
         #expect(store.hasConnected(to: id))
         #expect(store.allRecords().first?.lastSent == nil)
     }
+
+    @Test func sendingKeepsTheKey_andForgettingDropsOnlyTheKey() {
+        let store = InMemoryConnectionHistoryStore(), id = UUID()
+        store.record(peer: Peer(displayName: "🦊 Fox", deviceID: id, keyFingerprint: "a"))
+        store.recordSend(to: [Peer(displayName: "🦊 Fox", deviceID: id)])
+        #expect(store.keyFingerprint(for: id) == "a")
+        store.forgetKey(of: id)
+        #expect(store.keyFingerprint(for: id) == nil && store.hasConnected(to: id))
+    }
+
+    @Test func recordsFromBeforeKeysStillLoad() throws {
+        let json = #"[{"deviceID":"5CE2A210-0000-4000-8000-000000000001","displayName":"🦊 Fox","lastConnected":0}]"#
+        let records = try JSONDecoder().decode([ConnectionRecord].self, from: Data(json.utf8))
+        #expect(records.first?.keyFingerprint == nil && records.first?.displayName == "🦊 Fox")
+    }
 }

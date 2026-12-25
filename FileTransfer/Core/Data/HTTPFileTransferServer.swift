@@ -9,7 +9,7 @@ import OSLog
 /// `_ftdata._tcp` with the device's stable UUID as the service instance name
 /// (and in the TXT record), which is what `BonjourPeerEndpointResolver` on the
 /// sending side matches against. Advertises only between `start()`/`stop()`,
-/// mirroring the MPC advertiser lifecycle.
+/// like the connection's own listener.
 @MainActor
 final class HTTPFileTransferServer: FileTransferServerGate {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HTTPServer")
@@ -19,15 +19,31 @@ final class HTTPFileTransferServer: FileTransferServerGate {
 
     private var listener: NWListener?
     private(set) var activeReceptionCount = 0
+    /// Nil until the server listens.
+    var port: UInt16? { listener?.port?.rawValue }
 
     // Handlers are registered/removed on the main actor; each handler's own
     // state lives on its connection queue.
     private var handlerRefs: [ObjectIdentifier: HTTPConnectionHandler] = [:]
     private let ledger = TransferReceptionLedger()
     private let authorizer: any UploadAuthorizing
+    private let certificate: DeviceCertificate
 
-    init(authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared) {
+    init(authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: DeviceCertificate = .device) {
+        self.certificate = certificate
         self.authorizer = authorizer
+    }
+
+    /// HTTPS with the key this device also proves on its connections, which is
+    /// how a sender knows it's uploading to the right one. Who may upload is
+    /// decided by the token.
+    nonisolated static func parameters(_ certificate: DeviceCertificate) -> NWParameters {
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sec_identity_create(certificate.identity)!)
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
+        let parameters = NWParameters(tls: tls)
+        parameters.allowLocalEndpointReuse = true
+        return parameters
     }
 
     // MARK: - FileTransferServerGate
@@ -35,8 +51,7 @@ final class HTTPFileTransferServer: FileTransferServerGate {
     func start(deviceID: UUID, displayName: String) {
         guard listener == nil else { return }
 
-        let parameters = NWParameters.tcp
-        parameters.allowLocalEndpointReuse = true
+        let parameters = Self.parameters(certificate)
         guard let listener = try? NWListener(using: parameters) else {
             Self.log.error("failed to create NWListener")
             return
@@ -111,6 +126,12 @@ final class HTTPFileTransferServer: FileTransferServerGate {
                     self?.handlerBodyStarted(started, item: item, sender: sender, firstOfTransfer: firstOfTransfer)
                 }
             },
+            onProgress: { [weak self] item, sender, bytes in
+                Task { @MainActor [weak self] in
+                    self?.delegate?.serverIsReceiving(
+                        item: item, bytes: bytes, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+                }
+            },
             onFinish: { [weak self] finished, outcome in
                 Task { @MainActor [weak self] in
                     self?.handlerFinished(finished, outcome: outcome)
@@ -136,8 +157,7 @@ final class HTTPFileTransferServer: FileTransferServerGate {
         guard handlerRefs[id] != nil, bodyStartedIDs.insert(id).inserted else { return }
         setActiveReceptions(activeReceptionCount + 1)
         // Announced at body start — not delivery — so a single large file
-        // shows up as an in-progress transfer from its first byte, matching
-        // MPC's resource-start semantics.
+        // shows up as an in-progress transfer from its first byte.
         if firstOfTransfer {
             let peer = Peer(displayName: sender.displayName, deviceID: sender.deviceID)
             delegate?.serverDidStartReceiving(item: item, from: peer)

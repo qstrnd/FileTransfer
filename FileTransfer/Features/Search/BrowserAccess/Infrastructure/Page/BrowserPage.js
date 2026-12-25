@@ -107,7 +107,7 @@ const post = (path, body) => request(path, { method: "POST", body: JSON.stringif
 const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 async function join(secret) {
-  const answer = await post("/api/join", secret);
+  const answer = await post("/api/join", { ...secret, touch: navigator.maxTouchPoints > 1 });
   if (answer.ok) return null;
   return answer.json().catch(() => ({ error: "code" }));
 }

@@ -13,9 +13,11 @@ nonisolated struct PeerEndpoint: Sendable, Equatable {
             let escapedZone = host.replacingOccurrences(of: "%", with: "%25")
             urlHost = "[\(escapedZone)]"
         } else {
-            urlHost = host
+            // An IPv4 address can come with a zone too, which a URL can't carry
+            // and the address doesn't need.
+            urlHost = String(host.prefix { $0 != "%" })
         }
-        return URL(string: "http://\(urlHost):\(port)")
+        return URL(string: "https://\(urlHost):\(port)")
     }
 }
 
@@ -27,5 +29,6 @@ nonisolated enum TransferPayloadKind: Sendable {
 /// The route chosen for a payload.
 nonisolated enum TransferTransport: Sendable, Equatable {
     case http(PeerEndpoint)
-    case multipeer
+    /// Over the connection to the peer itself.
+    case direct
 }
