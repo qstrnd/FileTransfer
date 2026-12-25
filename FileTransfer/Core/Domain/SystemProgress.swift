@@ -24,5 +24,16 @@ nonisolated struct SystemProgress {
         progress.completedUnitCount = min(Self.units - 1, Int64(share * Double(Self.units)))
     }
 
+    /// "42% · 2.5 GB / 6 GB". The system's display has a bar, but no numbers.
+    /// Nil when nothing is on the way.
+    static func text(done: Int64, of total: Int64, locale: Locale = .current) -> String? {
+        guard total > 0 else { return nil }
+        let done = min(max(0, done), total)
+        // Rounded down: 100% only when everything is there.
+        let percent = (done * 100 / total).formatted(.percent.locale(locale))
+        let size = ByteCountFormatStyle(style: .file, locale: locale)
+        return "\(percent) · \(size.format(done)) / \(size.format(total))"
+    }
+
     func finish() { progress.completedUnitCount = Self.units }
 }
