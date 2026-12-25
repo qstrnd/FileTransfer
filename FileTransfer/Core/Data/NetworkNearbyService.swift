@@ -37,7 +37,9 @@ final class NetworkNearbyService: NearbySessionService {
     /// no longer here, and nothing it does is reported.
     private var links: [Peer.ID: PeerLink] = [:]
     private var strangers = 0
-    private var filesArriving = 0
+    private var filesArriving = 0 { didSet { updateScreen() } }
+    private var filesLeaving = 0 { didSet { updateScreen() } }
+    private let keepScreenOn: @MainActor (Bool) -> Void
 
     /// A device found by Bonjour. One can be listed twice for a while: its
     /// previous launch, and the current one.
@@ -55,8 +57,10 @@ final class NetworkNearbyService: NearbySessionService {
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
         usesBonjour: Bool = true,
         // Longer than the prompt on the other device, so that one runs out first.
-        requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2)
+        requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
+        keepScreenOn: @escaping @MainActor (Bool) -> Void = { ScreenAwakeKeeper.shared.keepAwake($0, for: .connection) }
     ) {
+        self.keepScreenOn = keepScreenOn
         self.certificate = certificate
         self.uploadAuthorizer = uploadAuthorizer
         self.usesBonjour = usesBonjour
@@ -452,6 +456,9 @@ final class NetworkNearbyService: NearbySessionService {
 
     var isReceiving: Bool { filesArriving > 0 }
 
+    /// These files stop when the app is suspended, which a locked screen does.
+    private func updateScreen() { keepScreenOn(filesArriving + filesLeaving > 0) }
+
     private func receive(_ header: PeerFileHeader, on stream: PeerChannel.Stream, from link: PeerLink) async throws {
         guard let item = header.item else {
             Self.log.warning("file refused — bad header")
@@ -554,7 +561,9 @@ extension NetworkNearbyService: DirectBatchSending {
         return files.map { file in
             let bytes = (try? FileManager.default.attributesOfItem(atPath: file.url.path)[.size] as? Int64) ?? nil
             let progress = Progress(totalUnitCount: max(1, bytes ?? 0))
+            filesLeaving += 1
             let task = Task { [weak self] in
+                defer { self?.filesLeaving -= 1 }
                 let result: Result<Void, TransferSendError>
                 do {
                     guard let bytes else { throw CocoaError(.fileNoSuchFile) }

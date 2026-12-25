@@ -4,7 +4,7 @@ import UIKit
 /// device suspends it.
 @MainActor
 final class ScreenAwakeKeeper {
-    enum Reason { case transfer, browserPage }
+    enum Reason { case transfer, connection, browserPage }
 
     static let shared = ScreenAwakeKeeper()
 
