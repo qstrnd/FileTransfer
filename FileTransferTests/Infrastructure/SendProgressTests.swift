@@ -55,7 +55,9 @@ struct SendProgressTests {
             peer = Peer(displayName: name, deviceID: UUID())
             let certificate = DeviceCertificate(key: P256.Signing.PrivateKey())!
             direct = NetworkNearbyService(certificate: certificate, uploadAuthorizer: tokens, usesBonjour: false)
-            server = HTTPFileTransferServer(authorizer: tokens, certificate: certificate)
+            server = HTTPFileTransferServer(
+                authorizer: tokens, certificate: certificate,
+                store: PartialTransferStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
             sender = ListeningSender(HTTPTransferSendCoordinator(
                 uploadGate: BackgroundURLSessionUploadClient(configuration: .ephemeral),
                 endpointResolver: resolver, directFallback: direct, authorizer: tokens))

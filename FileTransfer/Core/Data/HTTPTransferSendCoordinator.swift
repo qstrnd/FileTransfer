@@ -51,9 +51,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         retryPolicy: TransferRetryPolicy = TransferRetryPolicy(),
         activityGate: (any TransferActivityGate)? = nil,
         authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
-        store: (any UnfinishedSendGate)? = nil
+        store: (any UnfinishedSendGate)? = nil,
+        checkEvery: Duration = .seconds(5)
     ) {
         self.store = store
+        self.checkEvery = checkEvery
         self.authorizer = authorizer
         self.uploadGate = uploadGate
         self.endpointResolver = endpointResolver
@@ -539,10 +541,13 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     }
 
     private var isWatching = false
-    private static let checkEvery: Duration = .seconds(5)
+    private let checkEvery: Duration
     /// A minute. Counted in checks, not on the clock: time the app was suspended
     /// says nothing about the upload.
     private static let quietChecksAllowed = 12
+    /// When the connection to the peer is over as well, it's most likely gone.
+    /// In the background that connection ends anyway, while uploads go on.
+    private static let quietChecksAllowedAlone = 1
 
     /// The system keeps trying an upload that stands still without telling, so
     /// this looks for itself.
@@ -551,7 +556,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         isWatching = true
         Task { [weak self] in
             while let self, !self.isIdle {
-                try? await Task.sleep(for: Self.checkEvery)
+                try? await Task.sleep(for: self.checkEvery)
                 for batch in self.batches.values where batch.isActive && !batch.fellBackToDirect { self.checkForStandstill(batch) }
             }
             self?.isWatching = false
@@ -560,10 +565,15 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     private func checkForStandstill(_ batch: Batch) {
         batch.quietChecks += 1
-        guard batch.quietChecks > Self.quietChecksAllowed else { return }
+        let isAlone = store != nil && livePass(of: batch) == nil && !isInBackground
+        guard batch.quietChecks > (isAlone ? Self.quietChecksAllowedAlone : Self.quietChecksAllowed) else { return }
         batch.quietChecks = 0
         for item in batch.items.values {
             guard case .uploading(let attempt) = item.state, !item.running.isEmpty else { continue }
+            guard !isAlone else {
+                pause(item, in: batch)
+                continue
+            }
             Self.log.warning("\(item.itemKey, privacy: .public) stands still — starting over from where it is")
             handleFailedAttempt(item, in: batch, outcome: .transport("stands still"), attempt: attempt)
         }
