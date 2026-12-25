@@ -41,14 +41,7 @@ extension TransferCurtainViewController {
             guard let self, let record = recordsByID[id] else { return }
             cell.configure(with: record, gate: thumbnailGate ?? HistoryThumbnailService())
             attachMoreMenu(to: cell.overflowButton, for: record)
-            cell.onItemTap = { [weak self] index in
-                guard let self else { return }
-                currentPreviewURLs = record.attachmentURLs
-                let ql = QLPreviewController()
-                ql.dataSource = self
-                ql.currentPreviewItemIndex = index
-                present(ql, animated: true)
-            }
+            cell.onItemTap = { [weak self] index in self?.openViewer(for: record, at: index) }
         }
 
         // Section header registration
@@ -187,11 +180,9 @@ extension TransferCurtainViewController {
             }
             completion([action])
         }
-        // QuickLook shows all items with a tappable grid/list and swipe navigation
-        // when there's more than one; a single item just opens directly.
         let viewTitle = urls.count > 1 ? String(localized: "View All Items") : String(localized: "View")
         let view = UIAction(title: viewTitle, image: UIImage(systemName: "eye")) { [weak self] _ in
-            self?.previewAll(urls)
+            self?.openViewer(for: record, showsGrid: urls.count > 1)
         }
         button.menu = UIMenu(children: [share, send, view])
         button.showsMenuAsPrimaryAction = true
@@ -206,12 +197,36 @@ extension TransferCurtainViewController {
         present(activity, animated: true)
     }
 
-    private func previewAll(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
+    // MARK: - Viewer
+
+    func openViewer(for record: TransferRecord, at index: Int = 0, showsGrid: Bool = false) {
+        let urls = record.attachmentURLs
+        guard urls.indices.contains(index), presentedViewController == nil else { return }
+        #if targetEnvironment(macCatalyst)
+        // On the Mac, Quick Look shows only a still picture inside another
+        // screen. Its own window has every item in reach.
         currentPreviewURLs = urls
-        let ql = QLPreviewController()
-        ql.dataSource = self
-        present(ql, animated: true)
+        let preview = QLPreviewController()
+        preview.dataSource = self
+        preview.currentPreviewItemIndex = index
+        present(preview, animated: true)
+        #else
+        let tapped = dataSource?.indexPath(for: record.id).flatMap(collectionView.cellForItem) as? HistoryMosaicCell
+        let viewer = HistoryViewerController(
+            urls: urls, index: index, firstImage: tapped?.image(for: index), showsGrid: showsGrid,
+            gate: thumbnailGate ?? HistoryThumbnailService(),
+            saving: mediaSavingGate, showsLivePreview: showsLivePreviews
+        )
+        let screen = UINavigationController(rootViewController: viewer)
+        screen.modalPresentationStyle = .fullScreen
+        // Grows out of the item's tile, and back into the tile of the last one seen.
+        screen.preferredTransition = .zoom { [weak self, weak viewer] _ in
+            guard let self, let path = dataSource?.indexPath(for: record.id),
+                  let cell = collectionView.cellForItem(at: path) as? HistoryMosaicCell else { return nil }
+            return cell.tileView(for: viewer?.index ?? index)
+        }
+        present(screen, animated: true)
+        #endif
     }
 
     /// Confirms before deleting a history record — swiping to delete is easy
@@ -265,19 +280,15 @@ extension TransferCurtainViewController {
     }
 }
 
-// MARK: - UICollectionViewDelegate (tap → QuickLook)
+// MARK: - UICollectionViewDelegate (tap → viewer)
 
 extension TransferCurtainViewController: UICollectionViewDelegate {
 
     func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         cv.deselectItem(at: indexPath, animated: true)
         guard let id = dataSource?.itemIdentifier(for: indexPath),
-              let record = recordsByID[id],
-              !record.attachmentURLs.isEmpty else { return }
-        currentPreviewURLs = record.attachmentURLs
-        let ql = QLPreviewController()
-        ql.dataSource = self
-        present(ql, animated: true)
+              let record = recordsByID[id] else { return }
+        openViewer(for: record)
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
@@ -285,7 +296,7 @@ extension TransferCurtainViewController: UICollectionViewDelegate {
     }
 }
 
-// MARK: - QLPreviewControllerDataSource
+// MARK: - QLPreviewControllerDataSource (Mac)
 
 extension TransferCurtainViewController: QLPreviewControllerDataSource {
 

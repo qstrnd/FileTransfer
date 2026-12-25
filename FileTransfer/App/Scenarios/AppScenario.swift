@@ -47,6 +47,8 @@ nonisolated struct AppScenario: Sendable {
         /// The `connected` state with an ad. The only scenario with one, so
         /// App Store screenshots stay free of ads.
         case advertisement
+        /// A transfer from the history, open on its second item.
+        case viewer
     }
 
     /// Something the scripted devices do once the screen is up.
@@ -67,6 +69,8 @@ nonisolated struct AppScenario: Sendable {
         case browserVisitor(emoji: String, browser: BrowserDescription)
         /// This device opens the Browser access sheet.
         case browserAccess
+        /// This device opens the newest transfer in its history.
+        case openLatestTransfer
     }
 
     struct HistorySeed: Sendable {
@@ -74,6 +78,8 @@ nonisolated struct AppScenario: Sendable {
             case text(String)
             case photos(Int)
             case file(String)
+            /// Photos with a document as the third item.
+            case mixed(photos: Int, file: String)
         }
         let peer: Int
         let direction: TransferDirection
@@ -150,6 +156,12 @@ nonisolated struct AppScenario: Sendable {
             self.me = me
             self.peers = peers
             connected = [0, 1]; history = longHistory; events = []
+        case .viewer:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]
+            history = [HistorySeed(peer: 1, direction: .received, kind: .mixed(photos: 7, file: text.itineraryFile), minutesAgo: 1)] + longHistory
+            events = [.openLatestTransfer]
         case .receivedText:
             self.me = me
             self.peers = peers
