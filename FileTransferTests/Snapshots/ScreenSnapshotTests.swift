@@ -26,9 +26,18 @@ struct ScreenSnapshotTests {
         try await assertScreen(scenario, style: .light)
     }
 
-    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement])
+    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .nearby, .connected, .receivedText, .receivedLink, .sending, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement, .viewer])
     func dark(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .dark)
+    }
+
+    /// All items of the transfer that's open.
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func viewerGrid(_ style: UIUserInterfaceStyle) async throws {
+        try await assertScreen(.viewer, style: style, named: "viewer-grid") { curtain in
+            let screen = try #require(curtain.presentedViewController as? UINavigationController)
+            try #require(screen.viewControllers.first as? HistoryViewerController).showGrid(true)
+        }
     }
 
     /// With the history open there's no room above it: the ad moves to the

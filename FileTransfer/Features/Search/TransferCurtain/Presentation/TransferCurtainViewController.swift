@@ -143,6 +143,20 @@ final class TransferCurtainViewController: UIViewController {
     /// Re-send a history record's attachments to the currently selected devices.
     var onSendToDevices: ((TransferRecord) -> Void)?
     var currentPreviewURLs: [URL] = []
+    var mediaSavingGate: (any MediaSavingGate)?
+    /// See `HistoryViewerController`.
+    var showsLivePreviews = true
+    #if DEBUG
+    /// Set once by the `viewer` scenario.
+    var opensLatestTransfer = false {
+        didSet {
+            guard opensLatestTransfer, !oldValue, let record = history.max(by: { $0.date < $1.date }) else { return }
+            openViewer(for: record, at: 1)
+            // The viewer covers RootView's own marker for UI tests.
+            presentedViewController?.view.accessibilityIdentifier = "scenario.settled"
+        }
+    }
+    #endif
 
     /// True when the pasteboard has shareable content; combined with the
     /// selection state to enable the Pasteboard button.

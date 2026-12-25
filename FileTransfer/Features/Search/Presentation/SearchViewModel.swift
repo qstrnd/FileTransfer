@@ -147,6 +147,10 @@ final class SearchViewModel {
     private let attachmentCache: any AttachmentCacheGate
     private let onBack: () -> Void
     let mediaSavingGate: any MediaSavingGate
+    #if DEBUG
+    /// The `viewer` scenario opens the newest transfer's photos and documents.
+    var opensLatestTransfer = false
+    #endif
     let historyThumbnailGate: any HistoryThumbnailGate
     private let contactShareService = ContactShareService()
     private let sessionAdapter = PeerSessionAdapter()
