@@ -76,6 +76,7 @@ protocol NearbySessionService: AnyObject {
     var delegate: (any NearbySessionServiceDelegate)? { get set }
     /// True while bytes of an incoming item are arriving on any transport.
     var isReceiving: Bool { get }
+    /// Called again while running, it only announces the new name.
     func start(displayName: String, deviceID: UUID)
     func stop()
     func connect(to peer: Peer, isReconnect: Bool)

@@ -133,6 +133,9 @@ final class HybridNearbyService: NearbySessionService {
             endpointResolver.start()
             httpSender.setLocalIdentity(deviceID: deviceID, displayName: displayName)
         }
+        // Started again while running, for a new name: transfers go on.
+        guard !isStarted else { return }
+        isStarted = true
         // Receives that never completed (suspension killed the listener while
         // the sender's retries also ran out) end honestly on the next launch.
         for transferID in receiveTallies.keys {
@@ -159,6 +162,7 @@ final class HybridNearbyService: NearbySessionService {
     var isReceiving: Bool { server.activeReceptionCount > 0 || direct.isReceiving }
 
     func stop() {
+        isStarted = false
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.isBusy)
         guard transfersActive else {
@@ -180,6 +184,7 @@ final class HybridNearbyService: NearbySessionService {
     /// A stop() arrived while transfers were in flight; complete it when the
     /// transfer stack goes idle (see `transferStackActivityChanged`).
     private var stopDeferred = false
+    private var isStarted = false
 
     /// Called whenever sends go idle or the reception count changes; keeps
     /// the background task alive exactly as long as there is transfer work,

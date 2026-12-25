@@ -9,8 +9,8 @@ private let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Search
 
 @Observable
 final class SearchViewModel {
-    let emoji: String
-    let name: String
+    private(set) var emoji: String
+    private(set) var name: String
 
     var discoveredPeers: [Peer] = []
     /// Notifies observers after the new states are stored, unlike a plain
@@ -147,6 +147,7 @@ final class SearchViewModel {
     private let historyStore: TransferHistoryStore
     private let attachmentCache: any AttachmentCacheGate
     private let onBack: () -> Void
+    private var isStarted = false
     let mediaSavingGate: any MediaSavingGate
     let thumbnailGate: any ThumbnailGate
     let historyThumbnailGate: any HistoryThumbnailGate
@@ -265,7 +266,11 @@ final class SearchViewModel {
 
     // MARK: - Lifecycle
 
+    /// The screen appears again whenever something that covered it goes away
+    /// (a picker, the viewer, the profile screen); only the first time counts.
     func start() {
+        guard !isStarted else { return }
+        isStarted = true
         log.info("start — emoji=\(self.emoji, privacy: .public) deviceID=\(self.deviceID, privacy: .public)")
         isRecentlyLaunched = true
         Task {
@@ -282,16 +287,15 @@ final class SearchViewModel {
         refreshSharedItems()
     }
 
-    func stop() {
-        log.info("stop")
-        stopKeepalive()
-        stopPresenceSweep()
-        cancelBackgroundGrace()
-        localNetworkAccessGate.stop()
-        isCheckingLocalNetworkAccess = false
-        networkPathMonitor.stop()
-        service.delegate = nil
-        service.stop()
+    /// The user edited their profile. Connections stay, and the other devices
+    /// hear the new name.
+    func changeProfile(emoji: String, name: String) {
+        guard emoji != self.emoji || name != self.name else { return }
+        log.info("changeProfile")
+        self.emoji = emoji
+        self.name = name
+        browserAccess?.hostName = "\(emoji) \(name)"
+        service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
     }
 
     /// Probes local network access via self-discovery (see `LocalNetworkAccessGate`).
@@ -454,7 +458,6 @@ final class SearchViewModel {
     func goBack() {
         log.info("goBack")
         haptics.light()
-        stop()
         onBack()
     }
 

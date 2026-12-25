@@ -22,6 +22,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Connected devices move to the front, in the top row.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
+- Connections last for as long as you stay in the app: opening a photo, a picker, How It Works or your profile doesn't end them. Change your emoji or name while connected, and the other devices see the new one at once.
 
 **Sending**
 - **Text**: write a message and send it. The recipient can select and copy it.
@@ -31,7 +32,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
 - **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a blue card at the top of the curtain, in place of the share buttons; select devices and tap Send, or Discard. Anything open in the app closes and the curtain returns to its usual height, so the card is always in view and covers neither your bubble nor the devices. Items not sent within a day, or replaced by a newer share, are deleted.
-- Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many.
+- Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many. If the other device's confirmation gets lost on the way, the app asks it what has arrived, so a finished send doesn't look stuck.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Interrupted transfers continue**: if the connection drops, or either app is closed, a photo, video or file goes on from where it stopped once the two devices are connected again. Meanwhile the sending alert says "Paused". Files of many gigabytes are fine: each device keeps track of what has arrived, and only the missing pieces are sent. Every piece and the finished file are checked, so a damaged piece is sent again by itself. Unfinished transfers are deleted after a day, or when the sender cancels.
 - **Several transfers at once**: a device can receive from several others, and send while it receives. Each transfer continues independently.

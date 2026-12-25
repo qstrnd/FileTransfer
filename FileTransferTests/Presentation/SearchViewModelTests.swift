@@ -22,7 +22,8 @@ private final class SpyNearbyService: NearbySessionService {
     private(set) var connectCalls: [(peer: Peer, isReconnect: Bool)] = []
     private(set) var sendTextCalls: [(text: String, peer: Peer)] = []
 
-    func start(displayName: String, deviceID: UUID) { startCallCount += 1 }
+    private(set) var startedAs: [String] = []
+    func start(displayName: String, deviceID: UUID) { startCallCount += 1; startedAs.append(displayName) }
     func stop() { stopCallCount += 1 }
     func connect(to peer: Peer, isReconnect: Bool) { connectCalls.append((peer, isReconnect)) }
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
@@ -133,6 +134,36 @@ struct SearchViewModelTests {
             onBack: {}
         )
         return (vm, service, toastCenter)
+    }
+
+    // MARK: - Staying connected inside the app
+
+    @Test func coveringTheScreenKeepsConnections() {
+        let (vm, service) = makeVM()
+        let owl = peer("🦉 Owl")
+        vm.start()
+        vm.peerDiscovered(owl)
+        vm.peerStates[owl] = .connecting
+        vm.peerConnected(owl)
+        // A picker, the viewer or the story closes, and the screen appears again.
+        vm.start()
+        #expect(service.startCallCount == 1 && service.stopCallCount == 0)
+        #expect(vm.connectedPeers == [owl])
+    }
+
+    @Test func editingTheProfileKeepsConnections_andTellsTheNewName() {
+        let (vm, service) = makeVM()
+        let owl = peer("🦉 Owl")
+        vm.start()
+        vm.peerDiscovered(owl)
+        vm.peerStates[owl] = .connecting
+        vm.peerConnected(owl)
+        vm.goBack()
+        vm.changeProfile(emoji: "🐟", name: "Fish")
+        #expect(service.startedAs == ["🐟 Fish"])
+        vm.changeProfile(emoji: "🐙", name: "Octopus")
+        #expect(service.startedAs == ["🐟 Fish", "🐙 Octopus"] && service.stopCallCount == 0)
+        #expect(vm.connectedPeers == [owl] && vm.name == "Octopus")
     }
 
     private func peer(_ name: String = "🐟 Fish") -> Peer {

@@ -272,6 +272,17 @@ struct NetworkNearbyServiceTests {
         #expect(await Self.wait { owl.events.last == "text hello from 🐻 Bear" })
     }
 
+    @Test func aNewNameReachesTheOtherDevice_overTheSameConnection() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        fox.service.start(displayName: "🐺 Wolf", deviceID: fox.id)
+        owl.service.start(displayName: "🦆 Duck", deviceID: owl.id)
+        #expect(await Self.wait { owl.events.last == "found 🐺 Wolf" && fox.events.last == "found 🦆 Duck" })
+        fox.service.send(text: "still here", to: owl.peer)
+        #expect(await Self.wait { owl.events.last == "text still here from 🐺 Wolf" })
+        #expect(!(fox.events + owl.events).contains { $0.hasPrefix("disconnected") })
+    }
+
     // MARK: - Files
 
     @Test func filesArriveIntact_inBothDirections() async throws {

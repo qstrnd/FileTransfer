@@ -30,6 +30,8 @@ final class NetworkNearbyService: NearbySessionService {
     private var deviceID = UUID()
     private var displayName = ""
     private var discovery: [Task<Void, Never>] = []
+    /// Puts the current name into the running announcement.
+    private var advertise: (() -> Void)?
     /// Where the listener can be reached. For tests.
     private(set) var port: NWEndpoint.Port?
 
@@ -70,7 +72,7 @@ final class NetworkNearbyService: NearbySessionService {
     // MARK: - Lifecycle
 
     func start(displayName: String, deviceID: UUID) {
-        guard discovery.isEmpty else { return }
+        guard discovery.isEmpty else { return rename(displayName) }
         Self.log.info("start deviceID=\(deviceID, privacy: .public)")
         self.displayName = displayName
         self.deviceID = deviceID
@@ -83,8 +85,19 @@ final class NetworkNearbyService: NearbySessionService {
         }
     }
 
+    /// A new name while running: connections stay, and everyone hears of it.
+    private func rename(_ name: String) {
+        guard name != displayName else { return }
+        displayName = name
+        advertise?()
+        for link in links.values where link.phase == .connected {
+            link.post(.hello(deviceID: deviceID, name: name, isReconnect: true))
+        }
+    }
+
     func stop() {
         Self.log.info("stop")
+        advertise = nil
         discovery.forEach { $0.cancel() }
         discovery = []
         port = nil
@@ -111,18 +124,26 @@ final class NetworkNearbyService: NearbySessionService {
 
     private func listen(as instance: String) async throws {
         let service: BonjourListenerProvider? = usesBonjour
-            ? .bonjour(name: instance, type: Self.bonjourType, txtRecord: NWTXTRecord([
-                Self.deviceIDKey: deviceID.uuidString, Self.nameKey: PeerMessage.cleanName(displayName),
-            ]))
+            ? .bonjour(name: instance, type: Self.bonjourType, txtRecord: txtRecord)
             : nil
         let listener = try NetworkListener(for: service, using: PeerChannel.parameters(certificate))
             .onStateUpdate { [weak self] listener, state in
                 Self.log.info("listener \(String(describing: state), privacy: .public)")
                 if case .ready = state { self?.port = listener.port }
             }
+        if usesBonjour {
+            advertise = { [weak self] in
+                guard let self else { return }
+                listener.service = .init(name: instance, type: Self.bonjourType, txtRecord: txtRecord)
+            }
+        }
         try await listener.run { [weak self] connection in
             await self?.serve(connection)
         }
+    }
+
+    private var txtRecord: NWTXTRecord {
+        NWTXTRecord([Self.deviceIDKey: deviceID.uuidString, Self.nameKey: PeerMessage.cleanName(displayName)])
     }
 
     private func browse() async throws {
@@ -393,6 +414,13 @@ final class NetworkNearbyService: NearbySessionService {
             let clean = PeerMessage.cleanName(name)
             link.peer = Peer(displayName: clean.isEmpty ? link.peer.displayName : clean, deviceID: id, keyFingerprint: key)
             connected(link)
+
+        case (.connected, .hello(let id, let name, _)):
+            // It goes by another name now.
+            let clean = PeerMessage.cleanName(name)
+            guard id == link.peer.deviceID, !clean.isEmpty else { break }
+            link.peer = Peer(displayName: clean, deviceID: id, keyFingerprint: link.peer.keyFingerprint)
+            delegate?.didDiscover(peer: link.peer)
 
         case (.connected, .text(let text)):
             delegate?.didReceive(message: TransferMessage(senderName: link.peer.displayName, text: text))

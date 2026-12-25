@@ -44,7 +44,7 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if let vm = coordinator.searchViewModel {
+            if let vm = coordinator.visibleSearch {
                 SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner, adCard: coordinator.adCard,
                            onShowHowItWorks: coordinator.replayStory)
                     .transition(.opacity)
@@ -65,7 +65,7 @@ struct RootView: View {
             }
         }
         .animation(.spring(response: 0.55, dampingFraction: 0.85),
-                   value: coordinator.searchViewModel == nil)
+                   value: coordinator.visibleSearch == nil)
         .fullScreenCover(isPresented: Binding(
             get: { coordinator.replayedStory != nil },
             set: { if !$0 { coordinator.replayedStory = nil } }

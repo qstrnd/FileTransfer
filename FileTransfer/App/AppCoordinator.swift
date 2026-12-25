@@ -6,7 +6,11 @@ import SwiftUI
 @MainActor
 @Observable
 final class AppCoordinator {
+    /// Lives on while the profile is edited, and its connections with it.
     private(set) var searchViewModel: SearchViewModel?
+    private(set) var isEditingProfile = false
+    /// The Search screen, unless the profile screen is in its place.
+    var visibleSearch: SearchViewModel? { isEditingProfile ? nil : searchViewModel }
     /// The story shown once before the profile screen on first launch.
     private(set) var firstLaunchStory: HowItWorksViewModel?
     /// The same story over the Search screen, reopened from the ⋯ menu.
@@ -17,6 +21,7 @@ final class AppCoordinator {
     /// Draws an ad with the network that delivered it.
     let adCard: (NativeAdContent) -> AnyView
 
+    private var wasInBackground = false
     private let service: any NearbySessionService
     /// Nil hides browser access; scenario mode brings its own.
     private let browserAccess: (any BrowserAccessGate)?
@@ -88,6 +93,26 @@ final class AppCoordinator {
         } else if !howItWorksStore.hasSeenStory {
             showFirstLaunchStory()
         }
+        followAppState()
+    }
+
+    /// Leaving the app ends connections; covering a screen inside it doesn't.
+    /// Followed here because a covered screen doesn't always hear about it.
+    private func followAppState() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.wasInBackground = true
+                self?.searchViewModel?.handleBackground()
+            }
+        }
+        center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard self?.wasInBackground == true else { return }
+                self?.wasInBackground = false
+                self?.searchViewModel?.handleForeground()
+            }
+        }
     }
 
     private static func makeAds() -> (banner: AdBannerViewModel?, card: (NativeAdContent) -> AnyView) {
@@ -129,13 +154,18 @@ final class AppCoordinator {
     func proceedFromOnboarding(emoji: String, name: String) {
         profileStore.save(UserProfile(emoji: emoji, name: name))
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
-            searchViewModel = makeSearchViewModel(emoji: emoji, name: name)
+            if let searchViewModel {
+                searchViewModel.changeProfile(emoji: emoji, name: name)
+            } else {
+                searchViewModel = makeSearchViewModel(emoji: emoji, name: name)
+            }
+            isEditingProfile = false
         }
     }
 
     private func backToOnboarding() {
         withAnimation(.spring(response: 0.55, dampingFraction: 0.85)) {
-            searchViewModel = nil
+            isEditingProfile = true
         }
     }
 

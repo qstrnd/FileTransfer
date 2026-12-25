@@ -8,7 +8,7 @@ final class BrowserAccessViewModel {
     private let gate: any BrowserAccessGate
     private let haptics: any HapticsGate
     private let defaults: UserDefaults
-    let hostName: String
+    var hostName: String
 
     static let autoStartKey = "ft.browserAccessOnStartup"
     static let scopeKey = "ft.browserAccessShowsHistory"

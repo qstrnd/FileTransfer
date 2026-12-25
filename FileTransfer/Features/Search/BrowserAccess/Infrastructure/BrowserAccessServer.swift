@@ -156,10 +156,11 @@ final class BrowserAccessServer: BrowserAccessGate {
 
     func resume(hostName: String) {
         self.hostName = hostName
+        let isOpen = isForeground && listener != nil
         isForeground = true
         lastUsed = .now
         revision += 1
-        if isOn { open() }
+        if isOn, !isOpen { open() }
     }
 
     func suspend() {
