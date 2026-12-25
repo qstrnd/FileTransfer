@@ -36,6 +36,7 @@ final class HistoryViewerController: UIViewController {
     /// Pictures of the videos and sounds, which Quick Look shows in their
     /// place: inside another screen its player has no controls.
     private var stills: [URL: URL] = [:]
+    private var openPlayer: AVPlayer?
     private(set) lazy var playButton = makePlayButton()
     private let rowGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
     private let row: HistoryViewerThumbnails
@@ -89,6 +90,15 @@ final class HistoryViewerController: UIViewController {
         navigationItem.leftBarButtonItem = closeButton
         updateBar()
         startTask = Task { [weak self] in await self?.start() }
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        // Back from the player.
+        guard let openPlayer else { return }
+        self.openPlayer = nil
+        openPlayer.pause()
+        PlaybackSound.end()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -247,6 +257,8 @@ final class HistoryViewerController: UIViewController {
     private func play() {
         let player = AVPlayerViewController()
         player.player = AVPlayer(url: urls[index])
+        openPlayer = player.player
+        PlaybackSound.begin()
         present(player, animated: true) { player.player?.play() }
     }
 

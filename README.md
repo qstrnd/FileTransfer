@@ -54,7 +54,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Transfer history**
 - The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". Links show with a link symbol and open on a tap; a long press offers Copy and Share.
-- Tap a photo or document to open it, with small pictures of everything in that transfer in a row below. Swipe, tap a small picture, or see them all in a grid. The bar shows the name and place ("2 of 8") and has Share, Save to Gallery and Save to Files. Videos and sounds play in the system's player. On Mac it opens in Quick Look.
+- Tap a photo or document to open it, with small pictures of everything in that transfer in a row below. Swipe, tap a small picture, or see them all in a grid. The bar shows the name and place ("2 of 8") and has Share, Save to Gallery and Save to Files. Videos and sounds play in the system's player, with sound also in silent mode. On Mac it opens in Quick Look.
 - Send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
 - Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically.
 - The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open.
