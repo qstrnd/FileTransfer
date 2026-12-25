@@ -6,10 +6,13 @@ import UniformTypeIdentifiers
 /// One transfer's photos and documents, with all of them in a row of
 /// thumbnails below the open one.
 ///
-/// The item itself is drawn by Quick Look, which knows nearly every file type.
-/// It has to be one Quick Look for the whole transfer: it takes every touch on
-/// the item (its process draws it), so only it can swipe to the next one, and
-/// a tap or swipe there never reaches this controller.
+/// Photos and videos are pages of this app's own (`HistoryPicturePage`): a tap
+/// hides everything around them, a double tap zooms.
+///
+/// A transfer with any other file is drawn by Quick Look, which knows nearly
+/// every file type. It has to be one Quick Look for the whole transfer: it
+/// takes every touch on the item (its process draws it), so only it can swipe
+/// to the next one, and a tap or swipe there never reaches this controller.
 final class HistoryViewerController: UIViewController {
     private static let rowHeight = HistoryViewerThumbnails.rowItemSize.height + 2 * HistoryViewerThumbnails.rowInset
 
@@ -22,6 +25,10 @@ final class HistoryViewerController: UIViewController {
 
     /// The tapped tile's picture, so it's there while the viewer opens.
     private let firstImage: UIImage?
+
+    /// Instead of Quick Look, when every item is a photo or a video.
+    private var pager: UIPageViewController?
+    private(set) var hidesControls = false
 
     private let preview = QLPreviewController()
     private var indexObservation: NSKeyValueObservation?
@@ -89,7 +96,11 @@ final class HistoryViewerController: UIViewController {
         }
         navigationItem.leftBarButtonItem = closeButton
         updateBar()
-        startTask = Task { [weak self] in await self?.start() }
+        if showsLivePreview, urls.allSatisfy(HistoryPicturePage.canShow) {
+            addPager()
+        } else {
+            startTask = Task { [weak self] in await self?.start() }
+        }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -126,6 +137,50 @@ final class HistoryViewerController: UIViewController {
         view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         container.addSubview(view)
     }
+
+    private func addPager() {
+        let pager = UIPageViewController(
+            transitionStyle: .scroll, navigationOrientation: .horizontal, options: [.interPageSpacing: 20])
+        pager.dataSource = self
+        pager.delegate = self
+        pager.setViewControllers([page(index, firstImage: firstImage)], direction: .forward, animated: false)
+        addChild(pager)
+        pager.view.frame = view.bounds
+        pager.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        placeholderScroll.isHidden = true
+        view.insertSubview(pager.view, at: 0)
+        pager.didMove(toParent: self)
+        self.pager = pager
+    }
+
+    private func page(_ index: Int, firstImage: UIImage? = nil) -> HistoryPicturePage {
+        let page = HistoryPicturePage(url: urls[index], index: index, firstImage: firstImage, gate: gate)
+        page.picture.onTap = { [weak self] in self?.setHidesControls(!(self?.hidesControls ?? true)) }
+        return page
+    }
+
+    private var openPage: HistoryPicturePage? { pager?.viewControllers?.first as? HistoryPicturePage }
+
+    /// Then dragging moves the photo, and must not close the viewer.
+    var isZoomedIn: Bool { openPage?.picture.isZoomedIn ?? false }
+
+    /// Only the item, on black, until the next tap.
+    func setHidesControls(_ hides: Bool, animated: Bool = true) {
+        guard hides != hidesControls else { return }
+        hidesControls = hides
+        UIView.animate(withDuration: animated ? 0.25 : 0, delay: 0, options: .allowUserInteraction) {
+            self.rowGlass.alpha = hides ? 0 : 1
+            self.playButton.alpha = hides ? 0 : 1
+            self.view.backgroundColor = hides ? .black : .systemBackground
+            self.setNeedsStatusBarAppearanceUpdate()
+        }
+        navigationController?.setNavigationBarHidden(hides, animated: animated)
+        setNeedsUpdateOfHomeIndicatorAutoHidden()
+    }
+
+    override var prefersStatusBarHidden: Bool { hidesControls }
+    override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .fade }
+    override var prefersHomeIndicatorAutoHidden: Bool { hidesControls }
 
     private func addPreview() {
         // Before it's on screen, or it says there's nothing to preview.
@@ -269,6 +324,7 @@ final class HistoryViewerController: UIViewController {
         guard newIndex != index else { return }
         // Not there yet: it starts on the item that's current by then.
         if preview.parent != nil { preview.currentPreviewItemIndex = newIndex }
+        pager?.setViewControllers([page(newIndex)], direction: .forward, animated: false)
         moved(to: newIndex)
     }
 
@@ -281,7 +337,7 @@ final class HistoryViewerController: UIViewController {
     private func moved(to newIndex: Int) {
         guard newIndex != index else { return }
         index = newIndex
-        if preview.parent != nil { placeholderScroll.isHidden = true } else { Task { await showPlaceholder() } }
+        if preview.parent != nil || pager != nil { placeholderScroll.isHidden = true } else { Task { await showPlaceholder() } }
         row.show(current: index, animated: true)
         grid.show(current: index, animated: false)
         updateBar()
@@ -387,4 +443,34 @@ extension HistoryViewerController: QLPreviewControllerDataSource {
     func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
         (stills[urls[index]] ?? urls[index]) as NSURL
     }
+}
+
+// MARK: - Pages of photos and videos
+
+extension HistoryViewerController: UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+    func pageViewController(_ pager: UIPageViewController, viewControllerBefore page: UIViewController) -> UIViewController? {
+        neighbor(of: page, by: -1)
+    }
+
+    func pageViewController(_ pager: UIPageViewController, viewControllerAfter page: UIViewController) -> UIViewController? {
+        neighbor(of: page, by: 1)
+    }
+
+    private func neighbor(of current: UIViewController, by step: Int) -> UIViewController? {
+        guard let next = (current as? HistoryPicturePage).map({ $0.index + step }), urls.indices.contains(next) else { return nil }
+        return page(next)
+    }
+
+    func pageViewController(
+        _ pager: UIPageViewController, didFinishAnimating finished: Bool,
+        previousViewControllers: [UIViewController], transitionCompleted completed: Bool
+    ) {
+        if completed, let openPage { moved(to: openPage.index) }
+    }
+}
+
+/// Lets the viewer hide the status bar and the home indicator.
+final class HistoryViewerScreen: UINavigationController {
+    override var childForStatusBarHidden: UIViewController? { topViewController }
+    override var childForHomeIndicatorAutoHidden: UIViewController? { topViewController }
 }

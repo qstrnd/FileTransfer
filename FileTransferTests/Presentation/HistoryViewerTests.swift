@@ -90,4 +90,62 @@ struct HistoryViewerTests {
         #expect(menuTitles(viewer(["a.mov"])) == ["Share", "Save to Gallery", "Save to Files"])
         #expect(menuTitles(viewer(["a.pdf"])) == ["Share", "Save to Files"])
     }
+
+    // MARK: - Photos and videos
+
+    private func zoomingPicture(_ size: CGSize = CGSize(width: 400, height: 300)) -> ZoomingPicture {
+        let picture = ZoomingPicture(frame: CGRect(x: 0, y: 0, width: 400, height: 800))
+        picture.image = self.picture(size.width, by: size.height)
+        picture.layoutIfNeeded()
+        return picture
+    }
+
+    @Test func aDoubleTapZoomsInWhereItWasAndBackOut() {
+        let picture = zoomingPicture()
+        #expect(picture.imageView.frame == CGRect(x: 0, y: 250, width: 400, height: 300))
+        picture.toggleZoom(at: CGPoint(x: 300, y: 150), animated: false)
+        picture.layoutIfNeeded()
+        #expect(picture.isZoomedIn)
+        // The tapped point is in the middle now.
+        let middle = picture.convert(CGPoint(x: 300, y: 150), from: picture.imageView)
+        #expect(abs(middle.x - picture.bounds.midX) < 2 && abs(middle.y - picture.bounds.midY) < 2)
+        picture.toggleZoom(at: .zero, animated: false)
+        picture.layoutIfNeeded()
+        #expect(!picture.isZoomedIn)
+        #expect(abs(picture.imageView.frame.midY - 400) < 1)
+    }
+
+    @Test func aSharperPictureKeepsTheZoom() {
+        let picture = zoomingPicture()
+        picture.toggleZoom(at: CGPoint(x: 200, y: 150), animated: false)
+        let scale = picture.zoomScale
+        picture.image = self.picture(4000, by: 3000)
+        picture.layoutIfNeeded()
+        #expect(picture.zoomScale == scale)
+        #expect(abs(picture.imageView.bounds.width - 400) < 1)
+    }
+
+    @Test func aVideoDoesNotZoom() {
+        let picture = zoomingPicture()
+        picture.canZoom = false
+        picture.toggleZoom(at: .zero, animated: false)
+        #expect(!picture.isZoomedIn)
+    }
+
+    @Test func aTapHidesEverythingAroundThePicture() {
+        let viewer = viewer(["a.jpg", "c.mov"], at: 1)
+        let screen = UINavigationController(rootViewController: viewer)
+        viewer.setHidesControls(true, animated: false)
+        #expect(screen.isNavigationBarHidden && viewer.playButton.alpha == 0 && viewer.prefersStatusBarHidden)
+        viewer.setHidesControls(false, animated: false)
+        #expect(!screen.isNavigationBarHidden && viewer.playButton.alpha == 1 && !viewer.prefersStatusBarHidden)
+    }
+
+    @Test(arguments: [
+        ("a.jpg", true), ("a.HEIC", true), ("a.dng", true), ("a.mov", true),
+        ("a.svg", false), ("a.tiff", false), ("a.pdf", false), ("a.mp3", false), ("a", false),
+    ])
+    func onlyPhotosAndVideosGetPagesOfTheirOwn(name: String, isShown: Bool) {
+        #expect(HistoryPicturePage.canShow(URL(fileURLWithPath: "/tmp/\(name)")) == isShown)
+    }
 }

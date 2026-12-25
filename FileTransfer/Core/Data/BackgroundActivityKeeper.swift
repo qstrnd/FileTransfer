@@ -83,6 +83,9 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
     /// Most transfers are over before this, and don't need the system's display.
     private static let askAfter: Duration = .seconds(3)
 
+    private static let title = String(
+        localized: "Transferring", comment: "Title the system shows while a transfer goes on in the background")
+
     private var continuedTask: BGContinuedProcessingTask?
     private var requested: String?
 
@@ -99,7 +102,7 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
             }
             let request = BGContinuedProcessingTaskRequest(
                 identifier: id,
-                title: String(localized: "Transferring", comment: "Title the system shows while a transfer goes on in the background"),
+                title: Self.title,
                 subtitle: String(localized: "Keep both devices close to each other", comment: "Under “Transferring” while a transfer goes on in the background"))
             // Later is no use: the transfer is running now.
             request.strategy = .fail
@@ -129,10 +132,16 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
         }
         let shown = SystemProgress(task.progress)
         Task { [weak self] in
+            var lastPercent: Int64?
             // The system ends tasks that don't seem to get anywhere.
             while let self, let running = continuedTask, running === task {
                 let (done, total) = progress()
                 shown.show(done: done, of: total)
+                // Not every second: the Lock Screen redraws for each change.
+                if total > 0, lastPercent != done * 100 / total, let text = SystemProgress.text(done: done, of: total) {
+                    lastPercent = done * 100 / total
+                    task.updateTitle(Self.title, subtitle: text)
+                }
                 try? await Task.sleep(for: .seconds(1))
             }
         }

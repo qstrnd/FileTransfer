@@ -22,6 +22,8 @@ struct TransferCurtainView: UIViewControllerRepresentable {
 
     // Called when the user taps a share action button.
     var onShareText:       () -> Void
+    /// A message in the history was copied.
+    var onTextCopied:      () -> Void = {}
     var onSharePhoto:      () -> Void
     var onShareFile:       () -> Void
     var onShareContact:    () -> Void
@@ -51,6 +53,7 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         // Refresh callbacks on every SwiftUI update so closures that capture
         // @State variables (like showFilePicker) always stay current.
         uiViewController.onShareText       = onShareText
+        uiViewController.onTextCopied      = onTextCopied
         uiViewController.onSharePhoto      = onSharePhoto
         uiViewController.onShareFile       = onShareFile
         uiViewController.onShareContact    = onShareContact

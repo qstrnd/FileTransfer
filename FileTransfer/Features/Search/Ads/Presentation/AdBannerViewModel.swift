@@ -11,7 +11,6 @@ final class AdBannerViewModel {
     /// Whether "Remove Ads" is worth offering. Doesn't depend on an ad being
     /// there, so the purchase can always be found.
     private(set) var offersRemoval = false
-    private(set) var offersPrivacyChoices = false
     private(set) var price: String?
     private(set) var isPurchasing = false
     var errorMessage: String?
@@ -55,7 +54,6 @@ final class AdBannerViewModel {
         lastAttempt = now()
         if !isPrepared {
             isPrepared = await ads.prepare()
-            offersPrivacyChoices = offersRemoval && ads.offersPrivacyChoices
         }
         guard isPrepared, let loaded = await ads.loadAd() else {
             // The one on screen has run its time.
@@ -66,8 +64,21 @@ final class AdBannerViewModel {
         ad = offersRemoval ? loaded : nil
     }
 
-    func showPrivacyChoices() async {
-        await ads.showPrivacyChoices()
+    // MARK: Consent
+
+    var consent: AdConsentStatus { offersRemoval ? ads.consent : .notNeeded }
+    var allowsTrackingQuestion: Bool { ads.allowsTrackingQuestion }
+
+    func refreshConsent() async {
+        guard offersRemoval else { return }
+        await ads.refreshConsent()
+    }
+
+    func askForConsent() async {
+        guard offersRemoval else { return }
+        await ads.askForConsent()
+        // On first launch the Search screen loads the first ad.
+        guard lastAttempt != nil else { return }
         // The answer may allow ads that weren't allowed before, or the reverse.
         isPrepared = false
         lastAttempt = nil
@@ -79,7 +90,6 @@ final class AdBannerViewModel {
         offersRemoval = !adFree
         guard adFree else { return }
         ad = nil
-        offersPrivacyChoices = false
     }
 
     func removeAds() async {

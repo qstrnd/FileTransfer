@@ -41,7 +41,9 @@ final class AdMobService: NSObject, AdGate {
     // MARK: - Consent
 
     func prepare() async -> Bool {
-        await updateConsent()
+        await refreshConsent()
+        // Usually answered on the permissions screen by now.
+        if consent != .canChange { await askForConsent() }
         // An earlier answer still counts when the update failed (offline).
         guard ConsentInformation.shared.canRequestAds else { return false }
         await requestTrackingIfNeeded()
@@ -56,20 +58,44 @@ final class AdMobService: NSObject, AdGate {
         return true
     }
 
-    private func updateConsent() async {
+    /// Google tells by the user's location, and only for the messages published
+    /// in AdMob (Europe, some US states). Its rules: ask on every launch, and
+    /// don't work it out in any other way.
+    func refreshConsent() async {
         let failure: (any Error)? = await withCheckedContinuation { continuation in
             ConsentInformation.shared.requestConsentInfoUpdate(with: RequestParameters()) { continuation.resume(returning: $0) }
         }
         if let failure {
             Self.log.error("Consent update failed: \(failure.localizedDescription, privacy: .public)")
-            return
         }
-        let formFailure: (any Error)? = await withCheckedContinuation { continuation in
-            ConsentForm.loadAndPresentIfRequired(from: nil) { continuation.resume(returning: $0) }
+    }
+
+    var consent: AdConsentStatus {
+        let information = ConsentInformation.shared
+        if information.consentStatus == .required { return .notAsked }
+        return information.privacyOptionsRequirementStatus == .required ? .canChange : .notNeeded
+    }
+
+    func askForConsent() async {
+        let changes = consent == .canChange
+        let failure: (any Error)? = await withCheckedContinuation { continuation in
+            if changes {
+                ConsentForm.presentPrivacyOptionsForm(from: nil) { continuation.resume(returning: $0) }
+            } else {
+                ConsentForm.loadAndPresentIfRequired(from: nil) { continuation.resume(returning: $0) }
+            }
         }
-        if let formFailure {
-            Self.log.error("Consent form failed: \(formFailure.localizedDescription, privacy: .public)")
+        if let failure {
+            Self.log.error("Consent form failed: \(failure.localizedDescription, privacy: .public)")
         }
+    }
+
+    var allowsTrackingQuestion: Bool {
+        let consent = UserDefaults.standard
+        return AdTrackingPolicy.asksForTracking(
+            gdprApplies: consent.object(forKey: "IABTCF_gdprApplies") as? Int,
+            purposeConsents: consent.string(forKey: "IABTCF_PurposeConsents")
+        )
     }
 
     private var isTrackingAllowed: Bool {
@@ -78,31 +104,13 @@ final class AdMobService: NSObject, AdGate {
 
     /// iOS shows the prompt once and remembers the answer.
     private func requestTrackingIfNeeded() async {
-        let consent = UserDefaults.standard
-        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined,
-              AdTrackingPolicy.asksForTracking(
-                  gdprApplies: consent.object(forKey: "IABTCF_gdprApplies") as? Int,
-                  purposeConsents: consent.string(forKey: "IABTCF_PurposeConsents")
-              ) else { return }
+        guard ATTrackingManager.trackingAuthorizationStatus == .notDetermined, allowsTrackingQuestion else { return }
         // Behind another prompt (local network, on the first launch) iOS
         // would drop this one without showing it.
         while UIApplication.shared.applicationState != .active {
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
         }
         _ = await ATTrackingManager.requestTrackingAuthorization()
-    }
-
-    var offersPrivacyChoices: Bool {
-        ConsentInformation.shared.privacyOptionsRequirementStatus == .required
-    }
-
-    func showPrivacyChoices() async {
-        let failure: (any Error)? = await withCheckedContinuation { continuation in
-            ConsentForm.presentPrivacyOptionsForm(from: nil) { continuation.resume(returning: $0) }
-        }
-        if let failure {
-            Self.log.error("Privacy choices failed: \(failure.localizedDescription, privacy: .public)")
-        }
     }
 
     // MARK: - Loading

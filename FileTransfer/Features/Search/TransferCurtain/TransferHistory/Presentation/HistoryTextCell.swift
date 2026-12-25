@@ -3,6 +3,10 @@ import UIKit
 final class HistoryTextCell: HistoryBaseCell {
 
     var onSizeChange: (() -> Void)?
+    /// The whole text was copied.
+    var onCopy: (() -> Void)?
+    /// Some of the text was just selected.
+    var onSelect: (() -> Void)?
 
     private var isExpanded = false
     private var lastHiddenState = true
@@ -59,7 +63,11 @@ final class HistoryTextCell: HistoryBaseCell {
         return v
     }()
 
+    override func shouldDisplayMoreButton() -> Bool { true }
+
     private static let bubblePadding: CGFloat = 14
+    /// Kept free at the end of the row: the ⋯ button and its distance from the bubble.
+    private static let overflowSpace = HistoryMoreButton.diameter + 8
     private lazy var bodyWidth: NSLayoutConstraint = {
         let c = bodyLabel.widthAnchor.constraint(equalToConstant: 0)
         // Gives way while the cell doesn't have its real width yet.
@@ -105,6 +113,8 @@ final class HistoryTextCell: HistoryBaseCell {
         // Clip so text doesn't bleed outside the animating cell frame during expand/collapse.
         contentView.clipsToBounds = true
         setupContent()
+        bodyLabel.delegate = self
+        bubble.addInteraction(UIContextMenuInteraction(delegate: self))
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -113,6 +123,10 @@ final class HistoryTextCell: HistoryBaseCell {
 
     override func configure(with record: TransferRecord) {
         super.configure(with: record)
+        // A file or photo whose copy is gone is just a name, with nothing to send.
+        overflowButton.isHidden = record.type != .text
+        fullText = record.link?.absoluteString ?? record.detail ?? ""
+        bodyLabel.selectedTextRange = nil
         bodyLabel.attributedText = Self.body(for: record, font: Self.bodyFont)
         isExpanded = false
         setLineLimit(2)
@@ -151,6 +165,31 @@ final class HistoryTextCell: HistoryBaseCell {
         moreButton.isHidden = true
         lastHiddenState = true
         onSizeChange = nil
+        onCopy = nil
+        onSelect = nil
+        fullText = ""
+    }
+
+    // MARK: - Selection and copying
+
+    private var fullText = ""
+
+    func clearSelection() {
+        guard bodyLabel.selectedRange.length > 0 else { return }
+        bodyLabel.selectedTextRange = nil
+        bodyLabel.resignFirstResponder()
+    }
+
+    /// Whether `point`, in the cell, is on the text, with room for the handles
+    /// that stick out of it.
+    func isOnText(_ point: CGPoint) -> Bool {
+        bodyLabel.convert(bodyLabel.bounds, to: self).insetBy(dx: -16, dy: -16).contains(point)
+    }
+
+    func copyAll() {
+        UIPasteboard.general.string = fullText
+        clearSelection()
+        onCopy?()
     }
 
     // MARK: - Private
@@ -176,6 +215,8 @@ final class HistoryTextCell: HistoryBaseCell {
     }
 
     private func setupContent() {
+        // Beside the bubble: in the middle of a single line, else at its last one.
+        overflowBottom.constant = -18
         bodyStack.addArrangedSubview(bodyLabel)
         bodyStack.addArrangedSubview(moreButton)
         bubble.addSubview(bodyStack)
@@ -184,7 +225,9 @@ final class HistoryTextCell: HistoryBaseCell {
         NSLayoutConstraint.activate([
             bubble.topAnchor.constraint(equalTo: contentContainer.topAnchor),
             bubble.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
-            bubble.trailingAnchor.constraint(lessThanOrEqualTo: contentContainer.trailingAnchor),
+            bubble.trailingAnchor.constraint(
+                lessThanOrEqualTo: contentContainer.trailingAnchor, constant: -Self.overflowSpace
+            ),
             bubble.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -14),
 
             bodyStack.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 10),
@@ -231,8 +274,10 @@ final class HistoryTextCell: HistoryBaseCell {
         moreButton.configuration = config
     }
 
-    /// The text's width in a bubble as wide as the row.
-    private var maxBodyWidth: CGFloat { contentContainer.bounds.width - 2 * Self.bubblePadding }
+    /// The text's width in a bubble that reaches the ⋯ button.
+    private var maxBodyWidth: CGFloat {
+        contentContainer.bounds.width - Self.overflowSpace - 2 * Self.bubblePadding
+    }
 
     /// As wide as the longest line, so a short message gets a short bubble. A
     /// text with "more" takes the whole row, so opening it doesn't change the
@@ -261,5 +306,53 @@ final class HistoryTextCell: HistoryBaseCell {
             context: nil
         ).height
         return fullH > twoLineH
+    }
+}
+
+// MARK: - UITextViewDelegate
+
+extension HistoryTextCell: UITextViewDelegate {
+    func textViewDidChangeSelection(_ textView: UITextView) {
+        if textView.selectedRange.length > 0 { onSelect?() }
+    }
+
+    /// A long press on the words selects one. From there the whole message is
+    /// one tap away.
+    func textView(
+        _ textView: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]
+    ) -> UIMenu? {
+        guard range.length < (textView.text as NSString).length else { return nil }
+        let copyAll = UIAction(
+            title: String(localized: "Copy All", comment: "Copies the whole message, not just the selected words"),
+            image: UIImage(systemName: "doc.on.doc")
+        ) { [weak self] _ in self?.copyAll() }
+        return UIMenu(children: [copyAll] + suggestedActions)
+    }
+}
+
+// MARK: - UIContextMenuInteractionDelegate
+
+/// A long press on the bubble beside its words.
+extension HistoryTextCell: UIContextMenuInteractionDelegate {
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configurationForMenuAtLocation location: CGPoint
+    ) -> UIContextMenuConfiguration? {
+        // On the words the text view selects them, or offers the link's menu.
+        guard !bodyLabel.bounds.contains(bubble.convert(location, to: bodyLabel)) else { return nil }
+        clearSelection()
+        return UIContextMenuConfiguration(actionProvider: { [weak self] _ in
+            UIMenu(children: [
+                UIAction(title: String(localized: "Copy"), image: UIImage(systemName: "doc.on.doc")) { _ in self?.copyAll() },
+            ])
+        })
+    }
+
+    func contextMenuInteraction(
+        _ interaction: UIContextMenuInteraction, configuration: UIContextMenuConfiguration,
+        highlightPreviewForItemWithIdentifier identifier: any NSCopying
+    ) -> UITargetedPreview? {
+        let parameters = UIPreviewParameters()
+        parameters.visiblePath = UIBezierPath(roundedRect: bubble.bounds, cornerRadius: bubble.layer.cornerRadius)
+        return UITargetedPreview(view: bubble, parameters: parameters)
     }
 }

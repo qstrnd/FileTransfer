@@ -17,7 +17,11 @@ protocol AdGate: AnyObject {
     func prepare() async -> Bool
     /// Nil when there's no ad to show, or no internet.
     func loadAd() async -> NativeAdContent?
-    /// Whether the user must be able to change their consent later.
-    var offersPrivacyChoices: Bool { get }
-    func showPrivacyChoices() async
+    var consent: AdConsentStatus { get }
+    /// See `AdTrackingPolicy`.
+    var allowsTrackingQuestion: Bool { get }
+    /// Asks the network whether consent is needed where the user is.
+    func refreshConsent() async
+    /// Shows the consent form, the first time or to change the answer.
+    func askForConsent() async
 }

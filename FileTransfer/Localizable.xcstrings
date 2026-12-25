@@ -4133,6 +4133,70 @@
         }
       }
     },
+    "Change Choices": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auswahl ändern"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cambiar opciones"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier les choix"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica scelte"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alterar opções"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить выбор"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "選択を変更"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "선택 변경"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改选择"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تغيير الخيارات"
+          }
+        }
+      }
+    },
     "Change emoji": {
       "localizations": {
         "de": {
@@ -5223,6 +5287,71 @@
           }
         }
       }
+    },
+    "Copy All": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alles kopieren"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar todo"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tout copier"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copia tutto"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copiar tudo"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Скопировать всё"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべてコピー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두 복사"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拷贝全部"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "نسخ الكل"
+          }
+        }
+      },
+      "comment": "Copies the whole message, not just the selected words"
     },
     "Decline": {
       "localizations": {
@@ -7235,6 +7364,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "لنبدأ"
+          }
+        }
+      }
+    },
+    "Google provides the ads. Choose how it may use data from this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Werbung kommt von Google. Wähle, wie Google Daten von diesem Gerät verwenden darf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google proporciona los anuncios. Elige cómo puede usar los datos de este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les publicités sont fournies par Google. Choisissez comment Google peut utiliser les données de cet appareil."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La pubblicità è fornita da Google. Scegli come può usare i dati di questo dispositivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os anúncios são fornecidos pelo Google. Escolha como ele pode usar os dados deste dispositivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Рекламу предоставляет Google. Выберите, как он может использовать данные с этого устройства."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "広告はGoogleが提供します。このデバイスのデータをどのように使用してよいかを選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "광고는 Google이 제공합니다. 이 기기의 데이터를 어떻게 사용할 수 있는지 선택하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "广告由 Google 提供。请选择它可以如何使用此设备上的数据。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "تقدّم Google الإعلانات. اختر كيف يمكنها استخدام البيانات من هذا الجهاز."
           }
         }
       }
@@ -13987,6 +14180,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "سيتغير رمز QR ورمز العنوان، فلا يمكن العودة بالرموز القديمة."
+          }
+        }
+      }
+    },
+    "The app shows a small ad from Google. Choose how Google may use data from this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App zeigt eine kleine Anzeige von Google. Wähle, wie Google Daten von diesem Gerät verwenden darf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app muestra un pequeño anuncio de Google. Elige cómo puede usar Google los datos de este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’app affiche une petite pub de Google. Choisissez comment Google peut utiliser les données de cet appareil."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’app mostra un piccolo annuncio di Google. Scegli come Google può usare i dati di questo dispositivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O app mostra um pequeno anúncio do Google. Escolha como o Google pode usar os dados deste dispositivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В приложении есть небольшая реклама от Google. Выберите, как Google может использовать данные с этого устройства."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアプリにはGoogleの小さな広告が表示されます。Googleがこのデバイスのデータをどのように使用してよいかを選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱에 Google의 작은 광고가 표시됩니다. Google이 이 기기의 데이터를 어떻게 사용할 수 있는지 선택하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 会显示一条来自 Google 的小广告。请选择 Google 可以如何使用此设备上的数据。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض التطبيق إعلانًا صغيرًا من Google. اختر كيف يمكن لـ Google استخدام البيانات من هذا الجهاز."
           }
         }
       }

@@ -36,4 +36,13 @@ struct SystemProgressTests {
         shown.finish()
         #expect(watcher.sawFinished && progress.isFinished)
     }
+
+    @Test func saysHowMuchArrived() {
+        let us = Locale(identifier: "en_US")
+        #expect(SystemProgress.text(done: 2_500_000_000, of: 6_000_000_000, locale: us) == "41% · 2.5 GB / 6 GB")
+        #expect(SystemProgress.text(done: 5_999_999_999, of: 6_000_000_000, locale: us)?.hasPrefix("99%") == true)
+        #expect(SystemProgress.text(done: 0, of: 0, locale: us) == nil)
+        // Every language writes numbers its own way.
+        #expect(SystemProgress.text(done: 1_500_000, of: 3_000_000, locale: Locale(identifier: "de_DE"))?.contains("1,5") == true)
+    }
 }

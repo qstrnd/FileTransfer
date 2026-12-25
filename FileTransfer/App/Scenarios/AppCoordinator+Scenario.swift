@@ -24,7 +24,7 @@ extension AppCoordinator {
         )
         self.scenarioWorld = world
         if let story = scenario.story {
-            showFirstLaunchStory(from: story)
+            showFirstLaunchStory(from: story, permissionsOnly: scenario.id == .permissions)
             if story == .permissions {
                 Task { await firstLaunchStory?.permissions.askNext() }
             }

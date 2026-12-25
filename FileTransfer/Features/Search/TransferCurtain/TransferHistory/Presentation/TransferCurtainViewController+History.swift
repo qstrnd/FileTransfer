@@ -30,6 +30,9 @@ extension TransferCurtainViewController {
             cell.onSizeChange = { [weak cv = self?.collectionView] in
                 UIView.animate(withDuration: 0.3) { cv?.performBatchUpdates(nil) }
             }
+            self?.attachMoreMenu(to: cell, for: record)
+            cell.onCopy = { [weak self] in self?.onTextCopied?() }
+            cell.onSelect = { [weak self, weak cell] in self?.clearTextSelection { $0 === cell } }
         }
 
         let contactReg = UICollectionView.CellRegistration<HistoryContactCell, UUID> { [weak self] cell, _, id in
@@ -166,13 +169,38 @@ extension TransferCurtainViewController {
     /// Builds and attaches the ⋯ overflow menu for a media/document history row.
     func attachMoreMenu(to button: HistoryMoreButton, for record: TransferRecord) {
         let urls = record.attachmentURLs
-        let share = UIAction(title: "Share", image: UIImage(systemName: "square.and.arrow.up")) { [weak self, weak button] _ in
-            guard let self, let button else { return }
-            shareAttachments(urls, from: button)
+        let viewTitle = urls.count > 1 ? String(localized: "View All Items") : String(localized: "View")
+        let view = UIAction(title: viewTitle, image: UIImage(systemName: "eye")) { [weak self] _ in
+            self?.openViewer(for: record, showsGrid: urls.count > 1)
         }
-        // Re-evaluated each time the menu opens so the label reflects the current
-        // connection count — and is omitted entirely when nothing is connected.
-        let send = UIDeferredMenuElement.uncached { [weak self] completion in
+        button.menu = UIMenu(children: [shareAction(urls, from: button), sendAction(for: record), view])
+        button.showsMenuAsPrimaryAction = true
+    }
+
+    /// The same menu for a message or link, with Copy in place of View.
+    private func attachMoreMenu(to cell: HistoryTextCell, for record: TransferRecord) {
+        let copy = UIAction(title: String(localized: "Copy"), image: UIImage(systemName: "doc.on.doc")) { [weak cell] _ in
+            cell?.copyAll()
+        }
+        let content: Any = record.link ?? record.detail ?? ""
+        let button = cell.overflowButton
+        button.menu = UIMenu(children: [copy, shareAction([content], from: button), sendAction(for: record)])
+        button.showsMenuAsPrimaryAction = true
+    }
+
+    private func shareAction(_ items: [Any], from button: UIButton) -> UIAction {
+        UIAction(
+            title: String(localized: "Share"), image: UIImage(systemName: "square.and.arrow.up")
+        ) { [weak self, weak button] _ in
+            guard let self, let button else { return }
+            share(items, from: button)
+        }
+    }
+
+    /// Re-evaluated each time the menu opens so the label reflects the current
+    /// connection count — and is omitted entirely when nothing is connected.
+    private func sendAction(for record: TransferRecord) -> UIMenuElement {
+        UIDeferredMenuElement.uncached { [weak self] completion in
             guard let self, selectedCount > 0 else { completion([]); return }
             let title = String(localized: "Send to \(selectedCount) devices")
             let action = UIAction(title: title, image: UIImage(systemName: "paperplane")) { [weak self] _ in
@@ -180,17 +208,11 @@ extension TransferCurtainViewController {
             }
             completion([action])
         }
-        let viewTitle = urls.count > 1 ? String(localized: "View All Items") : String(localized: "View")
-        let view = UIAction(title: viewTitle, image: UIImage(systemName: "eye")) { [weak self] _ in
-            self?.openViewer(for: record, showsGrid: urls.count > 1)
-        }
-        button.menu = UIMenu(children: [share, send, view])
-        button.showsMenuAsPrimaryAction = true
     }
 
-    private func shareAttachments(_ urls: [URL], from sourceView: UIView) {
-        guard !urls.isEmpty else { return }
-        let activity = UIActivityViewController(activityItems: urls, applicationActivities: nil)
+    private func share(_ items: [Any], from sourceView: UIView) {
+        guard !items.isEmpty else { return }
+        let activity = UIActivityViewController(activityItems: items, applicationActivities: nil)
         // Anchor the popover to the tapped button on iPad.
         activity.popoverPresentationController?.sourceView = sourceView
         activity.popoverPresentationController?.sourceRect = sourceView.bounds
@@ -217,10 +239,13 @@ extension TransferCurtainViewController {
             gate: thumbnailGate ?? HistoryThumbnailService(),
             saving: mediaSavingGate, showsLivePreview: showsLivePreviews
         )
-        let screen = UINavigationController(rootViewController: viewer)
+        let screen = HistoryViewerScreen(rootViewController: viewer)
         screen.modalPresentationStyle = .fullScreen
+        screen.modalPresentationCapturesStatusBarAppearance = true
         // Grows out of the item's tile, and back into the tile of the last one seen.
-        screen.preferredTransition = .zoom { [weak self, weak viewer] _ in
+        let options = UIViewController.Transition.ZoomOptions()
+        options.interactiveDismissShouldBegin = { [weak viewer] in $0.willBegin && viewer?.isZoomedIn != true }
+        screen.preferredTransition = .zoom(options: options) { [weak self, weak viewer] _ in
             guard let self, let path = dataSource?.indexPath(for: record.id),
                   let cell = collectionView.cellForItem(at: path) as? HistoryMosaicCell else { return nil }
             return cell.tileView(for: viewer?.index ?? index)

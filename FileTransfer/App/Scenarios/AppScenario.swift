@@ -14,6 +14,8 @@ nonisolated struct AppScenario: Sendable {
         /// First launch: the four chapters of the "How It Works" story, then
         /// the permissions: one granted, one still to be asked.
         case storyFind, storyConnect, storySend, storyBrowser, storyPermissions
+        /// "Permissions" in the ⋯ menu, where the ad network needs consent.
+        case permissions
         /// First launch after the story: picking an emoji and a name.
         case onboarding
         /// No devices nearby yet.
@@ -146,7 +148,7 @@ nonisolated struct AppScenario: Sendable {
         ]
 
         switch id {
-        case .storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .onboarding:
+        case .storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .permissions, .onboarding:
             self.me = nil
             self.peers = []
             connected = []; history = []; events = []
@@ -240,7 +242,7 @@ nonisolated struct AppScenario: Sendable {
         case .storyConnect: .story(.connect)
         case .storySend: .story(.send)
         case .storyBrowser: .story(.browser)
-        case .storyPermissions: .permissions
+        case .storyPermissions, .permissions: .permissions
         default: nil
         }
         lastRecipient = id == .quickResend ? 1 : nil

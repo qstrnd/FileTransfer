@@ -110,6 +110,69 @@ struct HowItWorksViewModelTests {
         #expect(mac.permissions == [.localNetwork])
     }
 
+    @Test func thePermissionsOpenWithoutTheStory() {
+        var finished = false
+        let viewModel = HowItWorksViewModel(
+            isReplay: true, permissionsOnly: true, permissions: permissions(hasAds: false), onFinish: { finished = true }
+        )
+        #expect(viewModel.page == .permissions)
+        viewModel.showPrevious()
+        #expect(viewModel.page == .permissions)
+        #expect(!finished)
+    }
+
+    // MARK: Ad consent
+
+    @Test func consentIsAskedOnlyWhereItsNeeded() async {
+        let consent = FakeConsentGate(status: .notNeeded)
+        let viewModel = permissions(consent: consent)
+        await viewModel.refreshConsent()
+        #expect(viewModel.permissions == [.localNetwork, .tracking])
+        consent.status = .notAsked
+        await viewModel.refreshConsent()
+        #expect(viewModel.permissions == [.localNetwork, .tracking, .adConsent])
+        #expect(viewModel.firstAboutAds == .tracking)
+        let paid = permissions(consent: consent, hasAds: false)
+        await paid.refreshConsent()
+        #expect(paid.permissions == [.localNetwork])
+    }
+
+    @Test func consentComesAfterTracking() async {
+        let network = FakeNetworkGate(), consent = FakeConsentGate(status: .notAsked)
+        let viewModel = permissions(network, consent: consent)
+        await viewModel.refreshConsent()
+        await viewModel.askNext()
+        network.answer(true)
+        #expect(viewModel.next == .tracking)
+        await viewModel.askNext()
+        #expect(viewModel.next == .adConsent)
+        await viewModel.askNext()
+        #expect(consent.asked == 1)
+        #expect(viewModel.adConsent == .canChange && viewModel.next == nil)
+        await viewModel.askForConsent()
+        #expect(consent.asked == 2, "may be changed at any time")
+    }
+
+    /// Asked before the first ad, say, by someone who never saw this screen.
+    @Test func someoneWhoRefusedInTheFormIsntAskedAboutTracking() async {
+        let consent = FakeConsentGate(status: .canChange, allowsTracking: false)
+        let viewModel = permissions(consent: consent)
+        await viewModel.refreshConsent()
+        #expect(viewModel.permissions == [.localNetwork, .adConsent])
+        #expect(viewModel.firstAboutAds == .adConsent)
+    }
+
+    /// No internet: the form is asked for again before the first ad.
+    @Test func aFormThatDoesntOpenKeepsNobodyHere() async {
+        let consent = FakeConsentGate(status: .notAsked)
+        consent.opens = false
+        let viewModel = permissions(FakeNetworkGate(), FakeTrackingGate(answer: .on), consent: consent)
+        await viewModel.refreshConsent()
+        await viewModel.askForConsent()
+        #expect(viewModel.permissions == [.localNetwork, .tracking])
+        #expect(!viewModel.isAsking)
+    }
+
     @Test func reopenedFromTheMenuItLooksTheAnswerUp() {
         let network = FakeNetworkGate()
         let viewModel = PermissionsViewModel(
@@ -130,9 +193,10 @@ struct HowItWorksViewModelTests {
     }
 
     private func permissions(
-        _ network: FakeNetworkGate = FakeNetworkGate(), _ tracking: FakeTrackingGate = FakeTrackingGate(), hasAds: Bool = true
+        _ network: FakeNetworkGate = FakeNetworkGate(), _ tracking: FakeTrackingGate = FakeTrackingGate(),
+        consent: FakeConsentGate? = nil, hasAds: Bool = true
     ) -> PermissionsViewModel {
-        PermissionsViewModel(networkGate: network, trackingGate: tracking, hasAds: { hasAds }, wasNetworkAsked: false)
+        PermissionsViewModel(networkGate: network, trackingGate: tracking, consentGate: consent, hasAds: { hasAds }, wasNetworkAsked: false)
     }
 }
 
@@ -145,6 +209,22 @@ private final class FakeNetworkGate: LocalNetworkAccessGate {
     }
     func stop() { onResult = nil }
     func answer(_ result: Bool) { onResult?(result) }
+}
+
+private final class FakeConsentGate: AdConsentGate {
+    var status: AdConsentStatus
+    var opens = true
+    private(set) var asked = 0
+    let allowsTrackingQuestion: Bool
+    init(status: AdConsentStatus, allowsTracking: Bool = true) {
+        self.status = status
+        allowsTrackingQuestion = allowsTracking
+    }
+    func refresh() async {}
+    func ask() async {
+        asked += 1
+        if opens { status = .canChange }
+    }
 }
 
 private final class FakeTrackingGate: TrackingPermissionGate {

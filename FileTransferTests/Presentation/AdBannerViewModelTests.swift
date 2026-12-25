@@ -21,7 +21,9 @@ private final class MockAdRemovalGate: AdRemovalGate, @unchecked Sendable {
 private final class MockAdGate: AdGate {
     var canRequest = true
     var hasAd = true
-    var offersPrivacyChoices = false
+    var consent = AdConsentStatus.notNeeded
+    var allowsTrackingQuestion = true
+    private(set) var consentRequests = 0
     /// Runs while an ad is loading.
     var whileLoading: () async -> Void = {}
     private(set) var prepareCount = 0
@@ -33,7 +35,8 @@ private final class MockAdGate: AdGate {
         await whileLoading()
         return hasAd ? NativeAdContent(id: UUID(), headline: "Ad \(loadCount)", callToAction: nil, icon: nil) : nil
     }
-    func showPrivacyChoices() async {}
+    func refreshConsent() async { consentRequests += 1 }
+    func askForConsent() async { consentRequests += 1 }
 }
 
 private final class TestClock { var now = Date(timeIntervalSince1970: 1_000_000) }
@@ -98,17 +101,36 @@ struct AdBannerViewModelTests {
     }
 
     @Test func changingPrivacyChoicesAsksForConsentAgain() async {
-        ads.offersPrivacyChoices = true
+        ads.consent = .canChange
         let vm = makeViewModel()
         await vm.start()
         await vm.refreshAd()
-        #expect(vm.offersPrivacyChoices)
+        #expect(vm.consent == .canChange)
         ads.canRequest = false
-        await vm.showPrivacyChoices()
+        await vm.askForConsent()
         #expect(ads.prepareCount == 2)
         #expect(vm.showsBanner == false)
     }
 
+    @Test func peopleWhoPaidAreNeverAskedForConsent() async {
+        let gate = MockAdRemovalGate(); gate.adFree = true
+        ads.consent = .notAsked
+        let vm = makeViewModel(gate)
+        await vm.start()
+        await vm.refreshConsent()
+        await vm.askForConsent()
+        #expect(vm.consent == .notNeeded)
+        #expect(ads.consentRequests == 0)
+    }
+
+    /// On first launch the permissions come before the Search screen.
+    @Test func answeringBeforeTheFirstAdLoadsNone() async {
+        ads.consent = .notAsked
+        let vm = makeViewModel()
+        await vm.start()
+        await vm.askForConsent()
+        #expect(ads.consentRequests == 1 && ads.prepareCount == 0)
+    }
 
     @Test func showsBannerWithPriceWhenNotPurchased() async {
         let vm = makeViewModel()

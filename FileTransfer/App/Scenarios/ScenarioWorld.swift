@@ -36,8 +36,8 @@ final class ScenarioWorld {
         self.scenario = scenario
         service = ScenarioNearbyService(scenario: scenario)
         adBanner = AdBannerViewModel(
-            gate: ScenarioAdRemovalGate(adFree: ![.advertisement, .storyPermissions].contains(scenario.id)),
-            ads: ScenarioAdGate()
+            gate: ScenarioAdRemovalGate(adFree: ![.advertisement, .storyPermissions, .permissions].contains(scenario.id)),
+            ads: ScenarioAdGate(consent: scenario.id == .permissions ? .canChange : .notNeeded)
         )
         let container = try! ModelContainer(
             for: TransferItem.self,
@@ -248,7 +248,10 @@ nonisolated struct ScenarioAdRemovalGate: AdRemovalGate {
 
 /// The same made-up ad every time, without the ad network.
 final class ScenarioAdGate: AdGate {
-    let offersPrivacyChoices = false
+    let consent: AdConsentStatus
+    let allowsTrackingQuestion = true
+    init(consent: AdConsentStatus = .notNeeded) { self.consent = consent }
+    func refreshConsent() async {}
     func prepare() async -> Bool { true }
     func loadAd() async -> NativeAdContent? {
         let icon = UIGraphicsImageRenderer(size: CGSize(width: 102, height: 102)).pngData { context in
@@ -258,6 +261,6 @@ final class ScenarioAdGate: AdGate {
         }
         return NativeAdContent(id: UUID(), headline: "Plan your next trip", callToAction: "Install", icon: icon)
     }
-    func showPrivacyChoices() async {}
+    func askForConsent() async {}
 }
 #endif

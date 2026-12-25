@@ -25,6 +25,7 @@ struct SearchView: View {
     /// Draws an ad in that slot.
     var adCard: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
     var onShowHowItWorks: () -> Void = {}
+    var onShowPermissions: () -> Void = {}
 
     @State private var showRings = false
     @State private var showText = false
@@ -106,10 +107,7 @@ struct SearchView: View {
                 message: viewModel.receivedMessage,
                 historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedMessage = nil },
-                onCopied: {
-                    HapticFeedbackService.shared.light()
-                    ToastCenter.shared.show { CopiedToast() }
-                },
+                onCopied: showCopied,
                 onOpenLink: { viewModel.openLink($0) },
                 onShareLink: { viewModel.shareLink($0) }
             )
@@ -322,6 +320,11 @@ struct SearchView: View {
         }
     }
 
+    private func showCopied() {
+        HapticFeedbackService.shared.light()
+        ToastCenter.shared.show { CopiedToast() }
+    }
+
     // MARK: - Quick resend
 
     private var quickSendDialogTitle: String {
@@ -338,13 +341,11 @@ struct SearchView: View {
             viewModel: viewModel.settings,
             onEditProfile: { viewModel.goBack() },
             onShowHowItWorks: onShowHowItWorks,
+            onShowPermissions: onShowPermissions,
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },
             removeAdsTitle: adBanner.flatMap { $0.offersRemoval ? $0.removeAdsTitle : nil },
             onRemoveAds: { Task { await adBanner?.removeAds() } },
-            onAdPrivacyChoices: adBanner.flatMap { banner in
-                banner.offersPrivacyChoices ? { Task { await banner.showPrivacyChoices() } } : nil
-            },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
             insetFromCorner: insetFromCorner
         )
@@ -629,6 +630,7 @@ struct SearchView: View {
             viewModel: viewModel,
             maxSheetWidth: maxSheetWidth,
             onShareText:       tapShare { textShare = .everyConnected },
+            onTextCopied:      showCopied,
             onSharePhoto:      tapShare { mediaPicker = .everyConnected },
             onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },
@@ -649,6 +651,7 @@ struct SearchView: View {
             compactActions: compactActions,
             topMargin: topMargin,
             onShareText:       tapShare { textShare = .everyConnected },
+            onTextCopied:      showCopied,
             onSharePhoto:      tapShare { mediaPicker = .everyConnected },
             onShareFile:       tapShare { filePicker = .everyConnected },
             onShareContact:    tapShare { showContactPicker = true },

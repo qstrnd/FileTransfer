@@ -1,4 +1,3 @@
-import QuickLook
 import SwiftUI
 import UIKit
 
@@ -140,6 +139,7 @@ final class TransferCurtainViewController: UIViewController {
 
     var thumbnailGate: (any HistoryThumbnailGate)?
     var onDeleteRecord: ((UUID) -> Void)?
+    var onTextCopied: (() -> Void)?
     /// Re-send a history record's attachments to the currently selected devices.
     var onSendToDevices: ((TransferRecord) -> Void)?
     var currentPreviewURLs: [URL] = []
@@ -269,24 +269,20 @@ final class TransferCurtainViewController: UIViewController {
         applySnapshot()
     }
 
-    /// Closes what the history opened and brings the sheet back to its resting
-    /// detent, once for each share that arrives from another app.
+    /// Brings the sheet back to its resting detent, once for each share that
+    /// arrives. What the history opened is closed by `OpenScreens`.
     func makeWay(forShared id: UUID?) {
         guard id != sharedID else { return }
         sharedID = id
         guard id != nil else { return }
         cancelDelete?()
-        // Only the history's own: SwiftUI's sheets are closed by SwiftUI.
-        if let open = presentedViewController,
-           open is QLPreviewController || open is UIActivityViewController || open is UIAlertController {
-            open.dismiss(animated: true)
-        }
         guard !isPinnedExpanded, hasSnappedInitially else { return }
         collectionView.setContentOffset(.zero, animated: false)
         computeDetents()
         setOffset(collapsedOffset, animated: true)
     }
     private var sharedID: UUID?
+
     /// Puts the swiped row back while its delete confirmation is open.
     var cancelDelete: (() -> Void)?
 

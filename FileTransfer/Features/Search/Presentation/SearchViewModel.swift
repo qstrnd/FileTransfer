@@ -111,6 +111,8 @@ final class SearchViewModel {
     /// enabled — i.e. the pasteboard has content — is detected by the curtain
     /// itself, see `TransferCurtainViewController.refreshPasteboardAvailability`.)
     var pendingPasteboardShare: PasteboardShareContent?
+    /// Closes the UIKit screens that would hide what was just shared.
+    private let closeScreens: () -> Void
     /// Items shared in from another app's share sheet, waiting for devices.
     var pendingSharedItems: ShareSendPlan? { shareHandoffUseCase.pending }
 
@@ -234,9 +236,11 @@ final class SearchViewModel {
         shareInbox: (any ShareHandoffInboxGate)? = nil,
         browserAccessGate: (any BrowserAccessGate)? = nil,
         linkHandler: any LinkHandlingGate = SystemLinkHandler(),
+        closeScreens: @escaping () -> Void = { OpenScreens.closeForSharedItems() },
         onBack: @escaping () -> Void
     ) {
         self.linkHandler = linkHandler
+        self.closeScreens = closeScreens
         self.quickResendUseCase = QuickResendUseCase(history: connectionHistory)
         self.emoji = emoji
         self.name = name
@@ -665,9 +669,9 @@ final class SearchViewModel {
     func retryFileTransfer() { sendFileUseCase.retry(connected: connectedPeers) }
     func dismissFileTransfer() { sendFileUseCase.dismiss() }
 
-    /// Re-sends the attachments of a history record to the currently connected
-    /// devices (the ⋯ menu's "Send to Selected Devices"). Photos go through the
-    /// media path, everything else through the file path.
+    /// Sends a history record again, to the currently connected devices (the ⋯
+    /// menu's "Send to 2 devices"): a message as text, photos through the media
+    /// path, everything else through the file path.
     func resendFromHistory(_ record: TransferRecord) {
         guard !connectedPeers.isEmpty else {
             haptics.warning()
@@ -675,6 +679,10 @@ final class SearchViewModel {
                 id: "resendNoPeers", duration: 3,
                 content: AnyView(WarningToastCapsule(text: String(localized: "Select a device to share with first")))
             )
+            return
+        }
+        if record.type == .text {
+            sendText(record.detail ?? "")
             return
         }
         let urls = record.attachmentURLs
@@ -740,9 +748,11 @@ final class SearchViewModel {
     /// Picks up a share left by the share extension. Runs on start, on
     /// returning to the foreground, and when the extension opens the app.
     func refreshSharedItems() {
+        let previous = pendingSharedItems?.id
         shareHandoffUseCase.refresh(
             sendOnScreen: outgoingMediaTransfer != nil || outgoingFileTransfer != nil
         )
+        if let id = pendingSharedItems?.id, id != previous { closeScreens() }
     }
 
     /// Sends the shared items to the connected devices. Needs at least one,

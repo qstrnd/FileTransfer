@@ -26,8 +26,10 @@ struct PermissionCards: View {
             ForEach(viewModel.permissions, id: \.self) { permission in
                 PermissionCard(
                     permission: permission,
+                    introducesAds: permission == viewModel.firstAboutAds,
                     answer: viewModel.answer(permission),
-                    isNext: !viewModel.isAsking && viewModel.next == permission
+                    isNext: !viewModel.isAsking && viewModel.next == permission,
+                    onChange: { Task { await viewModel.askForConsent() } }
                 )
             }
         }
@@ -38,8 +40,10 @@ struct PermissionCards: View {
 
 private struct PermissionCard: View {
     let permission: PermissionsViewModel.Permission
+    let introducesAds: Bool
     let answer: PermissionAnswer
     let isNext: Bool
+    let onChange: () -> Void
 
     var body: some View {
         HStack(alignment: .top, spacing: 14) {
@@ -52,13 +56,13 @@ private struct PermissionCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(permission.title).font(.headline)
-                Text(permission.reason)
+                Text(permission.reason(introducesAds: introducesAds))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ViewThatFits(in: .horizontal) {
-                    HStack { status; Spacer(minLength: 12); settingsButton }
-                    VStack(alignment: .leading, spacing: 8) { status; settingsButton }
+                    HStack { status; if answer != .canChange { Spacer(minLength: 12) }; button }
+                    VStack(alignment: .leading, spacing: 8) { status; button }
                 }
                 .font(.subheadline.weight(.semibold))
                 .padding(.top, 6)
@@ -92,6 +96,8 @@ private struct PermissionCard: View {
             case .off:
                 Image(systemName: "minus.circle.fill").accessibilityHidden(true)
                 Text("Off")
+            case .canChange:
+                EmptyView()
             }
         }
         .lineLimit(1)
@@ -100,8 +106,12 @@ private struct PermissionCard: View {
     }
 
     @ViewBuilder
-    private var settingsButton: some View {
-        if answer == .off {
+    private var button: some View {
+        if answer == .canChange {
+            Button(action: onChange) { Text("Change Choices").lineLimit(1).minimumScaleFactor(0.8) }
+                .buttonStyle(.borderless)
+                .frame(minHeight: 24)
+        } else if answer == .off {
             Button {
                 guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
                 UIApplication.shared.open(url)
@@ -117,6 +127,7 @@ private extension PermissionsViewModel.Permission {
     var symbol: String {
         switch self {
         case .localNetwork: "wifi"
+        case .adConsent: "hand.raised.fill"
         case .tracking: "megaphone.fill"
         }
     }
@@ -124,6 +135,7 @@ private extension PermissionsViewModel.Permission {
     var tint: Color {
         switch self {
         case .localNetwork: .blue
+        case .adConsent: .indigo
         case .tracking: .orange
         }
     }
@@ -131,13 +143,19 @@ private extension PermissionsViewModel.Permission {
     var title: LocalizedStringResource {
         switch self {
         case .localNetwork: "Local Network"
+        case .adConsent: "Ad Privacy Choices"
         case .tracking: "Ad Tracking"
         }
     }
 
-    var reason: LocalizedStringResource {
+    /// The first card about ads says that there is one.
+    func reason(introducesAds: Bool) -> LocalizedStringResource {
         switch self {
         case .localNetwork: "Needed to find devices nearby and send files to them."
+        case .adConsent:
+            introducesAds
+                ? "The app shows a small ad from Google. Choose how Google may use data from this device."
+                : "Google provides the ads. Choose how it may use data from this device."
         case .tracking: "The app shows a small ad. Tracking lets ads fit you better. What you send is never shared with advertisers."
         }
     }

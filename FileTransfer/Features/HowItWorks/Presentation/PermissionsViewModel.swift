@@ -6,31 +6,37 @@ import Observation
 @Observable
 final class PermissionsViewModel {
     enum Permission: CaseIterable, Sendable {
-        case localNetwork, tracking
+        case localNetwork, tracking, adConsent
     }
 
     private(set) var localNetwork: PermissionAnswer
     private(set) var tracking: PermissionAnswer
+    /// Nil where the ad network needs no consent.
+    private(set) var adConsent: PermissionAnswer?
 
     private let networkGate: any LocalNetworkAccessGate
     private let trackingGate: (any TrackingPermissionGate)?
+    private let consentGate: (any AdConsentGate)?
     private let hasAds: () -> Bool
     /// False while a system question covers the app.
     private var isActive = true
 
     /// - Parameters:
     ///   - trackingGate: Nil where there are no ads (Mac).
+    ///   - consentGate: Likewise.
     ///   - hasAds: False for people who bought Remove Ads: they aren't asked.
     ///   - wasNetworkAsked: The system has already asked about the local
     ///     network, so looking the answer up can't bring up its question.
     init(
         networkGate: any LocalNetworkAccessGate,
         trackingGate: (any TrackingPermissionGate)?,
+        consentGate: (any AdConsentGate)? = nil,
         hasAds: @escaping () -> Bool,
         wasNetworkAsked: Bool
     ) {
         self.networkGate = networkGate
         self.trackingGate = trackingGate
+        self.consentGate = consentGate
         self.hasAds = hasAds
         localNetwork = .notAsked
         tracking = trackingGate?.answer ?? .notAsked
@@ -38,12 +44,28 @@ final class PermissionsViewModel {
     }
 
     var permissions: [Permission] {
-        trackingGate != nil && hasAds() ? [.localNetwork, .tracking] : [.localNetwork]
+        guard hasAds() else { return [.localNetwork] }
+        var shown: [Permission] = [.localNetwork]
+        if trackingGate != nil, asksForTracking { shown.append(.tracking) }
+        // Last, since only some countries have it.
+        if adConsent != nil { shown.append(.adConsent) }
+        return shown
+    }
+
+    /// The card that says there is an ad.
+    var firstAboutAds: Permission? { permissions.first { $0 != .localNetwork } }
+
+    /// Someone who refused personalized ads in the consent form isn't asked
+    /// the same again.
+    private var asksForTracking: Bool {
+        guard tracking == .notAsked, adConsent == .canChange, let consentGate else { return true }
+        return consentGate.allowsTrackingQuestion
     }
 
     func answer(_ permission: Permission) -> PermissionAnswer {
         switch permission {
         case .localNetwork: localNetwork
+        case .adConsent: adConsent ?? .canChange
         case .tracking: tracking
         }
     }
@@ -56,6 +78,7 @@ final class PermissionsViewModel {
         guard !isAsking, let next else { return }
         switch next {
         case .localNetwork: askAboutLocalNetwork()
+        case .adConsent: await askForConsent()
         case .tracking:
             guard let trackingGate else { return }
             tracking = .asking
@@ -74,6 +97,34 @@ final class PermissionsViewModel {
     }
 
     func stop() { networkGate.stop() }
+
+    // MARK: Ad consent
+
+    /// The answer isn't an on or off: the form lists many choices.
+    func refreshConsent() async {
+        await consentGate?.refresh()
+        guard adConsent != .asking else { return }
+        updateConsent()
+    }
+
+    /// For the first time, or again to change the answer.
+    func askForConsent() async {
+        guard !isAsking, adConsent != nil, let consentGate else { return }
+        adConsent = .asking
+        await consentGate.ask()
+        updateConsent()
+        // The form couldn't be shown (no internet). It mustn't keep anyone
+        // here: it comes up again before the first ad.
+        if adConsent == .notAsked { adConsent = nil }
+    }
+
+    private func updateConsent() {
+        adConsent = switch consentGate?.status {
+        case .notAsked: .notAsked
+        case .canChange: .canChange
+        case .notNeeded, nil: nil
+        }
+    }
 
     // MARK: Local network
 
