@@ -69,6 +69,13 @@ final class SendFileUseCase {
         )
     }
 
+    /// Goes on with what an earlier launch of the app didn't finish sending to `peer`.
+    func resumeUnfinished(to peer: Peer) {
+        sender.resume(to: peer) { [session] peer, onItemCompleted in
+            session.resumeSends(to: peer, onItemCompleted: onItemCompleted)
+        }
+    }
+
     func cancel() { sender.cancel() }
     func retry(connected: [Peer]) { sender.retry(connected: connected) }
     func dismiss() { sender.dismiss() }

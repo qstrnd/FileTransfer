@@ -89,7 +89,8 @@ private struct Harness {
     let peer = Peer(displayName: "🦊 Bob", deviceID: UUID())
     let authorizer = UploadTokenAuthorizer()
 
-    init(retryPolicy: TransferRetryPolicy = TransferRetryPolicy(maxAttempts: 2, baseDelay: .milliseconds(1), maxDelay: .milliseconds(4))) {
+    init(retryPolicy: TransferRetryPolicy = TransferRetryPolicy(maxAttempts: 2, baseDelay: .milliseconds(1), maxDelay: .milliseconds(4)),
+         store: (any UnfinishedSendGate)? = nil, checkEvery: Duration = .seconds(5)) {
         uploadGate = FakeUploadGate()
         resolver = FakeEndpointResolver()
         direct = FakeDirectFallback()
@@ -99,7 +100,8 @@ private struct Harness {
             directFallback: direct,
             checksummer: InstantChecksummer(),
             retryPolicy: retryPolicy,
-            authorizer: authorizer
+            authorizer: authorizer,
+            store: store, checkEvery: checkEvery
         )
         authorizer.storeOutboundPass(UploadPass(token: "token", serverKey: "bob's key"), for: peer.deviceID!)
         coordinator.setLocalIdentity(deviceID: UUID(), displayName: "🐱 Alice")
@@ -142,6 +144,41 @@ struct HTTPTransferSendCoordinatorTests {
         #expect(outcomes.count == 1)
         #expect((try? outcomes[0].get()) != nil)
         #expect(progresses[0].completedUnitCount == progresses[0].totalUnitCount)
+    }
+
+    /// The system keeps trying without a word when the other device is gone.
+    @Test func anUploadThatStandsStill_pausesOnceTheConnectionIsOver() async {
+        let store = UnfinishedSendStore(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+        let harness = Harness(store: store, checkEvery: .milliseconds(2))
+        let url = harness.makeTempFile("a.mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var outcomes = 0
+        let progress = harness.coordinator.sendFiles(
+            [FileToSend(url: url, name: "a.mov", index: 0, total: 1)], to: harness.peer, endpoint: harness.endpoint) { _ in outcomes += 1 }[0]
+        for _ in 0..<2000 where harness.uploadGate.requests.isEmpty { try? await Task.sleep(for: .milliseconds(2)) }
+
+        harness.authorizer.revoke(peerDeviceID: harness.peer.deviceID!)
+        for _ in 0..<2000 where !progress.isPaused { try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(progress.isPaused)
+        #expect(harness.uploadGate.requests.count == 1, "nothing to try without the other device")
+        #expect(harness.coordinator.isIdle)
+        #expect(outcomes == 0)
+        progress.cancel()
+    }
+
+    @Test func noRoomOnTheOtherDevice_failsRightAway() async {
+        let harness = Harness()
+        let url = harness.makeTempFile("a.mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        var error: TransferSendError?
+        _ = harness.coordinator.sendFiles(
+            [FileToSend(url: url, name: "a.mov", index: 0, total: 1)], to: harness.peer, endpoint: harness.endpoint) {
+            if case .failure(let failure) = $0 { error = failure }
+        }
+        await harness.settle()
+        harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .rejected(status: 413))
+        #expect(error == .serverRejected(status: 413))
+        #expect(harness.direct.fileCalls.isEmpty)
     }
 
     @Test func progress_isWhatTheReceiverHas_notWhatWasHandedToTheSystem() async {

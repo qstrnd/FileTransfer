@@ -35,6 +35,10 @@ protocol PeerSessionEvents: AnyObject {
     )
     /// The sender gave up on an incoming batch; drop what arrived of it.
     func transferAbandoned(transferID: String, from peer: Peer)
+    /// How much of an item has arrived.
+    func itemProgressed(transferID: String, itemKey: String, fraction: Double)
+    /// `peer` is back, and it didn't get everything before the app was closed.
+    func unfinishedSendsFound(to peer: Peer)
 }
 
 // MARK: - PeerSessionAdapter
@@ -58,6 +62,14 @@ final class PeerSessionAdapter: NearbySessionServiceDelegate {
     func didAbandonTransfer(transferID: String, from peer: Peer) {
         events?.transferAbandoned(transferID: transferID, from: peer)
     }
+
+    func didReceiveBytes(_ bytes: Int64, of size: Int64, ofItem itemKey: String, from peer: Peer) {
+        guard size > 0 else { return }
+        events?.itemProgressed(
+            transferID: String(itemKey.prefix { $0 != "/" }), itemKey: itemKey, fraction: Double(bytes) / Double(size))
+    }
+
+    func didFindUnfinishedSends(to peer: Peer) { events?.unfinishedSendsFound(to: peer) }
 
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
         events?.mediaTransferStarted(transferID: transferID, totalCount: totalCount, from: peer)

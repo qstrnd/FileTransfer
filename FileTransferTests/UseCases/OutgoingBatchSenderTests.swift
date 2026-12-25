@@ -122,6 +122,36 @@ struct OutgoingBatchSenderTests {
         #expect(await waitUntil { h.sender.transfer == nil })
     }
 
+    // MARK: Interrupted sends
+
+    @Test func aPausedSend_saysSoUntilItGoesOn() async throws {
+        let h = makeHarness()
+        await start(h, to: [fox])
+        let items = try #require(h.transport.progresses[fox.id])
+        items.forEach { $0.pause() }
+        #expect(await waitUntil { h.sender.transfer?.isPaused == true })
+        // One item on its way again is enough.
+        items[0].resume()
+        #expect(await waitUntil { h.sender.transfer?.isPaused == false })
+    }
+
+    @Test func aSendFromAnEarlierLaunch_isShownWithoutASecondRecord() async {
+        let h = makeHarness()
+        let transport = h.transport
+        h.sender.resume(to: fox) { peer, onItem in transport.send(peer, onItem) }
+        #expect(h.sender.transfer?.totalItems == 2)
+        transport.finish(fox, [true, true])
+        #expect(h.sender.transfer?.isComplete == true)
+        #expect(h.history.records.isEmpty)
+        #expect(await waitUntil { h.sender.transfer == nil })
+    }
+
+    @Test func nothingLeftToSend_showsNothing() {
+        let h = makeHarness()
+        h.sender.resume(to: fox) { _, _ in [] }
+        #expect(h.sender.transfer == nil)
+    }
+
     // MARK: Cancel
 
     @Test func cancel_stopsEveryItemAndRemovesTheRecord() async {

@@ -16,4 +16,10 @@ protocol TransferActivityGate: AnyObject {
     func startActivity(key: String, peerName: String, direction: TransferActivityDirection, totalItems: Int)
     func updateActivity(key: String, progress: Double, completedItems: Int)
     func endActivity(key: String, outcome: TransferActivityOutcome)
+    /// Takes everything down while the system shows the progress itself.
+    func setHidden(_ isHidden: Bool)
+}
+
+extension TransferActivityGate {
+    func setHidden(_ isHidden: Bool) {}
 }

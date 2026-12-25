@@ -17,6 +17,7 @@ struct NetworkNearbyServiceTests {
         let certificate: DeviceCertificate
         let tokens = UploadTokenAuthorizer()
         let service: NetworkNearbyService
+        private(set) var screenStaysOn = false
         /// What the app would hear, in order.
         var events: [String] = []
         var peers: [Peer] = []
@@ -27,8 +28,11 @@ struct NetworkNearbyServiceTests {
             self.id = id
             self.name = name
             self.certificate = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey())!
+            var screen: @MainActor (Bool) -> Void = { _ in }
             service = NetworkNearbyService(
-                certificate: self.certificate, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout)
+                certificate: self.certificate, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout,
+                keepScreenOn: { screen($0) })
+            screen = { [weak self] in self?.screenStaysOn = $0 }
             service.delegate = self
             service.start(displayName: name, deviceID: id)
         }
@@ -268,6 +272,17 @@ struct NetworkNearbyServiceTests {
         #expect(await Self.wait { owl.events.last == "text hello from 🐻 Bear" })
     }
 
+    @Test func aNewNameReachesTheOtherDevice_overTheSameConnection() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        fox.service.start(displayName: "🐺 Wolf", deviceID: fox.id)
+        owl.service.start(displayName: "🦆 Duck", deviceID: owl.id)
+        #expect(await Self.wait { owl.events.last == "found 🐺 Wolf" && fox.events.last == "found 🦆 Duck" })
+        fox.service.send(text: "still here", to: owl.peer)
+        #expect(await Self.wait { owl.events.last == "text still here from 🐺 Wolf" })
+        #expect(!(fox.events + owl.events).contains { $0.hasPrefix("disconnected") })
+    }
+
     // MARK: - Files
 
     @Test func filesArriveIntact_inBothDirections() async throws {
@@ -317,8 +332,10 @@ struct NetworkNearbyServiceTests {
         var outcome: Result<Void, TransferSendError>?
         let progress = fox.service.sendFiles([FileToSend(url: url, name: "huge.bin", index: 0, total: 1)], to: owl.peer) { outcome = $0 }
         #expect(await Self.wait { owl.service.isReceiving && (progress.first?.completedUnitCount ?? 0) > 0 })
+        #expect(fox.screenStaysOn && owl.screenStaysOn)
         progress.first?.cancel()
         #expect(await Self.wait { outcome != nil && owl.events.contains("abandoned 🦊 Fox") && !owl.service.isReceiving })
+        #expect(await Self.wait { !fox.screenStaysOn && !owl.screenStaysOn })
         guard case .failure(.cancelled) = outcome else { Issue.record("expected a cancellation, got \(String(describing: outcome))"); return }
         #expect(owl.received.isEmpty)
         // The connection is still good.

@@ -25,11 +25,20 @@ final class HTTPFileTransferServer: FileTransferServerGate {
     // Handlers are registered/removed on the main actor; each handler's own
     // state lives on its connection queue.
     private var handlerRefs: [ObjectIdentifier: HTTPConnectionHandler] = [:]
-    private let ledger = TransferReceptionLedger()
+    private let store: PartialTransferStore
+    private let defaults: UserDefaults?
+    private static let portKey = "transferServerPort"
     private let authorizer: any UploadAuthorizing
     private let certificate: DeviceCertificate
 
-    init(authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: DeviceCertificate = .device) {
+    /// - Parameter defaults: remembers the port. An upload the sender's system is
+    ///   still trying finds the server again when it comes back at the same one.
+    init(
+        authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: DeviceCertificate = .device,
+        store: PartialTransferStore = .shared, defaults: UserDefaults? = nil
+    ) {
+        self.store = store
+        self.defaults = defaults
         self.certificate = certificate
         self.authorizer = authorizer
     }
@@ -50,9 +59,22 @@ final class HTTPFileTransferServer: FileTransferServerGate {
 
     func start(deviceID: UUID, displayName: String) {
         guard listener == nil else { return }
+        store.removeExpired()
+        listen(on: usualPort, deviceID: deviceID, displayName: displayName)
+        // Arrived in full just before the app was ended.
+        for items in store.takeLeftOver() {
+            guard let first = items.first else { continue }
+            Task { announce(first.info, from: first.sender, earlier: items) }
+        }
+    }
 
+    private var usualPort: NWEndpoint.Port? {
+        (defaults?.integer(forKey: Self.portKey)).flatMap(UInt16.init(exactly:)).flatMap { $0 > 0 ? NWEndpoint.Port(rawValue: $0) : nil }
+    }
+
+    private func listen(on usualPort: NWEndpoint.Port?, deviceID: UUID, displayName: String) {
         let parameters = Self.parameters(certificate)
-        guard let listener = try? NWListener(using: parameters) else {
+        guard let listener = try? usualPort.map({ try NWListener(using: parameters, on: $0) }) ?? NWListener(using: parameters) else {
             Self.log.error("failed to create NWListener")
             return
         }
@@ -64,12 +86,21 @@ final class HTTPFileTransferServer: FileTransferServerGate {
             txtRecord: txt
         )
 
-        listener.stateUpdateHandler = { state in
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
             switch state {
             case .ready:
-                Self.log.info("listener ready on port \(listener.port?.rawValue ?? 0)")
+                let port = listener?.port?.rawValue ?? 0
+                Self.log.info("listener ready on port \(port)")
+                Task { @MainActor in self?.defaults?.set(Int(port), forKey: Self.portKey) }
             case .failed(let error):
                 Self.log.error("listener failed: \(error.localizedDescription, privacy: .public)")
+                // Someone else has the port now: any other will do.
+                guard usualPort != nil else { return }
+                Task { @MainActor in
+                    guard let self, let listener, self.listener === listener else { return }
+                    listener.cancel()
+                    self.listen(on: nil, deviceID: deviceID, displayName: displayName)
+                }
             default:
                 break
             }
@@ -89,28 +120,51 @@ final class HTTPFileTransferServer: FileTransferServerGate {
     func stop() {
         guard listener != nil || !handlerRefs.isEmpty else { return }
         Self.log.info("server stopping — cancelling \(self.handlerRefs.count) connection(s)")
-        isDraining = false
         listener?.cancel()
         listener = nil
         for handler in handlerRefs.values { handler.cancel() }
         handlerRefs.removeAll()
         bodyStartedIDs.removeAll()
+        expected.removeAll()
         setActiveReceptions(0)
-        ledger.reset()
     }
 
-    private var isDraining = false
+    // MARK: - Unfinished batches
 
-    func drain() {
-        guard !handlerRefs.isEmpty else {
-            stop()
-            return
+    /// Unfinished batches whose next upload can be expected any moment, by ID,
+    /// with what ends the wait.
+    private var expected: [String: Task<Void, Never>] = [:]
+    /// Longer than a sender waits between two attempts.
+    private static let expectNextFor: Duration = .seconds(20)
+
+    var isBusy: Bool { activeReceptionCount > 0 || !expected.isEmpty }
+
+    private func expectMore(of transferID: String) {
+        expected[transferID]?.cancel()
+        expected[transferID] = Task { [weak self] in
+            try? await Task.sleep(for: Self.expectNextFor)
+            guard !Task.isCancelled else { return }
+            self?.expectNoMore(of: transferID)
         }
-        Self.log.info("server draining — \(self.handlerRefs.count) reception(s) in flight")
-        isDraining = true
-        listener?.cancel()
-        listener = nil
     }
+
+    private func expectNoMore(of transferID: String) {
+        guard let wait = expected.removeValue(forKey: transferID) else { return }
+        wait.cancel()
+        delegate?.serverReceptionActivityChanged()
+    }
+
+    func discard(transferID: String, from senderID: UUID) {
+        store.discard(transferID, from: senderID)
+        expectNoMore(of: transferID)
+    }
+
+    func setAside(transferID: String) -> Bool {
+        expectNoMore(of: transferID)
+        return store.setAside(transferID)
+    }
+
+    func requireNewToken(from senderID: UUID) { store.forgetTokens(of: senderID) }
 
     // MARK: - Connections
 
@@ -119,17 +173,17 @@ final class HTTPFileTransferServer: FileTransferServerGate {
         let handler = HTTPConnectionHandler(
             connection: connection,
             queue: queue,
-            ledger: ledger,
+            store: store,
             authorizer: authorizer,
-            onBodyStart: { [weak self] started, item, sender, firstOfTransfer in
+            onBodyStart: { [weak self] started, item, sender, earlier in
                 Task { @MainActor [weak self] in
-                    self?.handlerBodyStarted(started, item: item, sender: sender, firstOfTransfer: firstOfTransfer)
+                    self?.handlerBodyStarted(started, item: item, sender: sender, earlier: earlier)
                 }
             },
-            onProgress: { [weak self] item, sender, bytes in
+            onProgress: { [weak self] item, sender, bytes, size in
                 Task { @MainActor [weak self] in
                     self?.delegate?.serverIsReceiving(
-                        item: item, bytes: bytes, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+                        item: item, bytes: bytes, of: size, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
                 }
             },
             onFinish: { [weak self] finished, outcome in
@@ -149,7 +203,7 @@ final class HTTPFileTransferServer: FileTransferServerGate {
         _ handler: HTTPConnectionHandler,
         item: IncomingTransferItemInfo,
         sender: TransferHTTPHeaders.Sender,
-        firstOfTransfer: Bool
+        earlier: [PartialTransferStore.Finished]?
     ) {
         let id = ObjectIdentifier(handler)
         // A handler cancelled between its onBodyStart and this hop must not
@@ -158,38 +212,52 @@ final class HTTPFileTransferServer: FileTransferServerGate {
         setActiveReceptions(activeReceptionCount + 1)
         // Announced at body start — not delivery — so a single large file
         // shows up as an in-progress transfer from its first byte.
-        if firstOfTransfer {
-            let peer = Peer(displayName: sender.displayName, deviceID: sender.deviceID)
-            delegate?.serverDidStartReceiving(item: item, from: peer)
+        if let earlier { announce(item, from: sender, earlier: earlier) }
+    }
+
+    /// Tells of a batch that begins or goes on, and what arrived of it before.
+    private func announce(
+        _ item: IncomingTransferItemInfo, from sender: TransferHTTPHeaders.Sender, earlier: [PartialTransferStore.Finished]
+    ) {
+        delegate?.serverDidStartReceiving(item: item, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+        for known in earlier { handOver(known.info, at: known.url, from: known.sender) }
+    }
+
+    private func handOver(_ item: IncomingTransferItemInfo, at url: URL, from sender: TransferHTTPHeaders.Sender) {
+        delegate?.serverDidReceive(item: item, at: url, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+        if store.isWhole(item.transferID, from: sender.deviceID) {
+            store.finish(item.transferID, from: sender.deviceID)
+            expectNoMore(of: item.transferID)
         }
     }
 
     private func handlerFinished(_ handler: HTTPConnectionHandler, outcome: HTTPConnectionHandler.Outcome) {
         let id = ObjectIdentifier(handler)
         guard handlerRefs.removeValue(forKey: id) != nil else { return }
-        if bodyStartedIDs.remove(id) != nil {
-            setActiveReceptions(max(0, activeReceptionCount - 1))
-        }
+        let hadBody = bodyStartedIDs.remove(id) != nil
 
         switch outcome {
         case .delivered(let item, let sender, let url):
-            let peer = Peer(displayName: sender.displayName, deviceID: sender.deviceID)
-            delegate?.serverDidReceive(item: item, at: url, from: peer)
+            expectMore(of: item.transferID)
+            handOver(item, at: url, from: sender)
+        case .storedPart(let item, _):
+            expectMore(of: item.transferID)
+        case .answered:
+            break
         case .duplicate(let item):
             Self.log.info("duplicate upload answered 409 for \(item.transferID, privacy: .public)/\(item.index)")
         case .failed(let reason):
             Self.log.warning("reception ended without delivery: \(reason, privacy: .public)")
+        case .interrupted(let item, let reason):
+            Self.log.warning("reception interrupted: \(reason, privacy: .public)")
+            expectMore(of: item.transferID)
         }
-
-        if isDraining && handlerRefs.isEmpty {
-            Self.log.info("drain complete — server fully stopped")
-            stop()
-        }
+        if hadBody { setActiveReceptions(max(0, activeReceptionCount - 1)) }
     }
 
     private func setActiveReceptions(_ count: Int) {
         guard count != activeReceptionCount else { return }
         activeReceptionCount = count
-        delegate?.serverReceptionActivityChanged(activeCount: count)
+        delegate?.serverReceptionActivityChanged()
     }
 }

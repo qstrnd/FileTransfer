@@ -8,9 +8,9 @@ nonisolated struct FileUploadRequest: Sendable {
     let fileURL: URL
     /// Complete X-FT-* set built by `TransferHTTPHeaders.encode`.
     let headers: [String: String]
-    /// `"<transferID>/<index>/<kind>"` — stable across retries; also used as
-    /// the URLSession task description so completions can be matched after
-    /// an app relaunch.
+    /// `"<transferID>/<index>/<kind>"`, with `"@<start>"` after it for a piece.
+    /// Stable across retries; also used as the URLSession task description so
+    /// completions can be matched after an app relaunch.
     let itemKey: String
     let expectedBytes: Int64
 }
@@ -27,6 +27,15 @@ nonisolated enum FileUploadOutcome: Sendable, Equatable {
     case cancelled
 }
 
+/// What a receiver says it still needs of a file.
+nonisolated enum MissingBytesAnswer: Sendable, Equatable {
+    case complete
+    case missing(ByteRangeSet)
+    /// An older version, which only takes whole files.
+    case unsupported
+    case failed(FileUploadOutcome)
+}
+
 @MainActor
 protocol FileUploadGate: AnyObject {
     var events: (any FileUploadEvents)? { get set }
@@ -36,10 +45,23 @@ protocol FileUploadGate: AnyObject {
     func upload(_ request: FileUploadRequest) -> Progress
     /// Cancels all in-flight uploads whose itemKey starts with `transferID`.
     func cancelUploads(withPrefix transferID: String)
+    /// Asks the receiver how much of the file it has. Uses everything of the
+    /// request but the file.
+    func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer
+}
+
+extension FileUploadGate {
+    func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer { .unsupported }
 }
 
 @MainActor
 protocol FileUploadEvents: AnyObject {
     func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64)
     func uploadFinished(itemKey: String, outcome: FileUploadOutcome)
+    /// The system woke the app because uploads ended while it was suspended.
+    func wokenForUploads()
+}
+
+extension FileUploadEvents {
+    func wokenForUploads() {}
 }

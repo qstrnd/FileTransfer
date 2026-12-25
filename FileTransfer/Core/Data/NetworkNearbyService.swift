@@ -30,6 +30,8 @@ final class NetworkNearbyService: NearbySessionService {
     private var deviceID = UUID()
     private var displayName = ""
     private var discovery: [Task<Void, Never>] = []
+    /// Puts the current name into the running announcement.
+    private var advertise: (() -> Void)?
     /// Where the listener can be reached. For tests.
     private(set) var port: NWEndpoint.Port?
 
@@ -37,7 +39,9 @@ final class NetworkNearbyService: NearbySessionService {
     /// no longer here, and nothing it does is reported.
     private var links: [Peer.ID: PeerLink] = [:]
     private var strangers = 0
-    private var filesArriving = 0
+    private var filesArriving = 0 { didSet { updateScreen() } }
+    private var filesLeaving = 0 { didSet { updateScreen() } }
+    private let keepScreenOn: @MainActor (Bool) -> Void
 
     /// A device found by Bonjour. One can be listed twice for a while: its
     /// previous launch, and the current one.
@@ -55,8 +59,10 @@ final class NetworkNearbyService: NearbySessionService {
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
         usesBonjour: Bool = true,
         // Longer than the prompt on the other device, so that one runs out first.
-        requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2)
+        requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
+        keepScreenOn: @escaping @MainActor (Bool) -> Void = { ScreenAwakeKeeper.shared.keepAwake($0, for: .connection) }
     ) {
+        self.keepScreenOn = keepScreenOn
         self.certificate = certificate
         self.uploadAuthorizer = uploadAuthorizer
         self.usesBonjour = usesBonjour
@@ -66,7 +72,7 @@ final class NetworkNearbyService: NearbySessionService {
     // MARK: - Lifecycle
 
     func start(displayName: String, deviceID: UUID) {
-        guard discovery.isEmpty else { return }
+        guard discovery.isEmpty else { return rename(displayName) }
         Self.log.info("start deviceID=\(deviceID, privacy: .public)")
         self.displayName = displayName
         self.deviceID = deviceID
@@ -79,8 +85,19 @@ final class NetworkNearbyService: NearbySessionService {
         }
     }
 
+    /// A new name while running: connections stay, and everyone hears of it.
+    private func rename(_ name: String) {
+        guard name != displayName else { return }
+        displayName = name
+        advertise?()
+        for link in links.values where link.phase == .connected {
+            link.post(.hello(deviceID: deviceID, name: name, isReconnect: true))
+        }
+    }
+
     func stop() {
         Self.log.info("stop")
+        advertise = nil
         discovery.forEach { $0.cancel() }
         discovery = []
         port = nil
@@ -107,18 +124,26 @@ final class NetworkNearbyService: NearbySessionService {
 
     private func listen(as instance: String) async throws {
         let service: BonjourListenerProvider? = usesBonjour
-            ? .bonjour(name: instance, type: Self.bonjourType, txtRecord: NWTXTRecord([
-                Self.deviceIDKey: deviceID.uuidString, Self.nameKey: PeerMessage.cleanName(displayName),
-            ]))
+            ? .bonjour(name: instance, type: Self.bonjourType, txtRecord: txtRecord)
             : nil
         let listener = try NetworkListener(for: service, using: PeerChannel.parameters(certificate))
             .onStateUpdate { [weak self] listener, state in
                 Self.log.info("listener \(String(describing: state), privacy: .public)")
                 if case .ready = state { self?.port = listener.port }
             }
+        if usesBonjour {
+            advertise = { [weak self] in
+                guard let self else { return }
+                listener.service = .init(name: instance, type: Self.bonjourType, txtRecord: txtRecord)
+            }
+        }
         try await listener.run { [weak self] connection in
             await self?.serve(connection)
         }
+    }
+
+    private var txtRecord: NWTXTRecord {
+        NWTXTRecord([Self.deviceIDKey: deviceID.uuidString, Self.nameKey: PeerMessage.cleanName(displayName)])
     }
 
     private func browse() async throws {
@@ -390,6 +415,13 @@ final class NetworkNearbyService: NearbySessionService {
             link.peer = Peer(displayName: clean.isEmpty ? link.peer.displayName : clean, deviceID: id, keyFingerprint: key)
             connected(link)
 
+        case (.connected, .hello(let id, let name, _)):
+            // It goes by another name now.
+            let clean = PeerMessage.cleanName(name)
+            guard id == link.peer.deviceID, !clean.isEmpty else { break }
+            link.peer = Peer(displayName: clean, deviceID: id, keyFingerprint: link.peer.keyFingerprint)
+            delegate?.didDiscover(peer: link.peer)
+
         case (.connected, .text(let text)):
             delegate?.didReceive(message: TransferMessage(senderName: link.peer.displayName, text: text))
         case (.connected, .contact(let data)):
@@ -401,6 +433,7 @@ final class NetworkNearbyService: NearbySessionService {
         case (.connected, .uploadToken(let token)):
             if let id = link.peer.deviceID, let key = link.peer.keyFingerprint {
                 uploadAuthorizer.storeOutboundPass(UploadPass(token: token, serverKey: key), for: id)
+                delegate?.didBecomeReadyForUploads(peer: link.peer)
             }
         case (.connected, .abandoned(let transferID)):
             delegate?.didAbandonTransfer(transferID: transferID, from: link.peer)
@@ -450,6 +483,9 @@ final class NetworkNearbyService: NearbySessionService {
     }
 
     var isReceiving: Bool { filesArriving > 0 }
+
+    /// These files stop when the app is suspended, which a locked screen does.
+    private func updateScreen() { keepScreenOn(filesArriving + filesLeaving > 0) }
 
     private func receive(_ header: PeerFileHeader, on stream: PeerChannel.Stream, from link: PeerLink) async throws {
         guard let item = header.item else {
@@ -553,7 +589,9 @@ extension NetworkNearbyService: DirectBatchSending {
         return files.map { file in
             let bytes = (try? FileManager.default.attributesOfItem(atPath: file.url.path)[.size] as? Int64) ?? nil
             let progress = Progress(totalUnitCount: max(1, bytes ?? 0))
+            filesLeaving += 1
             let task = Task { [weak self] in
+                defer { self?.filesLeaving -= 1 }
                 let result: Result<Void, TransferSendError>
                 do {
                     guard let bytes else { throw CocoaError(.fileNoSuchFile) }

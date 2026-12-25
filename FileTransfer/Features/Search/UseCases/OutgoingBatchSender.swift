@@ -87,6 +87,22 @@ final class OutgoingBatchSender {
         run(peers)
     }
 
+    /// Shows and follows a batch `peer` got a part of before the app was closed.
+    /// Its history record is from back then.
+    func resume(to peer: Peer, send: Send) {
+        finish(discardingUndelivered: false)
+        recordID = nil
+        let started = send(peer) { [weak self] result in
+            self?.settle(result, for: peer.id, attempt: 1)
+        }
+        guard !started.isEmpty else { return }
+        ledger = OutgoingBatchLedger(itemsPerPeer: started.count)
+        _ = ledger.begin([peer.id])
+        transfer = OutgoingBatchTransfer(totalItems: started.count, peerCount: 1)
+        progresses = started
+        startPolling()
+    }
+
     /// Stops every item still in flight and closes the alert.
     func cancel() {
         guard transfer != nil else { return }
@@ -141,7 +157,7 @@ final class OutgoingBatchSender {
         guard ledger.record(success: succeeded, for: peer, attempt: attempt) else { return }
         if case .failure(let error) = result {
             log.error("item failed: \(error.localizedDescription, privacy: .public)")
-            transfer?.recordFailure()
+            transfer?.recordFailure(error)
         } else {
             transfer?.recordCompletion()
         }
@@ -149,7 +165,8 @@ final class OutgoingBatchSender {
 
         pollingTask?.cancel()
         pollingTask = nil
-        retryablePeerIDs = ledger.retryablePeers
+        // A resumed batch isn't the whole one, so it can't be sent again.
+        retryablePeerIDs = send == nil ? [] : ledger.retryablePeers
         // One outcome haptic for the whole batch (all items, all devices).
         if transfer.hasFailed {
             haptics.heavy()
@@ -195,6 +212,9 @@ final class OutgoingBatchSender {
                 let total = progresses.reduce(0.0) { $0 + Double($1.totalUnitCount) }
                 let completed = progresses.reduce(0.0) { $0 + Double($1.completedUnitCount) }
                 if total > 0 { transfer?.progress = completed / total }
+                let open = progresses.filter { !$0.isFinished && !$0.isCancelled }
+                let isPaused = !open.isEmpty && open.allSatisfy(\.isPaused)
+                if transfer?.isPaused != isPaused { transfer?.isPaused = isPaused }
             }
         }
     }

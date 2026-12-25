@@ -81,6 +81,7 @@ final class ScenarioNearbyService: NearbySessionService {
     private func stalledProgress() -> Progress {
         let progress = Progress(totalUnitCount: 1_000)
         progress.completedUnitCount = Int64(scenario.sendFraction * 1_000)
+        if scenario.id == .sendingPaused { progress.pause() }
         return progress
     }
 

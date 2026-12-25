@@ -1,7 +1,7 @@
 import Foundation
 
 /// A peer's resolved HTTP upload endpoint on the local network.
-nonisolated struct PeerEndpoint: Sendable, Equatable {
+nonisolated struct PeerEndpoint: Codable, Sendable, Equatable {
     let host: String
     let port: UInt16
 

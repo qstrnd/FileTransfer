@@ -11,9 +11,12 @@ nonisolated enum RetryDecision: Sendable, Equatable {
 ///
 /// Retryable outcomes — transport errors, 5xx, and 422 (bytes corrupted in
 /// transit; a re-read + re-send usually heals) — get exponential backoff up
-/// to `maxAttempts`, then fall back to the connection. Other 4xx statuses mean the two
+/// to `maxAttempts`, then fall back to the connection. 413 means it doesn't
+/// fit on the other device. Other 4xx statuses mean the two
 /// ends disagree about the protocol; retrying the same bytes can't help, so
-/// fall back immediately. Cancellation is terminal.
+/// fall back immediately. A cancelled upload is retried too: the system does
+/// that when the user swipes the app away. Uploads the app itself stops never
+/// get here.
 nonisolated struct TransferRetryPolicy: Sendable {
     var maxAttempts = 3
     var baseDelay: Duration = .seconds(1)
@@ -24,13 +27,13 @@ nonisolated struct TransferRetryPolicy: Sendable {
         switch outcome {
         case .delivered:
             return .fail // Not a failure; callers never ask. Defensive default.
-        case .cancelled:
-            return .fail
         case .rejected(let status) where status == 422 || (500...599).contains(status):
             return retryOrFallback(attempt: attempt)
+        case .rejected(status: 413):
+            return .fail // No room for it, whichever way it comes.
         case .rejected:
             return .fallbackToDirect
-        case .transport:
+        case .transport, .cancelled:
             return retryOrFallback(attempt: attempt)
         }
     }

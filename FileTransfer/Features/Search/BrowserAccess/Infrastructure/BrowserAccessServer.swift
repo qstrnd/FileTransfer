@@ -159,10 +159,11 @@ final class BrowserAccessServer: BrowserAccessGate {
 
     func resume(hostName: String) {
         self.hostName = hostName
+        let isOpen = isForeground && listener != nil
         isForeground = true
         lastUsed = .now
         revision += 1
-        if isOn { open() }
+        if isOn, !isOpen { open() }
     }
 
     func suspend() {
@@ -390,7 +391,7 @@ final class BrowserAccessServer: BrowserAccessGate {
     /// iOS stops the server when the screen locks, so it stays lit while
     /// someone is on the page.
     private func updateScreenLock() {
-        UIApplication.shared.isIdleTimerDisabled = !visitors.isEmpty
+        ScreenAwakeKeeper.shared.keepAwake(!visitors.isEmpty, for: .browserPage)
     }
 
     // MARK: - Sharing with a visitor

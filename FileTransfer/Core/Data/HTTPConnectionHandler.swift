@@ -3,38 +3,13 @@ import Foundation
 import Network
 import OSLog
 
-/// Tracks which transfer items have been fully received so duplicate uploads
-/// (retries after a lost 200) can be answered 409 without re-reading the body.
-/// Thread-safe: consulted directly from connection queues and the main actor.
-nonisolated final class TransferReceptionLedger: @unchecked Sendable {
-    private let lock = NSLock()
-    private var completedKeys: Set<String> = []
-    private var startedTransferIDs: Set<String> = []
-
-    func isCompleted(itemKey: String) -> Bool {
-        lock.withLock { completedKeys.contains(itemKey) }
-    }
-
-    func markCompleted(itemKey: String) {
-        lock.withLock { _ = completedKeys.insert(itemKey) }
-    }
-
-    /// Returns true the first time a transferID is seen (drives "did start receiving").
-    func markStarted(transferID: String) -> Bool {
-        lock.withLock { startedTransferIDs.insert(transferID).inserted }
-    }
-
-    func reset() {
-        lock.withLock {
-            completedKeys.removeAll()
-            startedTransferIDs.removeAll()
-        }
-    }
-}
-
 /// Handles a single inbound upload connection: parses the HTTP head, streams
-/// the body straight to a temp file (never buffered in memory) while feeding
-/// an incremental SHA-256, verifies the digest, and writes the response.
+/// the body straight to disk (never buffered in memory) while feeding an
+/// incremental SHA-256, verifies the digest, and writes the response.
+///
+/// The body is a whole file or a piece of one (`FilePart`). What arrived before
+/// a connection broke off is kept in the `PartialTransferStore`, and a sender
+/// can ask which bytes are missing: `GET /v1/transfer/missing`.
 ///
 /// One instance per NWConnection. All mutable state is confined to the
 /// connection's serial queue; the completion callback is invoked exactly once.
@@ -44,42 +19,56 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     enum Outcome: Sendable {
         /// Item verified and stored; deliver to the app.
         case delivered(IncomingTransferItemInfo, TransferHTTPHeaders.Sender, URL)
+        /// A piece was stored; the item isn't whole yet.
+        case storedPart(IncomingTransferItemInfo, TransferHTTPHeaders.Sender)
         /// Head parsed but item already fully received (sender retry) — answered 409.
         case duplicate(IncomingTransferItemInfo)
+        /// A question about what's missing, or a whole file that should be a piece.
+        case answered
         /// Anything that ended without a stored item (malformed, checksum, I/O, timeout, cancel).
         case failed(String)
+        /// It broke off after bytes of the item had been stored.
+        case interrupted(IncomingTransferItemInfo, String)
     }
 
     private static let maxHeadBytes = 16 * 1024
     private static let chunkSize = 256 * 1024
     private static let idleTimeout: TimeInterval = 30
+    /// How long a sender whose upload was refused may take to stop.
+    private static let lingerTimeout: TimeInterval = 5
 
     private let connection: NWConnection
     private let queue: DispatchQueue
-    private let ledger: TransferReceptionLedger
+    private let store: PartialTransferStore
     private let authorizer: any UploadAuthorizing
     private let onFinish: @Sendable (HTTPConnectionHandler, Outcome) -> Void
     /// Fired once, right after the head parses and the item is accepted —
     /// before body bytes stream in — so the server can bump its in-flight
     /// count and announce the transfer's start as soon as it begins (vital for a single large file whose
     /// only item would otherwise announce nothing until fully received).
-    /// `firstOfTransfer` is true for the first announcing item of a
-    /// transferID (LP companion videos never claim it, like the direct path).
-    private let onBodyStart: @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ firstOfTransfer: Bool) -> Void
+    /// `earlier` is set for the first announcing item of a transferID (LP
+    /// companion videos never claim it, like the direct path): the items that
+    /// arrived before the batch was interrupted.
+    private let onBodyStart: @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ earlier: [PartialTransferStore.Finished]?) -> Void
 
-    /// Fired a few times a second with the bytes stored so far.
-    private let onProgress: @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64) -> Void
+    /// Fired a few times a second with the bytes of the item stored so far, and its size.
+    private let onProgress: @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64, Int64) -> Void
 
     // Confined to `queue` (all connection callbacks and timers run there).
     private var headBuffer = Data()
     private var item: IncomingTransferItemInfo?
     private var sender: TransferHTTPHeaders.Sender?
     private var expectedDigest = ""
+    private var wholeDigest = ""
+    /// Of the body, which may be a piece of the file.
     private var expectedBytes: Int64 = 0
+    private var part: FilePart?
+    /// Where in the file the body starts, and how large the file is.
+    private var offset: Int64 = 0
+    private var fileSize: Int64 = 0
     private var receivedBytes: Int64 = 0
     private var hasher = SHA256()
     private var fileHandle: FileHandle?
-    private var destinationURL: URL?
     private var finished = false
     private var idleTimer: DispatchSourceTimer?
     private var bodyStarted = false
@@ -88,15 +77,15 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     init(
         connection: NWConnection,
         queue: DispatchQueue,
-        ledger: TransferReceptionLedger,
+        store: PartialTransferStore,
         authorizer: any UploadAuthorizing,
-        onBodyStart: @escaping @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ firstOfTransfer: Bool) -> Void,
-        onProgress: @escaping @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64) -> Void = { _, _, _ in },
+        onBodyStart: @escaping @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ earlier: [PartialTransferStore.Finished]?) -> Void,
+        onProgress: @escaping @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64, Int64) -> Void = { _, _, _, _ in },
         onFinish: @escaping @Sendable (HTTPConnectionHandler, Outcome) -> Void
     ) {
         self.connection = connection
         self.queue = queue
-        self.ledger = ledger
+        self.store = store
         self.authorizer = authorizer
         self.onProgress = onProgress
         self.onBodyStart = onBodyStart
@@ -112,8 +101,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             case .cancelled:
                 if !finished {
                     finished = true
-                    cleanupPartialFile()
-                    onFinish(self, .failed("connection cancelled"))
+                    keepPart()
+                    report(.failed("connection cancelled"))
                 }
             default:
                 break
@@ -162,7 +151,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             finish(.failed("malformed request head"), response: .badRequest)
             return
         }
-        guard head.method == "PUT", head.path == "/v1/transfer" else {
+        let isQuestion = head.method == "GET" && head.path == "/v1/transfer/missing"
+        guard isQuestion || (head.method == "PUT" && head.path == "/v1/transfer") else {
             finish(.failed("unsupported \(head.method) \(head.path)"), response: .notFound)
             return
         }
@@ -172,53 +162,81 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         }
         // Only peers with a live, user-accepted connection hold a token;
         // anyone else on the network is refused before a byte is stored.
-        guard authorizer.isAuthorized(token: TransferHTTPHeaders.authToken(in: head.headers),
-                                      from: decoded.sender.deviceID) else {
+        // Whoever began a batch may also finish it after that connection ended.
+        let token = TransferHTTPHeaders.authToken(in: head.headers)
+        guard authorizer.isAuthorized(token: token, from: decoded.sender.deviceID)
+            || store.isAuthorized(token: token, for: decoded.item.transferID, from: decoded.sender.deviceID) else {
             finish(.failed("unauthorized upload from \(decoded.sender.deviceID)"), response: .forbidden)
             return
         }
+        let itemKey = decoded.item.itemKey
+        if isQuestion {
+            guard let size = head.headers[TransferHTTPHeaders.size.lowercased()].flatMap(Int64.init), size >= 0 else {
+                finish(.failed("question without a size"), response: .badRequest)
+                return
+            }
+            switch store.missing(of: itemKey, sha256Hex: decoded.sha256Hex, size: size, from: decoded.sender.deviceID) {
+            case .complete: finish(.duplicate(decoded.item), response: .conflict)
+            case .checking: finish(.answered, response: .busy)
+            case .missing(let ranges): finish(.answered, response: .missing(ranges))
+            }
+            return
+        }
+
         guard let length = head.contentLength else {
             finish(.failed("missing Content-Length"), response: .lengthRequired)
             return
         }
-        guard Self.hasRoom(for: length) else {
-            finish(.failed("not enough free space for \(length) bytes"), response: .payloadTooLarge)
+        if let text = head.headers[TransferHTTPHeaders.part.lowercased()] {
+            guard let digest = head.headers[TransferHTTPHeaders.partSHA256.lowercased()],
+                  let part = FilePart(text: text, sha256Hex: digest), Int64(part.range.count) == length else {
+                finish(.failed("bad piece"), response: .badRequest)
+                return
+            }
+            self.part = part
+        }
+        fileSize = part?.size ?? length
+        offset = part?.range.lowerBound ?? 0
+        guard Self.hasRoom(for: fileSize - store.receivedCount(of: itemKey, from: decoded.sender.deviceID)) else {
+            finish(.failed("not enough free space for \(fileSize) bytes"), response: .payloadTooLarge)
             return
         }
 
-        let itemKey = "\(decoded.item.transferID)/\(decoded.item.index)/\(decoded.item.kind.rawValue)"
-        if ledger.isCompleted(itemKey: itemKey) {
-            Self.log.info("duplicate item \(itemKey, privacy: .public) — responding 409")
-            finish(.duplicate(decoded.item), response: .conflict)
+        let earlier: [PartialTransferStore.Finished]?
+        do {
+            let reception = try store.begin(
+                decoded.item, from: decoded.sender, sha256Hex: decoded.sha256Hex, size: fileSize, part: part,
+                canResume: head.headers[TransferHTTPHeaders.resumes.lowercased()] == "1", token: token)
+            switch reception {
+            case .alreadyComplete:
+                Self.log.info("duplicate item \(itemKey, privacy: .public) — responding 409")
+                finish(.duplicate(decoded.item), response: .conflict)
+                return
+            case .hasPart:
+                Self.log.info("has a part of \(itemKey, privacy: .public) — responding 416")
+                finish(.answered, response: .hasPart)
+                return
+            case .write(let url, let known):
+                let handle = try FileHandle(forWritingTo: url)
+                try handle.seek(toOffset: UInt64(offset))
+                fileHandle = handle
+                earlier = known
+            }
+        } catch {
+            finish(.failed("cannot open destination file: \(error)"), response: .serverError)
             return
         }
 
         item = decoded.item
         sender = decoded.sender
-        expectedDigest = decoded.sha256Hex
+        expectedDigest = part?.sha256Hex ?? decoded.sha256Hex
         expectedBytes = length
         receivedBytes = 0
         hasher = SHA256()
-
-        // Same naming convention as the direct receive path (incl. the _lpv tag).
-        let kindTag = decoded.item.kind == .livePhotoVideo ? "_lpv" : ""
-        let dest = FileManager.default.temporaryDirectory.appendingPathComponent(
-            "http_recv_\(decoded.item.transferID)_\(decoded.item.index)\(kindTag)_\(UUID().uuidString.prefix(8)).\(decoded.item.fileExtension)"
-        )
-        FileManager.default.createFile(atPath: dest.path, contents: nil)
-        guard let handle = try? FileHandle(forWritingTo: dest) else {
-            finish(.failed("cannot open destination file"), response: .serverError)
-            return
-        }
-        destinationURL = dest
-        fileHandle = handle
+        wholeDigest = decoded.sha256Hex
         bodyStarted = true
         // Announce the transfer as soon as its first item starts arriving.
-        // LP companion videos never announce (like the direct path), so they must not
-        // consume the transfer's one "first item" flag.
-        let isFirst = decoded.item.kind != .livePhotoVideo
-            && ledger.markStarted(transferID: decoded.item.transferID)
-        onBodyStart(self, decoded.item, decoded.sender, isFirst)
+        onBodyStart(self, decoded.item, decoded.sender, earlier)
 
         Self.log.info("receiving \(itemKey, privacy: .public) \(length) bytes")
         if !bodyPrefix.isEmpty {
@@ -256,8 +274,12 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
                 return
             }
             hasher.update(data: usable)
+            let start = offset + receivedBytes
             receivedBytes += Int64(usable.count)
-            if let item, let sender, pace.isDue() { onProgress(item, sender, receivedBytes) }
+            if let item, let sender {
+                let count = store.add(start..<(offset + receivedBytes), to: item.itemKey, from: sender.deviceID)
+                if pace.isDue() { onProgress(item, sender, count, fileSize) }
+            }
         }
 
         if receivedBytes >= expectedBytes {
@@ -273,21 +295,47 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         try? fileHandle?.close()
         fileHandle = nil
 
-        let digest = hasher.finalize().map { String(format: "%02x", $0) }.joined()
-        guard digest == expectedDigest else {
-            Self.log.error("checksum mismatch: got \(digest, privacy: .public) expected \(self.expectedDigest, privacy: .public)")
-            finish(.failed("checksum mismatch"), response: .unprocessable)
-            return
-        }
-
-        guard let item, let sender, let destinationURL else {
+        guard let item, let sender else {
             finish(.failed("internal state missing at finalize"), response: .serverError)
             return
         }
-        let itemKey = "\(item.transferID)/\(item.index)/\(item.kind.rawValue)"
-        ledger.markCompleted(itemKey: itemKey)
+        let itemKey = item.itemKey
+        let digest = Self.hex(hasher.finalize())
+        guard digest == expectedDigest else {
+            Self.log.error("checksum mismatch: got \(digest, privacy: .public) expected \(self.expectedDigest, privacy: .public)")
+            store.remove(offset..<(offset + expectedBytes), from: itemKey, of: sender.deviceID)
+            finish(.failed("checksum mismatch"), response: .unprocessable)
+            return
+        }
+        guard let whole = store.takeForChecking(itemKey, from: sender.deviceID) else {
+            finish(.storedPart(item, sender), response: .ok)
+            return
+        }
+        // Pieces were right one by one, but what an interrupted upload left
+        // behind was never checked. Reading it all again takes a while.
+        idleTimer?.cancel()
+        let isRight = part == nil || (try? Self.digest(of: whole)) == wholeDigest
+        guard let result = store.checked(itemKey, from: sender.deviceID, isRight: isRight) else {
+            finish(.failed(isRight ? "couldn't hand over the item" : "checksum mismatch in the whole file"),
+                   response: isRight ? .serverError : .unprocessable)
+            return
+        }
         Self.log.info("delivered \(itemKey, privacy: .public)")
-        finish(.delivered(item, sender, destinationURL), response: .ok)
+        finish(.delivered(item, sender, result.url), response: .ok)
+    }
+
+    private static func hex(_ digest: SHA256.Digest) -> String {
+        digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    private static func digest(of url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let data = try autoreleasepool(invoking: { try handle.read(upToCount: 1 << 20) }), !data.isEmpty {
+            hasher.update(data: data)
+        }
+        return hex(hasher.finalize())
     }
 
     // MARK: - Finish / response
@@ -295,6 +343,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private struct HTTPResponse {
         let status: Int
         let reason: String
+        var header = ""
 
         static let ok             = HTTPResponse(status: 200, reason: "OK")
         static let badRequest     = HTTPResponse(status: 400, reason: "Bad Request")
@@ -304,10 +353,15 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         static let payloadTooLarge = HTTPResponse(status: 413, reason: "Content Too Large")
         static let lengthRequired = HTTPResponse(status: 411, reason: "Length Required")
         static let unprocessable  = HTTPResponse(status: 422, reason: "Unprocessable Content")
+        static let hasPart        = HTTPResponse(status: 416, reason: "Range Not Satisfiable")
+        static let busy           = HTTPResponse(status: 503, reason: "Service Unavailable")
+        static func missing(_ ranges: ByteRangeSet) -> HTTPResponse {
+            HTTPResponse(status: 200, reason: "OK", header: "\(TransferHTTPHeaders.missing): \(ranges.text)\r\n")
+        }
         static let serverError    = HTTPResponse(status: 500, reason: "Internal Server Error")
 
         var data: Data {
-            Data("HTTP/1.1 \(status) \(reason)\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+            Data("HTTP/1.1 \(status) \(reason)\r\n\(header)Content-Length: 0\r\nConnection: close\r\n\r\n".utf8)
         }
     }
 
@@ -318,16 +372,27 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         idleTimer = nil
         try? fileHandle?.close()
         fileHandle = nil
-        if case .delivered = outcome {} else { cleanupPartialFile() }
+        keepPart()
 
         if let response {
-            connection.send(content: response.data, completion: .contentProcessed { [connection] _ in
-                connection.cancel()
-            })
+            // Closing at once can lose the answer, so the sender gets a moment
+            // to read it and close (or, if it was refused, to stop).
+            let isEarly = !bodyStarted || receivedBytes < expectedBytes
+            connection.send(
+                content: response.data, contentContext: isEarly ? .defaultMessage : .finalMessage, isComplete: true,
+                completion: .contentProcessed { [self] _ in linger() })
         } else {
             connection.cancel()
         }
-        onFinish(self, outcome)
+        report(outcome)
+    }
+
+    private func report(_ outcome: Outcome) {
+        if case .failed(let reason) = outcome, bodyStarted, let item {
+            onFinish(self, .interrupted(item, reason))
+        } else {
+            onFinish(self, outcome)
+        }
     }
 
     /// Keeps a safety margin so a peer can't fill the disk.
@@ -340,11 +405,20 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         return length <= available - freeSpaceReserve
     }
 
-    private func cleanupPartialFile() {
-        if let destinationURL {
-            try? FileManager.default.removeItem(at: destinationURL)
+    private func linger() {
+        queue.asyncAfter(deadline: .now() + Self.lingerTimeout) { [connection] in connection.cancel() }
+        discard()
+    }
+
+    private func discard() {
+        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.chunkSize) { [self] _, _, isComplete, error in
+            if isComplete || error != nil { connection.cancel() } else { discard() }
         }
-        destinationURL = nil
+    }
+
+    private func keepPart() {
+        guard bodyStarted, let item, let sender else { return }
+        store.pause(item.itemKey, from: sender.deviceID)
     }
 
     private func resetIdleTimer() {

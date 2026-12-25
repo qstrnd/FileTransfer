@@ -121,9 +121,7 @@ struct SearchView: View {
             // scene's key window — without this it renders behind this overlay.
             becomesKey: true
         ))
-        .onChange(of: viewModel.receivingMediaTransfer?.receivingProgress
-                      ?? viewModel.receivingFileTransfer?.receivingProgress
-                      ?? viewModel.browserAccess?.receivingProgress) { _, progress in
+        .onChange(of: viewModel.receivingProgress ?? viewModel.browserAccess?.receivingProgress) { _, progress in
             if let progress {
                 ToastCenter.shared.show(id: "receivingProgress", duration: nil) {
                     ReceivingToastCapsule(progress: progress)
@@ -282,7 +280,6 @@ struct SearchView: View {
             withAnimation(.easeIn(duration: 0.5).delay(0.25)) { showRings = true }
             withAnimation(.easeIn(duration: 0.4).delay(0.45)) { showText = true }
         }
-        .onDisappear { viewModel.stop() }
         .onChange(of: scenePhase) { _, new in
             switch new {
             case .background:
@@ -290,15 +287,10 @@ struct SearchView: View {
                 // scenePhase never jumps directly background→active; it passes
                 // through .inactive, so old==.background never holds on .active.
                 didBackground = true
-                // Stop the service immediately so connected peers receive a
-                // .notConnected callback right away instead of waiting for timeout.
-                viewModel.handleBackground()
 
             case .active where didBackground:
                 didBackground = false
-                // 1. Invalidate connections and restart discovery.
-                viewModel.handleForeground()
-                // 2. Restart entry animations: remove the views first so their
+                // Restart entry animations: remove the views first so their
                 //    @State resets and onAppear fires again on re-insertion.
                 showRings = false
                 showText  = false

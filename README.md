@@ -22,6 +22,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Connected devices move to the front, in the top row.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored".
 - A keepalive ping notices a device that went away while connected.
+- Connections last for as long as you stay in the app: opening a photo, a picker, How It Works or your profile doesn't end them. Change your emoji or name while connected, and the other devices see the new one at once.
 
 **Sending**
 - **Text**: write a message and send it. The recipient can select and copy it.
@@ -31,16 +32,19 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
 - **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a blue card at the top of the curtain, in place of the share buttons; select devices and tap Send, or Discard. Anything open in the app closes and the curtain returns to its usual height, so the card is always in view and covers neither your bubble nor the devices. Items not sent within a day, or replaced by a newer share, are deleted.
-- Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many.
+- Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many. If the other device's confirmation gets lost on the way, the app asks it what has arrived, so a finished send doesn't look stuck.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
-- **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).
+- **Interrupted transfers continue**: if the connection drops, or either app is closed, a photo, video or file goes on from where it stopped once the two devices are connected again. Meanwhile the sending alert says "Paused". Files of many gigabytes are fine: each device keeps track of what has arrived, and only the missing pieces are sent. Every piece and the finished file are checked, so a damaged piece is sent again by itself. Unfinished transfers are deleted after a day, or when the sender cancels.
+- **Several transfers at once**: a device can receive from several others, and send while it receives. Each transfer continues independently.
+- **Background transfers**: a transfer goes on for as long as the system allows when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity). If the system stops it, it continues when you open the app again. While the app is open, the screen stays on until the transfer is done.
 - Large transfers go over a local HTTPS upload between the devices, with retries, and fall back to the devices' own connection when that isn't available. Everything sent between two devices with the app is encrypted. Every upload needs a token from the encrypted session, and received file names are sanitized.
 
 **Receiving**
 - An alert shows who sent what, with the same previews as the history: a mosaic of photos, videos or documents, or the text in a bubble. Tap an item to open it in Quick Look. A received link shows its site and address.
 - Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
 - "Keep in History" in the alert changes how long all transfers are kept, or leaves out just this one.
-- If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
+- A toast shows what's arriving: how many items, or the percentage for a single large one. Transfers that arrive together are announced one after the other.
+- If nothing arrives for 2 minutes, the app says the sender paused, keeps what's there and continues when more comes. If the sender cancels, what arrived is deleted.
 
 **Browser access** (devices without the app)
 - The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed. The link can be shared too, also once someone has joined; **Stop sharing** appears from then on.
@@ -103,7 +107,7 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
   Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them (`--record-changed` only those that differ); check the new images in the diff.
-- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, and no ads except a made-up one in `advertisement`. Scenarios are `storyFind`, `storyConnect`, `storySend`, `storyBrowser`, `storyPermissions`, `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `historyOff`, `sharedItems`, `browserAccess`, `browserVisitor`, `browserManage` and `advertisement` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, and no ads except a made-up one in `advertisement`. Scenarios are `storyFind`, `storyConnect`, `storySend`, `storyBrowser`, `storyPermissions`, `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `sendingPaused`, `quickResend`, `historyOff`, `sharedItems`, `browserAccess`, `browserVisitor`, `browserManage` and `advertisement` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

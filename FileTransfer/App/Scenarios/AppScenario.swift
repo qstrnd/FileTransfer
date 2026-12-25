@@ -34,6 +34,8 @@ nonisolated struct AppScenario: Sendable {
         case connecting
         /// Photos on their way to two devices.
         case sending
+        /// Photos on their way to devices that are gone for the moment.
+        case sendingPaused
         /// "Send to <last device>" just connected and asks what to send.
         case quickResend
         /// History was just turned off: delete the past transfers too?
@@ -191,7 +193,7 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0]; history = shortHistory
             events = [.request(to: 1)]
-        case .sending:
+        case .sending, .sendingPaused:
             self.me = me
             self.peers = peers
             connected = [0, 1]; history = longHistory

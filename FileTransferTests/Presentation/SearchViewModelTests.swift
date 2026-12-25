@@ -9,6 +9,9 @@ import SwiftUI
 private final class SpyNearbyService: NearbySessionService {
     var delegate: (any NearbySessionServiceDelegate)?
     var isReceiving = false
+    /// Whether an interrupted incoming transfer can go on later.
+    var keepsPartialTransfers = false
+    func setAside(transferID: String) -> Bool { keepsPartialTransfers }
 
     private(set) var startCallCount = 0
     private(set) var stopCallCount = 0
@@ -19,7 +22,8 @@ private final class SpyNearbyService: NearbySessionService {
     private(set) var connectCalls: [(peer: Peer, isReconnect: Bool)] = []
     private(set) var sendTextCalls: [(text: String, peer: Peer)] = []
 
-    func start(displayName: String, deviceID: UUID) { startCallCount += 1 }
+    private(set) var startedAs: [String] = []
+    func start(displayName: String, deviceID: UUID) { startCallCount += 1; startedAs.append(displayName) }
     func stop() { stopCallCount += 1 }
     func connect(to peer: Peer, isReconnect: Bool) { connectCalls.append((peer, isReconnect)) }
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
@@ -137,6 +141,36 @@ struct SearchViewModelTests {
             onBack: {}
         )
         return (vm, service, toastCenter)
+    }
+
+    // MARK: - Staying connected inside the app
+
+    @Test func coveringTheScreenKeepsConnections() {
+        let (vm, service) = makeVM()
+        let owl = peer("🦉 Owl")
+        vm.start()
+        vm.peerDiscovered(owl)
+        vm.peerStates[owl] = .connecting
+        vm.peerConnected(owl)
+        // A picker, the viewer or the story closes, and the screen appears again.
+        vm.start()
+        #expect(service.startCallCount == 1 && service.stopCallCount == 0)
+        #expect(vm.connectedPeers == [owl])
+    }
+
+    @Test func editingTheProfileKeepsConnections_andTellsTheNewName() {
+        let (vm, service) = makeVM()
+        let owl = peer("🦉 Owl")
+        vm.start()
+        vm.peerDiscovered(owl)
+        vm.peerStates[owl] = .connecting
+        vm.peerConnected(owl)
+        vm.goBack()
+        vm.changeProfile(emoji: "🐟", name: "Fish")
+        #expect(service.startedAs == ["🐟 Fish"])
+        vm.changeProfile(emoji: "🐙", name: "Octopus")
+        #expect(service.startedAs == ["🐟 Fish", "🐙 Octopus"] && service.stopCallCount == 0)
+        #expect(vm.connectedPeers == [owl] && vm.name == "Octopus")
     }
 
     private func peer(_ name: String = "🐟 Fish") -> Peer {
@@ -1080,7 +1114,7 @@ struct SearchViewModelTests {
         #expect(vm.peerStates[p] == .connected)
 
         // Transfer finishes → the deferred disconnect is applied normally.
-        vm.receivingMediaTransfer = nil
+        vm.receivingMediaTransfers = []
         vm.flushPendingDisconnects()
 
         #expect(vm.peerStates[p] != .connected)
@@ -1150,6 +1184,65 @@ struct SearchViewModelTests {
         #expect(toastCenter.shownIDs.contains("transferAbandoned"))
     }
 
+    /// Nothing is lost when the service keeps what arrived, so nothing says so either.
+    @Test func stalledIncomingTransfer_thatCanGoOn_isOnlySetAside() throws {
+        let (vm, service, toastCenter) = makeVMWithToast()
+        let p = peer()
+        service.keepsPartialTransfers = true
+        let first = FileManager.default.temporaryDirectory.appendingPathComponent("aside_\(UUID().uuidString).pdf")
+        try Data([1]).write(to: first)
+        vm.fileItemReceived(transferID: "t1", index: 0, totalCount: 2, at: first, name: "a.pdf", from: p)
+        vm.dropStalledReception(now: .now.addingTimeInterval(SearchViewModel.receiveStallTimeout + 5))
+        #expect(vm.receivingFileTransfer == nil)
+        #expect(toastCenter.shownIDs.contains("transferPaused"))
+        #expect(!toastCenter.shownIDs.contains("transferAbandoned"))
+
+        // The service brings the earlier item along when the rest arrives.
+        vm.fileTransferStarted(transferID: "t1", totalCount: 2, from: p)
+        vm.fileItemReceived(transferID: "t1", index: 0, totalCount: 2, at: first, name: "a.pdf", from: p)
+        vm.fileItemReceived(transferID: "t1", index: 1, totalCount: 2, at: first, name: "b.pdf", from: p)
+        #expect(vm.receivingFileTransfer?.isComplete == true)
+    }
+
+    // MARK: - Several transfers at once
+
+    @Test func transfersArrivingTogether_areKeptApart() {
+        let (vm, _) = makeVM()
+        let p = peer()
+        let url = URL.temporaryDirectory.appending(path: "x.pdf")
+        vm.fileTransferStarted(transferID: "t1", totalCount: 2, from: p)
+        vm.fileTransferStarted(transferID: "t2", totalCount: 3, from: p)
+        vm.fileItemReceived(transferID: "t1", index: 0, totalCount: 2, at: url, name: "a", from: p)
+        vm.fileItemReceived(transferID: "t2", index: 0, totalCount: 3, at: url, name: "b", from: p)
+        vm.fileItemReceived(transferID: "t1", index: 1, totalCount: 2, at: url, name: "c", from: p)
+        #expect(vm.receivingFileTransfers.map(\.receivedCount) == [2, 1])
+        #expect(vm.receivingProgress?.receivedCount == 3)
+        #expect(vm.receivingProgress?.totalCount == 5)
+        #expect(vm.receivingProgress?.senderName == p.displayName)
+    }
+
+    @Test func aSecondTransfer_waitsForTheFirstAlertToClose() async {
+        let (vm, _) = makeVM()
+        let p = peer()
+        let url = URL.temporaryDirectory.appending(path: "x.pdf")
+        vm.fileItemReceived(transferID: "t1", index: 0, totalCount: 1, at: url, name: "first.pdf", from: p)
+        vm.fileItemReceived(transferID: "t2", index: 0, totalCount: 1, at: url, name: "second.pdf", from: p)
+        #expect(await waitUntil { vm.receivedFiles != nil && vm.receivingFileTransfers.isEmpty })
+        let first = vm.receivedFiles?.files.first?.name
+        vm.receivedFiles = nil
+        #expect(await waitUntil { vm.receivedFiles != nil })
+        #expect(Set([first, vm.receivedFiles?.files.first?.name]) == ["first.pdf", "second.pdf"])
+    }
+
+    @Test func oneLargeItem_showsHowMuchHasArrived() {
+        let (vm, _) = makeVM()
+        vm.itemProgressed(transferID: "t1", itemKey: "t1/0/regular", fraction: 0.2)
+        #expect(vm.receivingProgress == nil, "not announced yet")
+        vm.fileTransferStarted(transferID: "t1", totalCount: 1, from: peer())
+        vm.itemProgressed(transferID: "t1", itemKey: "t1/0/regular", fraction: 0.43)
+        #expect(vm.receivingProgress?.percent == 43)
+    }
+
     @Test func incomingTransfer_withBytesArriving_isNotDropped() {
         let (vm, service) = makeVM()
         vm.mediaTransferStarted(transferID: "t1", totalCount: 1, from: peer())
@@ -1181,7 +1274,7 @@ struct SearchViewModelTests {
         #expect(service.pingCalls.contains(p))
 
         // Transfer done → policing resumes on the next tick.
-        vm.receivingMediaTransfer = nil
+        vm.receivingMediaTransfers = []
         vm.checkKeepalive(now: T0.addingTimeInterval(17))
         #expect(service.disconnectCalls.contains(p))
     }
@@ -1195,7 +1288,7 @@ struct SearchViewModelTests {
 
         vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
         vm.peerDisconnected(p)
-        vm.receivingMediaTransfer = nil
+        vm.receivingMediaTransfers = []
 
         vm.checkKeepalive(now: .now)
 

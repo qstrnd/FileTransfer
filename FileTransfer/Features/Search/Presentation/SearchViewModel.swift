@@ -9,8 +9,8 @@ private let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Search
 
 @Observable
 final class SearchViewModel {
-    let emoji: String
-    let name: String
+    private(set) var emoji: String
+    private(set) var name: String
 
     var discoveredPeers: [Peer] = []
     /// Notifies observers after the new states are stored, unlike a plain
@@ -37,22 +37,34 @@ final class SearchViewModel {
     var receivedMessage: TransferMessage? = nil {
         didSet { closeInHistory(oldValue?.id, unless: receivedMessage?.id) }
     }
-    /// Tracks an in-progress incoming media transfer; updated as items arrive.
-    var receivingMediaTransfer: IncomingMediaTransfer? = nil
+    /// Incoming media transfers in progress, oldest first; updated as items arrive.
+    var receivingMediaTransfers: [IncomingMediaTransfer] = []
+    var receivingMediaTransfer: IncomingMediaTransfer? { receivingMediaTransfers.first }
     /// Set when all items of a media transfer arrive; cleared when user dismisses.
     var receivedMedia: ReceivedMediaTransfer? = nil {
-        didSet { closeInHistory(oldValue?.id, unless: receivedMedia?.id) }
+        didSet {
+            closeInHistory(oldValue?.id, unless: receivedMedia?.id)
+            if receivedMedia == nil, oldValue != nil { showNextReceived() }
+        }
     }
     /// Forwarded from SendMediaUseCase — observed transitively through @Observable.
     var outgoingMediaTransfer: OutgoingBatchTransfer? { sendMediaUseCase.outgoingTransfer }
     /// Forwarded from SendContactUseCase — observed transitively through @Observable.
     var outgoingContactTransfer: OutgoingContactTransfer? { sendContactUseCase.outgoingTransfer }
-    /// Tracks an in-progress incoming file transfer; updated as files arrive.
-    var receivingFileTransfer: IncomingFileTransfer? = nil
+    /// Incoming file transfers in progress, oldest first; updated as files arrive.
+    var receivingFileTransfers: [IncomingFileTransfer] = []
+    var receivingFileTransfer: IncomingFileTransfer? { receivingFileTransfers.first }
     /// Set when all files of a transfer arrive; cleared when user dismisses.
     var receivedFiles: ReceivedFileTransfer? = nil {
-        didSet { closeInHistory(oldValue?.id, unless: receivedFiles?.id) }
+        didSet {
+            closeInHistory(oldValue?.id, unless: receivedFiles?.id)
+            if receivedFiles == nil, oldValue != nil { showNextReceived() }
+        }
     }
+    /// Transfers that arrived while the alert of another one was open.
+    @ObservationIgnored private var waitingToShow: [() -> Void] = []
+    /// How much of each item that is arriving is here, by transfer and item.
+    private var arrivingItems: [String: [String: Double]] = [:]
     /// Forwarded from SendFileUseCase — observed transitively through @Observable.
     var outgoingFileTransfer: OutgoingBatchTransfer? { sendFileUseCase.outgoingTransfer }
     /// Set when a contact payload arrives; cleared when the user dismisses the alert.
@@ -71,10 +83,11 @@ final class SearchViewModel {
     /// Incoming batches the sender gave up on. Items of them that still
     /// arrive (an upload that finished as the cancel went out) are dropped.
     private var abandonedTransferIDs: Set<String> = []
-    /// Last time anything of an incoming batch arrived, or bytes were arriving.
-    private var lastReceiveActivity: Date?
-    /// An unfinished incoming batch with nothing arriving for this long is
-    /// dropped. Longer than the sender's HTTP retries (about 100 s at worst).
+    /// Last time anything of each incoming batch arrived, or bytes were arriving.
+    private var lastReceiveActivity: [String: Date] = [:]
+    /// An unfinished incoming batch with nothing arriving for this long is set
+    /// aside until more arrives, or dropped when it can't go on.
+    /// Longer than the sender's HTTP retries (about 100 s at worst).
     nonisolated static let receiveStallTimeout: TimeInterval = 120
     /// Live transfer history — reads directly from the @Observable store.
     var transferHistory: [TransferRecord] { historyStore.records }
@@ -146,6 +159,7 @@ final class SearchViewModel {
     private let historyStore: TransferHistoryStore
     private let attachmentCache: any AttachmentCacheGate
     private let onBack: () -> Void
+    private var isStarted = false
     let mediaSavingGate: any MediaSavingGate
     #if DEBUG
     /// The `viewer` scenario opens the newest transfer's photos and documents.
@@ -268,7 +282,11 @@ final class SearchViewModel {
 
     // MARK: - Lifecycle
 
+    /// The screen appears again whenever something that covered it goes away
+    /// (a picker, the viewer, the profile screen); only the first time counts.
     func start() {
+        guard !isStarted else { return }
+        isStarted = true
         log.info("start — emoji=\(self.emoji, privacy: .public) deviceID=\(self.deviceID, privacy: .public)")
         isRecentlyLaunched = true
         Task {
@@ -285,16 +303,15 @@ final class SearchViewModel {
         refreshSharedItems()
     }
 
-    func stop() {
-        log.info("stop")
-        stopKeepalive()
-        stopPresenceSweep()
-        cancelBackgroundGrace()
-        localNetworkAccessGate.stop()
-        isCheckingLocalNetworkAccess = false
-        networkPathMonitor.stop()
-        service.delegate = nil
-        service.stop()
+    /// The user edited their profile. Connections stay, and the other devices
+    /// hear the new name.
+    func changeProfile(emoji: String, name: String) {
+        guard emoji != self.emoji || name != self.name else { return }
+        log.info("changeProfile")
+        self.emoji = emoji
+        self.name = name
+        browserAccess?.hostName = "\(emoji) \(name)"
+        service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
     }
 
     /// Probes local network access via self-discovery (see `LocalNetworkAccessGate`).
@@ -333,6 +350,7 @@ final class SearchViewModel {
     /// (see `handleForeground`); otherwise the grace expires and the
     /// connection breaks like a normal background stop.
     func handleBackground() {
+        service.setInBackground(true)
         stopKeepalive()
         stopPresenceSweep()
         // Auto-clean expired history whenever the app leaves the foreground.
@@ -408,6 +426,7 @@ final class SearchViewModel {
     /// connections (disconnecting all peers) and restarts advertising/browsing
     /// so discovery begins fresh without stale peer state.
     func handleForeground() {
+        service.setInBackground(false)
         refreshSharedItems()
         // Returned within the background grace: the connection was never torn
         // down, so resume the in-flight transfer instead of resetting.
@@ -455,7 +474,6 @@ final class SearchViewModel {
     func goBack() {
         log.info("goBack")
         haptics.light()
-        stop()
         onBack()
     }
 
@@ -885,10 +903,12 @@ final class SearchViewModel {
     /// media/file transfer from them, or any outgoing batch (sends are
     /// batched per-batch, not per-peer, so any in-flight send counts).
     private func hasActiveTransfer(with peer: Peer) -> Bool {
-        if let media = receivingMediaTransfer, !media.isComplete, media.senderID == peer.id { return true }
-        if let file = receivingFileTransfer, !file.isComplete, file.senderID == peer.id { return true }
-        if let outgoing = outgoingMediaTransfer, !outgoing.isComplete { return true }
-        if let outgoing = outgoingFileTransfer, !outgoing.isComplete { return true }
+        if receivingMediaTransfers.contains(where: { !$0.isComplete && $0.senderID == peer.id }) { return true }
+        if receivingFileTransfers.contains(where: { !$0.isComplete && $0.senderID == peer.id }) { return true }
+        // A paused one waits for the peer to connect again, which it can't while
+        // it counts as connected.
+        if let outgoing = outgoingMediaTransfer, !outgoing.isComplete, !outgoing.isPaused { return true }
+        if let outgoing = outgoingFileTransfer, !outgoing.isComplete, !outgoing.isPaused { return true }
         return false
     }
 
@@ -1253,12 +1273,12 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     func mediaTransferStarted(transferID: String, totalCount: Int, from peer: Peer) {
-        guard receivingMediaTransfer?.id != transferID,
+        guard !receivingMediaTransfers.contains(where: { $0.id == transferID }),
               !abandonedTransferIDs.contains(transferID) else { return }
-        lastReceiveActivity = .now
-        receivingMediaTransfer = IncomingMediaTransfer(
+        lastReceiveActivity[transferID] = .now
+        receivingMediaTransfers.append(IncomingMediaTransfer(
             id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
-        )
+        ))
     }
 
     func contactReceived(data: Data, from peer: Peer) {
@@ -1302,20 +1322,16 @@ extension SearchViewModel: PeerSessionEvents {
             try? FileManager.default.removeItem(at: url)
             return
         }
-        lastReceiveActivity = .now
-        if receivingMediaTransfer == nil || receivingMediaTransfer?.id != transferID {
-            receivingMediaTransfer = IncomingMediaTransfer(
-                id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
-            )
-        }
-        receivingMediaTransfer?.add(url: url, at: index, kind: kind, fileName: fileName)
+        mediaTransferStarted(transferID: transferID, totalCount: totalCount, from: peer)
+        guard let place = receivingMediaTransfers.firstIndex(where: { $0.id == transferID }) else { return }
+        itemArrived("\(transferID)/\(index)/\(kind.rawValue)", of: transferID)
+        receivingMediaTransfers[place].add(url: url, at: index, kind: kind, fileName: fileName)
 
-        guard receivingMediaTransfer?.isComplete == true,
-              let transfer = receivingMediaTransfer else { return }
-
+        let transfer = receivingMediaTransfers[place]
+        guard transfer.isComplete else { return }
         let items = transfer.buildItems(transferID: transferID)
         finishReceiving(items, from: transfer.senderName, after: .seconds(1.2)) { [weak self] in
-            self?.receivingMediaTransfer = nil
+            self?.receivingMediaTransfers.removeAll { $0.id == transferID }
         }
     }
 
@@ -1354,17 +1370,19 @@ extension SearchViewModel: PeerSessionEvents {
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             )
             receivedHistory.received(record)
-            receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items, record: record)
+            showReceived { [weak self] in
+                self?.receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items, record: record)
+            }
         }
     }
 
     func fileTransferStarted(transferID: String, totalCount: Int, from peer: Peer) {
-        guard receivingFileTransfer?.id != transferID,
+        guard !receivingFileTransfers.contains(where: { $0.id == transferID }),
               !abandonedTransferIDs.contains(transferID) else { return }
-        lastReceiveActivity = .now
-        receivingFileTransfer = IncomingFileTransfer(
+        lastReceiveActivity[transferID] = .now
+        receivingFileTransfers.append(IncomingFileTransfer(
             id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
-        )
+        ))
     }
 
     func fileItemReceived(
@@ -1376,19 +1394,15 @@ extension SearchViewModel: PeerSessionEvents {
             try? FileManager.default.removeItem(at: url)
             return
         }
-        lastReceiveActivity = .now
-        if receivingFileTransfer == nil || receivingFileTransfer?.id != transferID {
-            receivingFileTransfer = IncomingFileTransfer(
-                id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
-            )
-        }
-        receivingFileTransfer?.add(ReceivedFile(url: url, name: name), at: index)
+        fileTransferStarted(transferID: transferID, totalCount: totalCount, from: peer)
+        guard let place = receivingFileTransfers.firstIndex(where: { $0.id == transferID }) else { return }
+        itemArrived("\(transferID)/\(index)/\(MediaFileKind.regular.rawValue)", of: transferID)
+        receivingFileTransfers[place].add(ReceivedFile(url: url, name: name), at: index)
 
-        guard receivingFileTransfer?.isComplete == true,
-              let transfer = receivingFileTransfer else { return }
-
+        let transfer = receivingFileTransfers[place]
+        guard transfer.isComplete else { return }
         finishReceiving(transfer.orderedFiles, from: transfer.senderName, after: .seconds(1.2)) { [weak self] in
-            self?.receivingFileTransfer = nil
+            self?.receivingFileTransfers.removeAll { $0.id == transferID }
         }
     }
 
@@ -1423,42 +1437,117 @@ extension SearchViewModel: PeerSessionEvents {
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             )
             receivedHistory.received(record)
-            receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files, record: record)
+            showReceived { [weak self] in
+                self?.receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files, record: record)
+            }
         }
     }
 
-    /// Drops an unfinished incoming batch nothing has arrived for in
-    /// `receiveStallTimeout`. Covers a sender that gave up while its
-    /// "abandoned" message couldn't reach us, e.g. while we were suspended.
-    func dropStalledReception(now: Date) {
-        let pending: (id: String, sender: String)? =
-            if let media = receivingMediaTransfer, !media.isComplete { (media.id, media.senderName) }
-            else if let files = receivingFileTransfer, !files.isComplete { (files.id, files.senderName) }
-            else { nil }
-        guard let pending else { return }
-        if service.isReceiving || lastReceiveActivity == nil {
-            lastReceiveActivity = now
-            return
+    // MARK: - Arriving
+
+    /// What the receiving toast shows: every transfer that's on.
+    var receivingProgress: ReceivingProgress? {
+        let media = receivingMediaTransfers.map(\.receivingProgress)
+        let files = receivingFileTransfers.map(\.receivingProgress)
+        return (media + files).map { progress in
+            var progress = progress
+            progress.percent = arrivingItems[progress.id].map { Int($0.values.reduce(0, +) / Double($0.count) * 100) }
+            return progress
+        }.combined
+    }
+
+    func itemProgressed(transferID: String, itemKey: String, fraction: Double) {
+        // A last report can come after the item itself.
+        guard receivingMediaTransfers.contains(where: { $0.id == transferID && !$0.isComplete })
+            || receivingFileTransfers.contains(where: { $0.id == transferID && !$0.isComplete }) else { return }
+        lastReceiveActivity[transferID] = .now
+        arrivingItems[transferID, default: [:]][itemKey] = fraction
+    }
+
+    private func itemArrived(_ itemKey: String, of transferID: String) {
+        lastReceiveActivity[transferID] = .now
+        arrivingItems[transferID]?[itemKey] = nil
+        if arrivingItems[transferID]?.isEmpty == true { arrivingItems[transferID] = nil }
+    }
+
+    /// One alert at a time: a transfer that arrives while another one's is open
+    /// waits for it to be closed.
+    private func showReceived(_ show: @escaping () -> Void) {
+        if receivedMedia == nil, receivedFiles == nil { show() } else { waitingToShow.append(show) }
+    }
+
+    private func showNextReceived() {
+        guard !waitingToShow.isEmpty else { return }
+        Task {
+            // Lets the closed one leave the screen.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard receivedMedia == nil, receivedFiles == nil, !waitingToShow.isEmpty else { return }
+            waitingToShow.removeFirst()()
         }
-        guard let last = lastReceiveActivity, now.timeIntervalSince(last) > Self.receiveStallTimeout else { return }
-        log.warning("incoming transfer \(pending.id, privacy: .public) stalled — dropping it")
-        lastReceiveActivity = nil
-        transferAbandoned(transferID: pending.id, from: Peer(displayName: pending.sender))
+    }
+
+    // MARK: - Unfinished sends
+
+    /// The device is back and lacks some of what was sent before the app was
+    /// closed. Goes on by itself; Cancel is on screen.
+    func unfinishedSendsFound(to peer: Peer) {
+        log.info("going on with unfinished sends")
+        if outgoingFileTransfer == nil, outgoingMediaTransfer == nil {
+            sendFileUseCase.resumeUnfinished(to: peer)
+        } else {
+            // The alert shows another send; this one goes on without.
+            _ = service.resumeSends(to: peer) { _ in }
+        }
+    }
+
+    // MARK: - Interrupted transfers
+
+    /// Takes unfinished incoming batches off the screen that nothing has arrived
+    /// for in `receiveStallTimeout`. What arrived is kept when the batch can go
+    /// on; otherwise the sender gave up while its "abandoned" message couldn't
+    /// reach us, e.g. while we were suspended.
+    func dropStalledReception(now: Date) {
+        let pending = receivingMediaTransfers.filter { !$0.isComplete }.map { (id: $0.id, sender: $0.senderName) }
+            + receivingFileTransfers.filter { !$0.isComplete }.map { (id: $0.id, sender: $0.senderName) }
+        for (id, sender) in pending {
+            guard !service.isReceiving, let last = lastReceiveActivity[id] else {
+                lastReceiveActivity[id] = now
+                continue
+            }
+            guard now.timeIntervalSince(last) > Self.receiveStallTimeout else { continue }
+            log.warning("incoming transfer \(id, privacy: .public) stalled")
+            let peer = Peer(displayName: sender)
+            if service.setAside(transferID: id) { setAside(id, from: peer) } else { transferAbandoned(transferID: id, from: peer) }
+        }
+    }
+
+    private func setAside(_ transferID: String, from peer: Peer) {
+        // The service has them too, and hands them over again.
+        for url in forgetIncoming(transferID) ?? [] { try? FileManager.default.removeItem(at: url) }
+        flushPendingDisconnects()
+        toastCenter.show(id: "transferPaused", duration: 4) {
+            PeerToastCapsule(peer: peer, message: String(localized: "paused sending", comment: "Follows a device name in a toast: an incoming transfer was interrupted and can go on later"))
+        }
+    }
+
+    /// Takes an unfinished batch out and returns the files that arrived of it.
+    /// Nil when there's none.
+    private func forgetIncoming(_ transferID: String) -> [URL]? {
+        lastReceiveActivity[transferID] = nil
+        arrivingItems[transferID] = nil
+        if let place = receivingMediaTransfers.firstIndex(where: { $0.id == transferID && !$0.isComplete }) {
+            return receivingMediaTransfers.remove(at: place).receivedURLs
+        }
+        if let place = receivingFileTransfers.firstIndex(where: { $0.id == transferID && !$0.isComplete }) {
+            return receivingFileTransfers.remove(at: place).receivedURLs
+        }
+        return nil
     }
 
     func transferAbandoned(transferID: String, from peer: Peer) {
         abandonedTransferIDs.insert(transferID)
-        var dropped: [URL] = []
-        if let media = receivingMediaTransfer, media.id == transferID, !media.isComplete {
-            dropped = media.receivedURLs
-            receivingMediaTransfer = nil
-        } else if let files = receivingFileTransfer, files.id == transferID, !files.isComplete {
-            dropped = files.receivedURLs
-            receivingFileTransfer = nil
-        } else {
-            // Nothing of it arrived yet, or it already completed.
-            return
-        }
+        // Nothing of it arrived yet, or it already completed.
+        guard let dropped = forgetIncoming(transferID) else { return }
         log.info("transfer \(transferID, privacy: .public) abandoned by \(peer.displayName, privacy: .public) — dropping \(dropped.count) item(s)")
         for url in dropped { try? FileManager.default.removeItem(at: url) }
         flushPendingDisconnects()

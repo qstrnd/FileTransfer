@@ -2,8 +2,8 @@ import Foundation
 
 /// Metadata for one incoming transfer item, decoded from
 /// request headers, or from the header of a file sent over the connection.
-nonisolated struct IncomingTransferItemInfo: Sendable, Equatable {
-    enum Payload: String, Sendable { case media, file }
+nonisolated struct IncomingTransferItemInfo: Codable, Sendable, Equatable {
+    enum Payload: String, Codable, Sendable { case media, file }
 
     let transferID: String
     let index: Int
@@ -29,11 +29,19 @@ protocol FileTransferServerGate: AnyObject {
     func start(deviceID: UUID, displayName: String)
     /// Stops listening and cancels any in-flight receptions.
     func stop()
-    /// Stops listening/advertising but lets in-flight receptions finish
-    /// (used when the app backgrounds mid-reception under a background task);
-    /// completes into a full stop once the last reception drains.
-    func drain()
+    /// Uploads arriving right now.
     var activeReceptionCount: Int { get }
+    /// True while an upload is arriving, or the next one of an unfinished batch
+    /// can be expected any moment.
+    var isBusy: Bool { get }
+    /// Forgets a batch the sender gave up on.
+    func discard(transferID: String, from senderID: UUID)
+    /// The app stopped waiting for the rest of a batch. What arrived is kept and
+    /// comes again, with the start, once more arrives. False when there's
+    /// nothing kept, so the batch can't go on.
+    func setAside(transferID: String) -> Bool
+    /// `senderID` has to connect again before it can go on with its batches.
+    func requireNewToken(from senderID: UUID)
 }
 
 @MainActor
@@ -43,7 +51,7 @@ protocol FileTransferServerDelegate: AnyObject {
     /// Item fully received and checksum-verified, stored at `url`.
     func serverDidReceive(item: IncomingTransferItemInfo, at url: URL, from peer: Peer)
     /// `bytes` of the item have arrived so far. Sent a few times a second.
-    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, from peer: Peer)
-    /// In-flight reception count changed (drives background task lifetime).
-    func serverReceptionActivityChanged(activeCount: Int)
+    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, of size: Int64, from peer: Peer)
+    /// `isBusy` may have changed (drives background task lifetime).
+    func serverReceptionActivityChanged()
 }

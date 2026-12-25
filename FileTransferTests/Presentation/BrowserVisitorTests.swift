@@ -82,7 +82,7 @@ struct BrowserVisitorTests {
 
     @Test func aVisitorIsConnectedAtOnceButNeverRemembered() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel)
         #expect(viewModel.connectedPeers == [owl.peer] && viewModel.isBrowserVisitor(owl.peer))
         #expect(toasts.shown.contains("visitorJoined"))
@@ -93,7 +93,7 @@ struct BrowserVisitorTests {
 
     @Test func aReturningVisitorComesBackQuietly() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel, returning: true)
         #expect(viewModel.connectedPeers == [owl.peer])
         #expect(!toasts.shown.contains("visitorJoined"))
@@ -101,7 +101,7 @@ struct BrowserVisitorTests {
 
     @Test func aTapOpensTheSheetAndOnlyMinusRemoves() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel)
         viewModel.select(owl.peer)
         #expect(viewModel.browserAccess?.isSheetOpen == true && viewModel.connectedPeers == [owl.peer])
@@ -112,7 +112,7 @@ struct BrowserVisitorTests {
 
     @Test func aRenamedVisitorKeepsItsPlace() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel)
         viewModel.peerDiscovered(Peer(displayName: "🦊 Fox", deviceID: UUID()))
         let anna = BrowserVisitor(id: owl.id, emoji: "🦉", name: "Anna", browser: owl.browser)
@@ -124,7 +124,7 @@ struct BrowserVisitorTests {
 
     @Test func aDeviceWithTheSameNameGetsIt() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel)
         viewModel.peerDiscovered(Peer(displayName: owl.displayName, deviceID: UUID()))
         #expect(gate.yielded == [owl.displayName])
@@ -132,7 +132,7 @@ struct BrowserVisitorTests {
 
     @Test func aLivePhotoIsSharedAsItsPhoto() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel)
         let still = URL(fileURLWithPath: "/tmp/a.heic"), video = URL(fileURLWithPath: "/tmp/a.mov")
         viewModel.sendMedia([MediaItem(fileURL: still, livePhotoVideoURL: video, fileName: "IMG_1")])
@@ -143,7 +143,7 @@ struct BrowserVisitorTests {
 
     @Test func whatVisitorsSendShowsLikeAnythingElse() async {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         join(owl, viewModel)
         viewModel.visitorSent(text: "hello", from: owl)
         #expect(viewModel.receivedMessage?.senderName == owl.displayName)
@@ -157,17 +157,17 @@ struct BrowserVisitorTests {
         #expect(gate.status == .off && !gate.staysOnUnused)
         first.browserAccess?.startsWithApp = true
         first.browserAccess?.scope = .allHistory
-        first.stop()
+        first.handleBackground()
         gate.status = .off
         gate.scope = .sharedOnly
         let second = makeViewModel()
-        defer { second.stop() }
+        defer { second.handleBackground() }
         #expect(gate.status != .off && gate.staysOnUnused && gate.scope == .allHistory)
     }
 
     @Test func theSheetTurnsSharingOnAndStopTurnsItOff() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         viewModel.browserAccess?.openSheet()
         #expect(gate.status != .off && gate.staysOnUnused)
         viewModel.browserAccess?.closeSheet()
@@ -178,7 +178,7 @@ struct BrowserVisitorTests {
 
     @Test func allHistoryDoesNotOutliveTheSharingItWasChosenFor() {
         let viewModel = makeViewModel()
-        defer { viewModel.stop() }
+        defer { viewModel.handleBackground() }
         viewModel.browserAccess?.openSheet()
         viewModel.browserAccess?.scope = .allHistory
         viewModel.browserAccess?.closeSheet()
@@ -196,10 +196,10 @@ struct BrowserVisitorTests {
         first.browserAccess?.stopSharing()
         first.browserAccess?.openSheet()
         first.browserAccess?.startsWithApp = true
-        first.stop()
+        first.handleBackground()
         gate.status = .off
         let second = makeViewModel()
-        defer { second.stop() }
+        defer { second.handleBackground() }
         #expect(gate.status != .off && gate.scope == .sharedOnly)
     }
 }

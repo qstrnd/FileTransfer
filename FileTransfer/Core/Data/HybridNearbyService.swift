@@ -27,14 +27,16 @@ final class HybridNearbyService: NearbySessionService {
 
     init(
         direct: any PeerConnectionService = NetworkNearbyService(),
-        server: any FileTransferServerGate = HTTPFileTransferServer(),
+        server: any FileTransferServerGate = HTTPFileTransferServer(defaults: .standard),
         endpointResolver: any PeerEndpointResolving = BonjourPeerEndpointResolver(),
         policy: any TransportPolicy = DefaultTransportPolicy(),
         httpSender: (any HTTPTransferSending)? = nil,
         activityGate: (any TransferActivityGate)? =
             TransferFeatureFlags.backgroundTransferAndLiveActivity ? TransferActivityController() : nil,
-        uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared
+        uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
+        backgroundKeeper: any BackgroundTimeGate = BackgroundActivityKeeper()
     ) {
+        self.backgroundKeeper = backgroundKeeper
         self.uploadAuthorizer = uploadAuthorizer
         self.direct = direct
         self.server = server
@@ -51,13 +53,32 @@ final class HybridNearbyService: NearbySessionService {
             uploadGate: BackgroundURLSessionUploadClient.shared,
             endpointResolver: endpointResolver,
             directFallback: direct,
-            activityGate: activityGate
+            activityGate: activityGate,
+            store: UnfinishedSendStore()
         )
         direct.delegate = self
         server.delegate = self
         self.httpSender.onIdle = { [weak self] in
             self?.transferStackActivityChanged()
         }
+        self.httpSender.onWake = { [weak self] in self?.backgroundKeeper.renew() }
+        backgroundKeeper.onSystemDisplay = { activityGate?.setHidden($0) }
+        backgroundKeeper.progress = { [weak self] in self?.bytesOnTheWay ?? (0, 0) }
+        backgroundKeeper.isDone = { [weak self] in
+            guard let self else { return true }
+            // A tally stays until its transfer is complete or given up.
+            return receiveTallies.isEmpty && !self.httpSender.hasPausedSends
+        }
+    }
+
+    // MARK: - Progress of everything
+
+    /// Items arriving right now, by key.
+    private var arriving: [String: (bytes: Int64, size: Int64)] = [:]
+
+    private var bytesOnTheWay: (done: Int64, total: Int64) {
+        let sending = httpSender.bytesOnTheWay
+        return arriving.values.reduce((sending.sent, sending.total)) { ($0.0 + $1.bytes, $0.1 + $1.size) }
     }
 
     // MARK: - Receive-side Live Activity accounting
@@ -76,6 +97,16 @@ final class HybridNearbyService: NearbySessionService {
             key: transferID, peerName: peer.displayName,
             direction: .receive, totalItems: totalCount
         )
+    }
+
+    /// Progress in between items, which matters when there's only one, and large.
+    private func trackReceiveBytes(_ bytes: Int64, of size: Int64, item: IncomingTransferItemInfo) {
+        guard let tally = receiveTallies[item.transferID], size > 0 else { return }
+        let part = item.kind == .livePhotoVideo ? 0 : Double(bytes) / Double(size)
+        activityGate?.updateActivity(
+            key: item.transferID,
+            progress: min(1, (Double(tally.received.count) + part) / Double(max(1, tally.total))),
+            completedItems: tally.received.count)
     }
 
     private func trackReceiveItem(transferID: String, index: Int, totalCount: Int, peer: Peer) {
@@ -107,6 +138,9 @@ final class HybridNearbyService: NearbySessionService {
             endpointResolver.start()
             httpSender.setLocalIdentity(deviceID: deviceID, displayName: displayName)
         }
+        // Started again while running, for a new name: transfers go on.
+        guard !isStarted else { return }
+        isStarted = true
         // Receives that never completed (suspension killed the listener while
         // the sender's retries also ran out) end honestly on the next launch.
         for transferID in receiveTallies.keys {
@@ -123,7 +157,7 @@ final class HybridNearbyService: NearbySessionService {
     /// us as "disconnected" the instant we backgrounded, mid-transfer. So
     /// instead the whole teardown is deferred: the connection and the endpoint resolver
     /// stay up (pongs keep flowing and upload retries can re-resolve while
-    /// the process lives), the server drains, and a background task keeps the
+    /// the process lives), the server keeps listening for the rest of the batch, and a background task keeps the
     /// process alive as long as iOS allows. The deferred stop completes when
     /// the transfer stack goes idle — or is cancelled by the next start().
     /// Uploads themselves are never cancelled; they continue in nsurlsessiond
@@ -133,8 +167,9 @@ final class HybridNearbyService: NearbySessionService {
     var isReceiving: Bool { server.activeReceptionCount > 0 || direct.isReceiving }
 
     func stop() {
+        isStarted = false
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
-            && (!httpSender.isIdle || server.activeReceptionCount > 0)
+            && (!httpSender.isIdle || server.isBusy)
         guard transfersActive else {
             stopDeferred = false
             direct.stop()
@@ -146,20 +181,23 @@ final class HybridNearbyService: NearbySessionService {
         Self.log.info("stop deferred — transfers in flight (sendsIdle=\(self.httpSender.isIdle) receptions=\(self.server.activeReceptionCount))")
         stopDeferred = true
         backgroundKeeper.hasActiveWork = true
-        server.drain()
     }
 
-    private let backgroundKeeper = BackgroundActivityKeeper()
+    func setInBackground(_ isInBackground: Bool) { httpSender.setInBackground(isInBackground) }
+
+    private let backgroundKeeper: any BackgroundTimeGate
     /// A stop() arrived while transfers were in flight; complete it when the
     /// transfer stack goes idle (see `transferStackActivityChanged`).
     private var stopDeferred = false
+    private var isStarted = false
 
     /// Called whenever sends go idle or the reception count changes; keeps
     /// the background task alive exactly as long as there is transfer work,
     /// and finishes a deferred stop once nothing is in flight.
     private func transferStackActivityChanged() {
         guard TransferFeatureFlags.backgroundTransferAndLiveActivity else { return }
-        let busy = !httpSender.isIdle || server.activeReceptionCount > 0
+        let busy = !httpSender.isIdle || server.isBusy
+        ScreenAwakeKeeper.shared.keepAwake(busy, for: .transfer)
         backgroundKeeper.hasActiveWork = busy
         if stopDeferred && !busy {
             Self.log.info("deferred stop completing — transfer stack idle")
@@ -172,7 +210,12 @@ final class HybridNearbyService: NearbySessionService {
 
     func connect(to peer: Peer, isReconnect: Bool) { direct.connect(to: peer, isReconnect: isReconnect) }
     func cancelConnection(to peer: Peer)           { direct.cancelConnection(to: peer) }
-    func disconnect(from peer: Peer)               { direct.disconnect(from: peer) }
+    func disconnect(from peer: Peer) {
+        // On purpose, so nothing goes on between the two until they connect again.
+        httpSender.hold(peer)
+        if let id = peer.deviceID { server.requireNewToken(from: id) }
+        direct.disconnect(from: peer)
+    }
     func send(text: String, to peer: Peer)         { direct.send(text: text, to: peer) }
     func sendContact(data: Data, to peer: Peer)    { direct.sendContact(data: data, to: peer) }
     func sendPing(to peer: Peer)                   { direct.sendPing(to: peer) }
@@ -203,6 +246,25 @@ final class HybridNearbyService: NearbySessionService {
             return direct.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
         }
     }
+
+    func resumeSends(
+        to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> [Progress] {
+        defer { transferStackActivityChanged() }
+        return httpSender.unfinished(for: peer).flatMap { httpSender.resume($0, onItemCompleted: onItemCompleted) }
+    }
+
+    func setAside(transferID: String) -> Bool {
+        // What came over the connection isn't kept.
+        guard !directTransferIDs.contains(transferID), server.setAside(transferID: transferID) else { return false }
+        if receiveTallies.removeValue(forKey: transferID) != nil {
+            activityGate?.endActivity(key: transferID, outcome: .failure)
+        }
+        return true
+    }
+
+    /// Batches of which something came over the connection.
+    private var directTransferIDs: Set<String> = []
 
     private func dataTransport(for payload: TransferPayloadKind, to peer: Peer, files: [URL]) -> TransferTransport {
         guard TransferFeatureFlags.httpDataPlane else { return .direct }
@@ -242,6 +304,7 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
         if receiveTallies.removeValue(forKey: transferID) != nil {
             activityGate?.endActivity(key: transferID, outcome: .failure)
         }
+        if let id = peer.deviceID { server.discard(transferID: transferID, from: id) }
         delegate?.didAbandonTransfer(transferID: transferID, from: peer)
     }
 
@@ -249,7 +312,26 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
         httpSender.peerReceived(bytes, ofItem: itemKey, from: peer)
     }
 
+    func didBecomeReadyForUploads(peer: Peer) {
+        httpSender.peerReady(peer)
+        transferStackActivityChanged()
+        if !httpSender.unfinished(for: peer).isEmpty { delegate?.didFindUnfinishedSends(to: peer) }
+    }
+
+    // The connection tells these; what the server gets goes to the functions
+    // after them.
+
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
+        directTransferIDs.insert(transferID)
+        startedMedia(transferID: transferID, totalCount: totalCount, from: peer)
+    }
+
+    func didStartReceivingFile(transferID: String, totalCount: Int, from peer: Peer) {
+        directTransferIDs.insert(transferID)
+        startedFiles(transferID: transferID, totalCount: totalCount, from: peer)
+    }
+
+    private func startedMedia(transferID: String, totalCount: Int, from peer: Peer) {
         trackReceiveStart(transferID: transferID, totalCount: totalCount, peer: peer)
         delegate?.didStartReceivingMedia(transferID: transferID, totalCount: totalCount, from: peer)
     }
@@ -270,7 +352,7 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
         )
     }
 
-    func didStartReceivingFile(transferID: String, totalCount: Int, from peer: Peer) {
+    private func startedFiles(transferID: String, totalCount: Int, from peer: Peer) {
         trackReceiveStart(transferID: transferID, totalCount: totalCount, peer: peer)
         delegate?.didStartReceivingFile(transferID: transferID, totalCount: totalCount, from: peer)
     }
@@ -301,13 +383,14 @@ extension HybridNearbyService: FileTransferServerDelegate {
             // Like the direct path: LP companion videos never announce
             // a transfer start.
             guard item.kind != .livePhotoVideo else { return }
-            didStartReceivingMedia(transferID: item.transferID, totalCount: item.total, from: peer)
+            startedMedia(transferID: item.transferID, totalCount: item.total, from: peer)
         case .file:
-            didStartReceivingFile(transferID: item.transferID, totalCount: item.total, from: peer)
+            startedFiles(transferID: item.transferID, totalCount: item.total, from: peer)
         }
     }
 
     func serverDidReceive(item: IncomingTransferItemInfo, at url: URL, from peer: Peer) {
+        arriving[item.itemKey] = nil
         switch item.payload {
         case .media:
             didReceiveMediaItem(
@@ -322,11 +405,15 @@ extension HybridNearbyService: FileTransferServerDelegate {
         }
     }
 
-    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, from peer: Peer) {
+    func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, of size: Int64, from peer: Peer) {
+        arriving[item.itemKey] = (bytes, size)
         direct.reportReceived(bytes, ofItem: item.itemKey, to: peer)
+        trackReceiveBytes(bytes, of: size, item: item)
+        delegate?.didReceiveBytes(bytes, of: size, ofItem: item.itemKey, from: peer)
     }
 
-    func serverReceptionActivityChanged(activeCount: Int) {
+    func serverReceptionActivityChanged() {
+        if !server.isBusy { arriving = [:] }
         transferStackActivityChanged()
     }
 }
