@@ -23,6 +23,7 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
     private let gracePeriod: Duration = .seconds(5)
 
     var progress: @MainActor () -> (done: Int64, total: Int64) = { (0, 0) }
+    var isDone: @MainActor () -> Bool = { true }
     var onSystemDisplay: (@MainActor (Bool) -> Void)?
 
     /// Setting it acquires/schedules release of the background time.
@@ -60,9 +61,10 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
         releaseTask = Task { [weak self, gracePeriod] in
             try? await Task.sleep(for: gracePeriod)
             guard !Task.isCancelled else { return }
-            self?.release()
+            guard let self else { return }
+            release()
             #if !targetEnvironment(macCatalyst)
-            self?.endContinuedTime(success: true)
+            endContinuedTime(success: isDone())
             #endif
         }
     }
@@ -125,12 +127,12 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
                 self?.endContinuedTime(success: false)
             }
         }
+        let shown = SystemProgress(task.progress)
         Task { [weak self] in
             // The system ends tasks that don't seem to get anywhere.
             while let self, let running = continuedTask, running === task {
                 let (done, total) = progress()
-                task.progress.totalUnitCount = max(1, total)
-                task.progress.completedUnitCount = min(done, max(1, total))
+                shown.show(done: done, of: total)
                 try? await Task.sleep(for: .seconds(1))
             }
         }
@@ -143,6 +145,7 @@ final class BackgroundActivityKeeper: BackgroundTimeGate {
         }
         guard let task = continuedTask else { return }
         continuedTask = nil
+        if success { SystemProgress(task.progress).finish() }
         task.setTaskCompleted(success: success)
         onSystemDisplay?(false)
     }

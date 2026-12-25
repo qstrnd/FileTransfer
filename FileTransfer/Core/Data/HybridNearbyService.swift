@@ -64,6 +64,11 @@ final class HybridNearbyService: NearbySessionService {
         self.httpSender.onWake = { [weak self] in self?.backgroundKeeper.renew() }
         backgroundKeeper.onSystemDisplay = { activityGate?.setHidden($0) }
         backgroundKeeper.progress = { [weak self] in self?.bytesOnTheWay ?? (0, 0) }
+        backgroundKeeper.isDone = { [weak self] in
+            guard let self else { return true }
+            // A tally stays until its transfer is complete or given up.
+            return receiveTallies.isEmpty && !self.httpSender.hasPausedSends
+        }
     }
 
     // MARK: - Progress of everything

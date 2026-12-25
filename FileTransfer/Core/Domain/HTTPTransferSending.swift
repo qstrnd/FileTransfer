@@ -14,6 +14,8 @@ protocol HTTPTransferSending: AnyObject {
     /// True when no batches are in flight. Together with `onIdle` this lets
     /// the facade defer session teardown until outgoing transfers finish.
     var isIdle: Bool { get }
+    /// True while a batch waits for its peer to come back.
+    var hasPausedSends: Bool { get }
     /// Fired once each time the last in-flight batch reaches a terminal state.
     var onIdle: (@MainActor () -> Void)? { get set }
 
@@ -54,6 +56,7 @@ protocol HTTPTransferSending: AnyObject {
 }
 
 extension HTTPTransferSending {
+    var hasPausedSends: Bool { false }
     var onWake: (@MainActor () -> Void)? { get { nil } set {} }
     var bytesOnTheWay: (sent: Int64, total: Int64) { (0, 0) }
     func setInBackground(_ isInBackground: Bool) {}

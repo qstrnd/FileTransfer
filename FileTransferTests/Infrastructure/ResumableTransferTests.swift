@@ -48,6 +48,14 @@ struct ResumableTransferTests {
         func wokenForUploads() {}
     }
 
+    private final class Background: BackgroundTimeGate {
+        var hasActiveWork = false
+        var progress: @MainActor () -> (done: Int64, total: Int64) = { (0, 0) }
+        var isDone: @MainActor () -> Bool = { true }
+        var onSystemDisplay: (@MainActor (Bool) -> Void)?
+        func renew() {}
+    }
+
     private final class Device: NearbySessionServiceDelegate {
         let identity: Identity
         let tokens = UploadTokenAuthorizer()
@@ -55,6 +63,7 @@ struct ResumableTransferTests {
         let direct: NetworkNearbyService
         let server: HTTPFileTransferServer
         let service: HybridNearbyService
+        let background = Background()
         var isConnected = false
         var received: [String: URL] = [:]
         var started = 0
@@ -75,7 +84,7 @@ struct ResumableTransferTests {
                     endpointResolver: resolver, directFallback: direct,
                     retryPolicy: TransferRetryPolicy(baseDelay: .milliseconds(50), maxDelay: .milliseconds(200)),
                     authorizer: tokens, store: UnfinishedSendStore(folder: identity.folder.appending(path: "out"))),
-                activityGate: nil, uploadAuthorizer: tokens)
+                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: background)
             service.delegate = self
             service.start(displayName: identity.peer.displayName, deviceID: identity.peer.deviceID!)
         }
@@ -176,6 +185,7 @@ struct ResumableTransferTests {
         #expect(await Self.wait { progress.isPaused })
         #expect(results.isEmpty)
         #expect(owl.received.isEmpty)
+        #expect(!fox.background.isDone(), "the system mustn't show a check for this")
 
         owl = Device(owlID)
         await connect(fox, to: owl)
@@ -186,6 +196,7 @@ struct ResumableTransferTests {
         #expect(try digest(of: owl.received["film.mov"]) == film.digest)
         #expect(progress.fractionCompleted == 1)
         #expect((first ?? 0) > 90 << 20, "goes on where it was")
+        #expect(fox.background.isDone() && owl.background.isDone())
         #expect(owl.started == 1)
     }
 

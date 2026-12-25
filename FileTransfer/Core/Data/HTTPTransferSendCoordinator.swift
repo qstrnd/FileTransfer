@@ -179,6 +179,9 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     }
 
     var isIdle: Bool { !batches.values.contains(where: \.isActive) }
+    var hasPausedSends: Bool {
+        batches.values.contains { $0.onItemCompleted != nil && $0.items.values.contains(where: \.isPaused) }
+    }
     private var wasIdle = true
 
     private func activityMayHaveChanged() {
