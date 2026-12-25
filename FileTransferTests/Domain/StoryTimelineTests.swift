@@ -34,20 +34,35 @@ struct StoryPlaybackTests {
         #expect(playback.frame(at: after(cycle + 1)).opacity == 1)
     }
 
-    /// Continue in the middle of a chapter runs through the rest of it.
-    @Test func movingOnEarlyCatchesUpWithoutAJump() {
-        var playback = StoryPlayback(now: start)
-        let moved = playback.advance(now: after(2))
+    /// Forward and back look the same: the scene never runs through the rest.
+    @Test(arguments: [true, false])
+    func movingFadesTheSceneOutAndTheNewOneIn(forward: Bool) {
+        var playback = StoryPlayback(step: .connect, now: start)
+        let moved = forward ? playback.advance(now: after(2)) : playback.goBack(now: after(2))
         #expect(moved)
-        #expect(playback.step == .connect)
-        #expect(playback.frame(at: after(2)).time == 2)
-        var last = 2.0
-        for hundredth in 1...100 {
-            let time = playback.frame(at: after(2 + Double(hundredth) / 100)).time
-            #expect(time >= last)
-            last = time
-        }
-        #expect(last > StoryStep.connect.start)
+        let target: StoryStep = forward ? .send : .find
+        #expect(playback.step == target)
+        let fade = StoryPlayback.fade
+        #expect(playback.frame(at: after(2)) == .init(time: StoryStep.connect.start + 2, opacity: 1))
+        let halfOut = playback.frame(at: after(2 + fade / 2))
+        #expect(halfOut.time == StoryStep.connect.start + 2)
+        #expect(abs(halfOut.opacity - 0.5) < 0.001)
+        let halfIn = playback.frame(at: after(2 + fade * 1.5))
+        #expect(abs(halfIn.time - target.start - fade / 2) < 0.001)
+        #expect(abs(halfIn.opacity - 0.5) < 0.001)
+        #expect(playback.frame(at: after(2 + fade * 2.1)).opacity == 1)
+    }
+
+    /// Continue tapped twice in a row neither jumps nor flashes.
+    @Test func movingAgainDuringTheFadeGoesOnFadingOut() {
+        var playback = StoryPlayback(now: start)
+        _ = playback.advance(now: after(2))
+        let between = after(2 + StoryPlayback.fade / 3)
+        let before = playback.frame(at: between)
+        _ = playback.advance(now: between)
+        #expect(playback.step == .send)
+        #expect(playback.frame(at: between) == before)
+        #expect(playback.frame(at: after(2 + StoryPlayback.fade * 0.9)).opacity < 0.2)
     }
 
     @Test func stopsAtBothEnds() {
@@ -58,14 +73,6 @@ struct StoryPlaybackTests {
         let lastMoved = last.advance(now: start)
         #expect(!lastMoved)
         #expect(last.step == .browser)
-    }
-
-    @Test func goingBackStartsTheChapterOver() {
-        var playback = StoryPlayback(step: .send, now: start)
-        let moved = playback.goBack(now: after(1))
-        #expect(moved)
-        #expect(playback.step == .connect)
-        #expect(playback.frame(at: after(1)).time == StoryStep.connect.start)
     }
 }
 

@@ -16,7 +16,7 @@ final class DuoSnapshotTests: XCTestCase {
         "storyFind", "storyConnect", "storySend", "storyBrowser", "storyPermissions",
         "onboarding", "searching", "nearby", "connected",
         "receivedText", "receivedLink", "receivedPhotos", "invitation", "connecting", "sending", "sendingPaused",
-        "quickResend", "sharedItems", "browserAccess", "browserVisitor", "browserManage", "advertisement",
+        "quickResend", "historyOff", "sharedItems", "browserAccess", "browserVisitor", "browserManage", "advertisement", "viewer",
     ]
 
     private enum Posture: String {
@@ -75,6 +75,8 @@ final class DuoSnapshotTests: XCTestCase {
             // Set the hinge first, so the app starts on the right screen
             // instead of animating across.
             hinge.angle = posture.angle
+            // Anything on it, even synced from the Mac, lights the Pasteboard button.
+            UIPasteboard.general.items = []
             let app = XCUIApplication()
             app.launchArguments += ["-FTScenario", scenario]
             app.launch()

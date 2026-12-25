@@ -30,6 +30,14 @@ final class TransferHistoryStore: TransferHistoryGate {
         }
     }
 
+    /// Removes every record but `kept` and returns the removed IDs, like
+    /// `prune(before:)`.
+    func deleteAll(except kept: Set<UUID>) -> [UUID] {
+        let ids = records.map(\.id).filter { !kept.contains($0) }
+        for id in ids { delete(id) }
+        return ids
+    }
+
     /// Removes every record dated before `cutoff` and returns their IDs so the
     /// caller can drop the matching cached attachments.
     @discardableResult

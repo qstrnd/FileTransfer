@@ -62,7 +62,7 @@ Features simple enough may omit sub-folders. Add a folder when a concern grows b
 
 **What:** Pure Swift. Contains:
 - **Entities** — plain structs/enums modelling business concepts (`Peer`, `MediaItem`, `TransferRecord`).
-- **Gate protocols** — thin interfaces describing what inner layers require from the outside world (`NearbySessionService`, `ThumbnailGate`, `MediaSavingGate`).
+- **Gate protocols** — thin interfaces describing what inner layers require from the outside world (`NearbySessionService`, `HistoryThumbnailGate`, `MediaSavingGate`).
 - **Pure business logic** — side-effect-free functions/methods with no framework dependencies (`ConnectionPolicy`, `Peer.parseDisplayName`).
 - **Domain errors** — the canonical failure vocabulary. Infrastructure maps framework errors into these at the boundary; nothing inward ever sees an `NSError` or framework-specific failure type.
 
@@ -96,7 +96,7 @@ Features simple enough may omit sub-folders. Add a folder when a concern grows b
 ### Infrastructure
 
 **What:** Concrete adapters satisfying domain gate protocols by interacting with Apple frameworks.
-- Gate implementations (`MediaSaveService: MediaSavingGate`, `MediaThumbnailService: ThumbnailGate`).
+- Gate implementations (`MediaSaveService: MediaSavingGate`, `HistoryThumbnailService: HistoryThumbnailGate`).
 - Bridging adapters translating framework callbacks into domain events (`PeerSessionAdapter`, `MediaItemLoader`).
 - Framework-error → Domain-error mapping happens here.
 
@@ -150,14 +150,14 @@ Every screen must look correct in both light and dark mode. This is enforced the
 A **gate** is a protocol that abstracts one infrastructure capability. Anatomy:
 
 ```
-Features/Search/Media/Domain/ThumbnailGate.swift
-    protocol ThumbnailGate { func thumbnail(for url: URL, isVideo: Bool) async -> Data? }
+Features/Search/TransferCurtain/TransferHistory/Domain/HistoryThumbnailGate.swift
+    protocol HistoryThumbnailGate { func thumbnail(for url: URL) async -> Data? }
 
-Features/Search/Media/Infrastructure/MediaThumbnailService.swift
-    final class MediaThumbnailService: ThumbnailGate { … }   // imports AVFoundation, UIKit
+Features/Search/TransferCurtain/TransferHistory/Infrastructure/HistoryThumbnailService.swift
+    final class HistoryThumbnailService: HistoryThumbnailGate { … }   // imports PDFKit, UIKit
 
 Features/Search/UseCases/SomeUseCase.swift
-    let thumbnailGate: any ThumbnailGate   // injected via init
+    let thumbnailGate: any HistoryThumbnailGate   // injected via init
 ```
 
 **Gate ownership.** A gate lives in the Domain folder of the layer that consumes it. Feature-specific gates belong in `Features/<Name>/Domain/`, **not** `Core/Domain/`. Promote to `Core/Domain/` only when two or more features genuinely consume the same gate.
@@ -189,8 +189,8 @@ Nothing inward of Infrastructure ever references a `@Model`. `App` may `import S
 
 | Type | Suffix | Example |
 |---|---|---|
-| Gate protocol | `Gate` | `ThumbnailGate`, `MediaSavingGate`, `TransferHistoryGate` |
-| Gate implementation | `Service` or descriptive noun | `MediaThumbnailService`, `MediaSaveService` |
+| Gate protocol | `Gate` | `HistoryThumbnailGate`, `MediaSavingGate`, `TransferHistoryGate` |
+| Gate implementation | `Service` or descriptive noun | `HistoryThumbnailService`, `MediaSaveService` |
 | Use case / interactor | `UseCase` | `SendMediaUseCase`, `ConnectToPeerUseCase` |
 | Framework adapter (no protocol) | `Adapter` or `Loader` | `PeerSessionAdapter`, `MediaItemLoader` |
 | ViewModel | `ViewModel` | `SearchViewModel` |

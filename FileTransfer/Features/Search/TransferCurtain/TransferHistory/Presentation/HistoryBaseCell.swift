@@ -73,7 +73,10 @@ class HistoryBaseCell: UICollectionViewCell {
     func configure(with record: TransferRecord) {
         avatarContainer.configure(peers: record.peers)
         statusBadge.configure(direction: record.direction)
-        timeLabel.text = record.date.formatted(.relative(presentation: .named))
+        // "Now" for the first minute: the label isn't updated as time passes, so
+        // a count of seconds is wrong as soon as it's read.
+        let isRecent = abs(record.date.timeIntervalSinceNow) < 60
+        timeLabel.text = (isRecent ? .now : record.date).formatted(.relative(presentation: .named))
     }
 
     // MARK: - Reuse

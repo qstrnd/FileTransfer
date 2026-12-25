@@ -1,8 +1,7 @@
 import Foundation
 
 /// The four chapters of the "How It Works" story. They share one timeline:
-/// each starts where the one before ends, so the scene never jumps when the
-/// story moves on.
+/// each starts where the one before ends.
 nonisolated enum StoryStep: Int, CaseIterable, Sendable {
     /// Two devices find each other.
     case find

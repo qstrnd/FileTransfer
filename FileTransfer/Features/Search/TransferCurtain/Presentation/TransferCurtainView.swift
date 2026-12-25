@@ -7,6 +7,7 @@ import UIKit
 /// view controller manages its own positioning (two-detent sheet behavior)
 /// inside its view, so no additional SwiftUI frame or offset is needed.
 struct TransferCurtainView: UIViewControllerRepresentable {
+    @Environment(\.freezesMotion) private var freezesMotion
     var viewModel: SearchViewModel
     var disableScrim: Bool = false
     /// Portrait-only: when set the sheet is centred at this fixed width (iPad).
@@ -14,6 +15,8 @@ struct TransferCurtainView: UIViewControllerRepresentable {
     var maxSheetWidth: CGFloat? = nil
     /// Keeps the sheet fully open and non-draggable (wide landscape layouts).
     var pinnedExpanded: Bool = false
+    /// Smaller share buttons, for a low screen.
+    var compactActions: Bool = false
     /// Space between the safe area's top and the fully open sheet.
     var topMargin: CGFloat = 0
 
@@ -43,6 +46,7 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.setScrimEnabled(!disableScrim)
         uiViewController.topMargin = topMargin
         uiViewController.isPinnedExpanded = pinnedExpanded
+        uiViewController.hasCompactActions = compactActions
 
         // Refresh callbacks on every SwiftUI update so closures that capture
         // @State variables (like showFilePicker) always stay current.
@@ -53,6 +57,12 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.onSharePasteboard = onSharePasteboard
         uiViewController.onClearSelection = { viewModel.disconnectAll() }
         uiViewController.thumbnailGate   = viewModel.historyThumbnailGate
+        uiViewController.mediaSavingGate = viewModel.mediaSavingGate
+        uiViewController.showsLivePreviews = !freezesMotion
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "FTLivePreviews") { uiViewController.showsLivePreviews = true }
+        uiViewController.opensLatestTransfer = viewModel.opensLatestTransfer
+        #endif
         uiViewController.onDeleteRecord  = { viewModel.deleteHistoryRecord($0) }
         uiViewController.onSendToDevices = { viewModel.resendFromHistory($0) }
         uiViewController.onCoveredHeightChange = onCoveredHeightChange

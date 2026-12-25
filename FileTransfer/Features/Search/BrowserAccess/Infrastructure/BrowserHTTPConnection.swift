@@ -8,8 +8,11 @@ nonisolated struct BrowserRequest: Sendable {
     let query: [String: String]
     let headers: [String: String]
     let contentLength: Int64
+    /// The device asking, as an IP address.
+    let sender: String?
 
-    init(head: HTTPRequestHead) {
+    init(head: HTTPRequestHead, sender: String? = nil) {
+        self.sender = sender
         method = head.method
         let url = URLComponents(string: head.path)
         path = url?.path ?? ""
@@ -154,7 +157,7 @@ nonisolated final class BrowserHTTPConnection: @unchecked Sendable {
             if let end = HTTPRequestHead.headTerminatorRange(in: buffer) {
                 guard let head = HTTPRequestHead(parsing: buffer.subdata(in: buffer.startIndex..<end.lowerBound)),
                       head.headers["transfer-encoding"] == nil else { return nil }
-                return (BrowserRequest(head: head), buffer.subdata(in: end.upperBound..<buffer.endIndex))
+                return (BrowserRequest(head: head, sender: sender), buffer.subdata(in: end.upperBound..<buffer.endIndex))
             }
             guard buffer.count <= Self.maxHead else { return nil }
             buffer.append(try await receive())
@@ -190,6 +193,16 @@ nonisolated final class BrowserHTTPConnection: @unchecked Sendable {
         }
         touch()
         return data
+    }
+
+    /// The other end's IP address.
+    private var sender: String? {
+        guard case .hostPort(let host, _) = connection.endpoint else { return nil }
+        switch host {
+        case .ipv4(let address): return "\(address)"
+        case .ipv6(let address): return address.asIPv4.map { "\($0)" } ?? "\(address)"
+        default: return nil
+        }
     }
 
     // MARK: - Writing

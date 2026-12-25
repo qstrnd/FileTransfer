@@ -18,17 +18,26 @@ import UIKit
     .snapshots(record: SnapshotDevice.recordMode)
 )
 struct ScreenSnapshotTests {
-    /// All but `quickResend`: its system dialog opens a window that `render`
+    /// All but the two with a system dialog, which opens a window that `render`
     /// draws as solid black. `DuoSnapshotTests` captures the real screen and
-    /// covers it.
-    @Test(arguments: AppScenario.ID.allCases.filter { $0 != .quickResend })
+    /// covers them.
+    @Test(arguments: AppScenario.ID.allCases.filter { ![.quickResend, .historyOff].contains($0) })
     func light(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .light)
     }
 
-    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .nearby, .connected, .receivedText, .receivedLink, .sending, .sendingPaused, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement])
+    @Test(arguments: [AppScenario.ID.storyFind, .storyConnect, .storySend, .storyBrowser, .storyPermissions, .nearby, .connected, .receivedText, .receivedLink, .sending, .sendingPaused, .sharedItems, .browserAccess, .browserVisitor, .browserManage, .advertisement, .viewer])
     func dark(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .dark)
+    }
+
+    /// All items of the transfer that's open.
+    @Test(arguments: [UIUserInterfaceStyle.light, .dark])
+    func viewerGrid(_ style: UIUserInterfaceStyle) async throws {
+        try await assertScreen(.viewer, style: style, named: "viewer-grid") { curtain in
+            let screen = try #require(curtain.presentedViewController as? UINavigationController)
+            try #require(screen.viewControllers.first as? HistoryViewerController).showGrid(true)
+        }
     }
 
     /// With the history open there's no room above it: the ad moves to the

@@ -13,7 +13,7 @@ import UIKit
 
 // MARK: - Fake gates (no disk I/O — safe for fake `file:///gallery/...` URLs)
 
-private final class GalleryDocumentThumbnailGate: HistoryThumbnailGate, @unchecked Sendable {
+private final class GalleryThumbnailGate: HistoryThumbnailGate, @unchecked Sendable {
     private let palette: [UIColor] = [
         UIColor(red: 0.36, green: 0.58, blue: 0.93, alpha: 1),
         UIColor(red: 0.30, green: 0.73, blue: 0.54, alpha: 1),
@@ -35,26 +35,11 @@ private final class GalleryDocumentThumbnailGate: HistoryThumbnailGate, @uncheck
     func prefetch(_ urls: [URL]) {}
 }
 
-private final class GalleryMediaThumbnailGate: ThumbnailGate, @unchecked Sendable {
-    private let palette: [UIColor] = [
-        UIColor(red: 0.98, green: 0.75, blue: 0.36, alpha: 1), // sunset gold
-        UIColor(red: 0.35, green: 0.62, blue: 0.87, alpha: 1), // sky blue
-        UIColor(red: 0.45, green: 0.71, blue: 0.44, alpha: 1), // forest green
-        UIColor(red: 0.85, green: 0.45, blue: 0.55, alpha: 1), // dusty pink
-    ]
-
-    func thumbnail(for url: URL, isVideo: Bool) async -> Data? {
-        let color = palette[abs(url.absoluteString.hashValue) % palette.count]
-        let size = CGSize(width: 600, height: 600)
-        let renderer = UIGraphicsImageRenderer(size: size)
-        return renderer.jpegData(withCompressionQuality: 0.85) { ctx in
-            color.setFill()
-            ctx.fill(CGRect(origin: .zero, size: size))
-        }
-    }
-}
-
 // MARK: - Mock helpers
+
+private func galleryRecord(_ type: TransferType, _ urls: [URL]) -> TransferRecord {
+    TransferRecord(peerEmoji: "", peerName: "", direction: .received, type: type, attachmentURLs: urls, fileBytes: 2_400_000)
+}
 
 private func galleryURL(_ name: String) -> URL { URL(string: "file:///gallery/\(name)")! }
 
@@ -82,6 +67,7 @@ Let me know what works and I'll send a calendar invite.
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedTextAlert(
             message: TransferMessage(senderName: "🦉 Wise Owl", text: longMessage),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onCopied: {}
         )
@@ -100,8 +86,9 @@ Let me know what works and I'll send a calendar invite.
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedMediaAlert(
-            transfer: ReceivedMediaTransfer(senderName: "🐨 Koala", items: items),
-            thumbnailGate: GalleryMediaThumbnailGate(),
+            transfer: ReceivedMediaTransfer(senderName: "🐨 Koala", items: items, record: galleryRecord(.photo, items.map(\.fileURL))),
+            thumbnailGate: GalleryThumbnailGate(),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onSaveToGallery: { _ in true },
             onSaveToFiles: { _ in },
@@ -121,8 +108,9 @@ Let me know what works and I'll send a calendar invite.
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedMediaAlert(
-            transfer: ReceivedMediaTransfer(senderName: "🦔 Hedgehog", items: items),
-            thumbnailGate: GalleryMediaThumbnailGate(),
+            transfer: ReceivedMediaTransfer(senderName: "🦔 Hedgehog", items: items, record: galleryRecord(.photo, items.map(\.fileURL))),
+            thumbnailGate: GalleryThumbnailGate(),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onSaveToGallery: { _ in true },
             onSaveToFiles: { _ in },
@@ -138,8 +126,9 @@ Let me know what works and I'll send a calendar invite.
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedFileAlert(
-            transfer: ReceivedFileTransfer(senderName: "🦁 Lion", files: files),
-            thumbnailGate: GalleryDocumentThumbnailGate(),
+            transfer: ReceivedFileTransfer(senderName: "🦁 Lion", files: files, record: galleryRecord(.file, files.map(\.url))),
+            thumbnailGate: GalleryThumbnailGate(),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onSaveToFiles: { _ in },
             onShare: { _ in }
@@ -160,8 +149,9 @@ Let me know what works and I'll send a calendar invite.
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedFileAlert(
-            transfer: ReceivedFileTransfer(senderName: "🦁 Lion", files: files),
-            thumbnailGate: GalleryDocumentThumbnailGate(),
+            transfer: ReceivedFileTransfer(senderName: "🦁 Lion", files: files, record: galleryRecord(.file, files.map(\.url))),
+            thumbnailGate: GalleryThumbnailGate(),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onSaveToFiles: { _ in },
             onShare: { _ in }
@@ -182,7 +172,7 @@ Let me know what works and I'll send a calendar invite.
     )
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
-        ReceivedContactAlert(transfer: transfer, onDismiss: {}, onShare: { _ in })
+        ReceivedContactAlert(transfer: transfer, historyChoice: { _ in .constant(.all(.month)) }, onDismiss: {}, onShare: { _ in })
     }
 }
 
@@ -202,7 +192,7 @@ Let me know what works and I'll send a calendar invite.
     )
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
-        ReceivedContactAlert(transfer: transfer, onDismiss: {}, onShare: { _ in })
+        ReceivedContactAlert(transfer: transfer, historyChoice: { _ in .constant(.all(.month)) }, onDismiss: {}, onShare: { _ in })
     }
 }
 

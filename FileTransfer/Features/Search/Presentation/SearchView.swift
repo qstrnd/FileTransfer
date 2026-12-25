@@ -49,6 +49,11 @@ struct SearchView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    private func historyChoice(for id: UUID) -> Binding<ReceivedHistoryChoice> {
+        let history = viewModel.receivedHistory
+        return Binding { history.choice(for: id) } set: { history.choose($0, for: id) }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let isLandscape = geo.size.width > geo.size.height
@@ -99,6 +104,7 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: ReceivedTextAlert(
                 message: viewModel.receivedMessage,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedMessage = nil },
                 onCopied: {
                     HapticFeedbackService.shared.light()
@@ -106,7 +112,8 @@ struct SearchView: View {
                 },
                 onOpenLink: { viewModel.openLink($0) },
                 onShareLink: { viewModel.shareLink($0) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedMessage?.id),
             isVisible: viewModel.receivedMessage != nil,
             isInteractive: true,
             hideDelay: 0.2,
@@ -126,12 +133,14 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: ReceivedMediaAlert(
                 transfer: viewModel.receivedMedia,
-                thumbnailGate: viewModel.thumbnailGate,
+                thumbnailGate: viewModel.historyThumbnailGate,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedMedia = nil },
                 onSaveToGallery: { await viewModel.mediaSavingGate.saveToGallery($0) },
                 onSaveToFiles:   { viewModel.mediaSavingGate.saveToFiles($0) },
                 onShare:         { viewModel.mediaSavingGate.share($0) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedMedia?.id),
             isVisible: viewModel.receivedMedia != nil,
             isInteractive: true,
             hideDelay: 0.2
@@ -140,10 +149,12 @@ struct SearchView: View {
             content: ReceivedFileAlert(
                 transfer: viewModel.receivedFiles,
                 thumbnailGate: viewModel.historyThumbnailGate,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedFiles = nil },
                 onSaveToFiles: { viewModel.fileSaveService.saveToFiles($0) },
                 onShare:       { viewModel.fileSaveService.share($0) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedFiles?.id),
             isVisible: viewModel.receivedFiles != nil,
             isInteractive: true,
             hideDelay: 0.2
@@ -192,9 +203,11 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: ReceivedContactAlert(
                 transfer: viewModel.receivedContact,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedContact = nil },
                 onShare: { data in viewModel.shareReceivedContact(vCardData: data) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedContact?.id),
             isVisible: viewModel.receivedContact != nil,
             isInteractive: true,
             hideDelay: 0.2
@@ -495,7 +508,7 @@ struct SearchView: View {
 
                 // Curtain fills the panel. PassthroughView passes touches
                 // through the transparent area so the hero above remains tappable.
-                landscapeCurtainView(pinnedExpanded: style != .heroOverCurtain, topMargin: style.curtainTopMargin)
+                landscapeCurtainView(pinnedExpanded: style != .heroOverCurtain, compactActions: style == .phone, topMargin: style.curtainTopMargin)
                     .ignoresSafeArea()
             }
             .frame(width: curtainPanelWidth)
@@ -540,6 +553,8 @@ struct SearchView: View {
             case .wide:
                 SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
                     .padding(.top, 48)
+                    // Its rings spread over the peers below.
+                    .zIndex(1)
             case .phone:
                 phoneHeroBar
             case .heroOverCurtain:
@@ -626,11 +641,12 @@ struct SearchView: View {
 
     /// Landscape variant: scrim suppressed so the dark backdrop doesn't appear
     /// over the hero when the curtain expands. Shadow is unchanged from portrait.
-    private func landscapeCurtainView(pinnedExpanded: Bool, topMargin: CGFloat) -> some View {
+    private func landscapeCurtainView(pinnedExpanded: Bool, compactActions: Bool, topMargin: CGFloat) -> some View {
         TransferCurtainView(
             viewModel: viewModel,
             disableScrim: true,
             pinnedExpanded: pinnedExpanded,
+            compactActions: compactActions,
             topMargin: topMargin,
             onShareText:       tapShare { textShare = .everyConnected },
             onSharePhoto:      tapShare { mediaPicker = .everyConnected },

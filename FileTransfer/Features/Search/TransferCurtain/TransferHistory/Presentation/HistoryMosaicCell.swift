@@ -9,6 +9,9 @@ final class HistoryMosaicCell: HistoryBaseCell {
         set { mosaic.onItemTap = newValue }
     }
 
+    func tileView(for index: Int) -> UIView? { mosaic.tileView(for: index) }
+    func image(for index: Int) -> UIImage? { mosaic.image(for: index) }
+
     private let mosaic = HistoryMosaicView()
     /// What was sent: file names, or the number of photos.
     private let titleLabel = HistoryMosaicCell.makeMetaLabel()

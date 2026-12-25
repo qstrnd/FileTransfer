@@ -6,8 +6,19 @@ final class TransferActionButton: UIControl {
     private let iconContainer = UIVisualEffectView()
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
+    private let stack: UIStackView
+    private let icon: String
+    private lazy var discSize = iconContainer.widthAnchor.constraint(equalToConstant: 58)
+    private lazy var symbolSize = iconView.widthAnchor.constraint(equalToConstant: 26)
+
+    /// For a low screen: a smaller disc and name.
+    var isCompact = false {
+        didSet { if isCompact != oldValue { updateSize() } }
+    }
 
     init(icon: String, title: String, tint: UIColor) {
+        self.icon = icon
+        stack = UIStackView(arrangedSubviews: [iconContainer, titleLabel])
         super.init(frame: .zero)
 
         let glass = UIGlassEffect(style: .regular)
@@ -17,8 +28,6 @@ final class TransferActionButton: UIControl {
         iconContainer.isUserInteractionEnabled = false
         iconContainer.translatesAutoresizingMaskIntoConstraints = false
 
-        let symbolConfig = UIImage.SymbolConfiguration(pointSize: 22, weight: .regular)
-        iconView.image = UIImage(systemName: icon, withConfiguration: symbolConfig)
         iconView.tintColor = tint
         iconView.contentMode = .scaleAspectFit
         iconView.isUserInteractionEnabled = false
@@ -26,33 +35,40 @@ final class TransferActionButton: UIControl {
         iconContainer.contentView.addSubview(iconView)
 
         titleLabel.text = title
-        titleLabel.font = .systemFont(ofSize: 12, weight: .medium)
         titleLabel.textColor = .label
         titleLabel.textAlignment = .center
         titleLabel.isUserInteractionEnabled = false
 
-        let stack = UIStackView(arrangedSubviews: [iconContainer, titleLabel])
         stack.axis = .vertical
         stack.alignment = .center
-        stack.spacing = 6
         stack.isUserInteractionEnabled = false
         stack.translatesAutoresizingMaskIntoConstraints = false
         addSubview(stack)
 
         NSLayoutConstraint.activate([
-            iconContainer.widthAnchor.constraint(equalToConstant: 58),
-            iconContainer.heightAnchor.constraint(equalToConstant: 58),
+            discSize,
+            iconContainer.heightAnchor.constraint(equalTo: iconContainer.widthAnchor),
 
             iconView.centerXAnchor.constraint(equalTo: iconContainer.centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: iconContainer.centerYAnchor),
-            iconView.widthAnchor.constraint(equalToConstant: 26),
-            iconView.heightAnchor.constraint(equalToConstant: 26),
+            symbolSize,
+            iconView.heightAnchor.constraint(equalTo: iconView.widthAnchor),
 
             stack.centerXAnchor.constraint(equalTo: centerXAnchor),
             stack.centerYAnchor.constraint(equalTo: centerYAnchor),
             stack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 4),
             stack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
         ])
+        updateSize()
+    }
+
+    private func updateSize() {
+        discSize.constant = isCompact ? 40 : 58
+        symbolSize.constant = isCompact ? 19 : 26
+        stack.spacing = isCompact ? 4 : 6
+        iconView.image = UIImage(
+            systemName: icon, withConfiguration: UIImage.SymbolConfiguration(pointSize: isCompact ? 17 : 22))
+        titleLabel.font = .systemFont(ofSize: isCompact ? 11 : 12, weight: .medium)
     }
 
     required init?(coder: NSCoder) { fatalError() }
