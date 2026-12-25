@@ -79,6 +79,13 @@ private final class SpyHapticsGate: HapticsGate {
     func warning() { warningCallCount += 1 }
 }
 
+private final class SpyAttachmentCache: AttachmentCacheGate, @unchecked Sendable {
+    private(set) var deleted: [UUID] = []
+    func cache(_ urls: [URL], names: [String?], forRecord id: UUID) async -> [URL] { urls }
+    func fileBytes(for urls: [URL]) -> Int64 { 0 }
+    func delete(recordID id: UUID) { deleted.append(id) }
+}
+
 // MARK: - Tests
 
 @MainActor
@@ -258,7 +265,7 @@ struct SearchViewModelTests {
     @Test func sharedItems_closeWhatIsAlsoInTheHistory() {
         let (vm, _) = makeVM()
         vm.settings.historyRetention = .month
-        vm.receivedMessage = TransferMessage(senderName: "🦊 Fox", text: "Hi")
+        vm.messageReceived(TransferMessage(senderName: "🦊 Fox", text: "Hi"))
         vm.pendingInvitationFrom = peer()
 
         vm.closeWindowsForSharedItems()
@@ -271,11 +278,159 @@ struct SearchViewModelTests {
     @Test func sharedItems_keepReceivedTextWhenNothingElseHasIt() {
         let (vm, _) = makeVM()
         vm.settings.historyRetention = .disabled
-        vm.receivedMessage = TransferMessage(senderName: "🦊 Fox", text: "Hi")
+        vm.messageReceived(TransferMessage(senderName: "🦊 Fox", text: "Hi"))
 
         vm.closeWindowsForSharedItems()
 
         #expect(vm.receivedMessage != nil)
+    }
+
+    // MARK: - Turning history off
+
+    private func record(_ store: TransferHistoryStore) -> TransferRecord {
+        let record = TransferRecord(peers: [peer("🦊 Fox")], direction: .received, type: .text, detail: "Hi")
+        store.add(record)
+        return record
+    }
+
+    private func makeSettings(_ store: TransferHistoryStore, _ cache: SpyAttachmentCache = .init()) -> SettingsMenuViewModel {
+        SettingsMenuViewModel(historyStore: store, attachmentCache: cache, defaults: isolatedDefaults())
+    }
+
+    @Test func turningHistoryOff_asksAboutPastTransfersAndKeepsThemUntilAnswered() {
+        let store = TransferHistoryStore.preview
+        _ = record(store)
+        let settings = makeSettings(store)
+
+        settings.historyRetention = .week
+        #expect(!settings.asksToDeleteHistory)
+        settings.historyRetention = .disabled
+
+        #expect(settings.asksToDeleteHistory)
+        #expect(!store.isRecordingEnabled)
+        #expect(store.records.count == 1)
+    }
+
+    @Test func turningHistoryOff_withNothingKept_asksNothing() {
+        let settings = makeSettings(.preview)
+        settings.historyRetention = .disabled
+        #expect(!settings.asksToDeleteHistory)
+    }
+
+    @Test func deletingAllHistory_removesRecordsAndTheirFiles() {
+        let store = TransferHistoryStore.preview
+        let ids = Set([record(store).id, record(store).id])
+        let cache = SpyAttachmentCache()
+
+        makeSettings(store, cache).deleteAllHistory()
+
+        #expect(store.records.isEmpty)
+        #expect(Set(cache.deleted) == ids)
+    }
+
+    // MARK: - History choice in the received alert
+
+    private struct Received {
+        let store: TransferHistoryStore
+        let cache: SpyAttachmentCache
+        let settings: SettingsMenuViewModel
+        let history: ReceivedHistoryViewModel
+        let item: TransferRecord
+    }
+
+    private func receive(whileKeeping retention: HistoryRetention = .month, older: Bool = false) -> Received {
+        let store = TransferHistoryStore.preview
+        let cache = SpyAttachmentCache()
+        if older { _ = record(store) }
+        let settings = makeSettings(store, cache)
+        settings.historyRetention = retention
+        settings.asksToDeleteHistory = false
+        let history = ReceivedHistoryViewModel(settings: settings, historyStore: store, attachmentCache: cache)
+        let item = TransferRecord(peers: [peer()], direction: .received, type: .text, detail: "New")
+        history.received(item)
+        return Received(store: store, cache: cache, settings: settings, history: history, item: item)
+    }
+
+    @Test func notThisOne_leavesOutOnlyThatTransfer_onceItsAlertCloses() {
+        let r = receive(older: true)
+        r.history.choose(.notThisOne, for: r.item.id)
+        #expect(r.history.choice(for: r.item.id) == .notThisOne)
+        #expect(r.store.records.count == 2)
+
+        r.history.closed(r.item.id)
+
+        #expect(r.store.records.count == 1)
+        #expect(r.cache.deleted == [r.item.id])
+        #expect(r.settings.historyRetention == .month)
+        #expect(r.history.asksInAlert == nil)
+    }
+
+    @Test func choosingATimeAgain_keepsTheTransfer() {
+        let r = receive()
+        r.history.choose(.notThisOne, for: r.item.id)
+        r.history.choose(.all(.week), for: r.item.id)
+        r.history.closed(r.item.id)
+        #expect(r.store.records.map(\.id) == [r.item.id])
+        #expect(r.settings.historyRetention == .week)
+        #expect(r.cache.deleted.isEmpty)
+    }
+
+    @Test func off_asksAboutOlderTransfersInTheAlert_andLeavesThisOneOut() {
+        let r = receive(older: true)
+        r.history.choose(.all(.disabled), for: r.item.id)
+        #expect(r.history.asksInAlert == r.item.id)
+        #expect(!r.settings.asksToDeleteHistory)
+
+        r.history.closed(r.item.id)
+
+        #expect(r.history.asksInAlert == nil)
+        #expect(r.store.records.count == 1)
+        #expect(!r.store.records.contains { $0.id == r.item.id })
+    }
+
+    @Test func deletingPastTransfersFromTheAlert_canStillKeepThisOne() {
+        let r = receive(older: true)
+        r.history.choose(.all(.disabled), for: r.item.id)
+        r.history.deletePastTransfers()
+        #expect(r.store.records.map(\.id) == [r.item.id])
+        #expect(!r.cache.deleted.contains(r.item.id))
+
+        r.history.choose(.all(.month), for: r.item.id)
+        r.history.closed(r.item.id)
+
+        #expect(r.store.records.map(\.id) == [r.item.id])
+    }
+
+    @Test func off_asksNothingWhenThisWasTheOnlyTransfer() {
+        let r = receive()
+        r.history.choose(.all(.disabled), for: r.item.id)
+        #expect(r.history.asksInAlert == nil)
+        #expect(!r.settings.asksToDeleteHistory)
+        r.history.closed(r.item.id)
+        #expect(r.store.records.isEmpty)
+    }
+
+    @Test func turningHistoryOnFromTheAlert_keepsThisTransferToo() {
+        let r = receive(whileKeeping: .disabled)
+        #expect(r.history.choice(for: r.item.id) == .all(.disabled))
+        #expect(r.store.records.isEmpty)
+        r.history.choose(.all(.month), for: r.item.id)
+        r.history.closed(r.item.id)
+        #expect(r.store.records.map(\.id) == [r.item.id])
+    }
+
+    @Test func sharedItems_leaveTheAlertOfAnItemNotKept() {
+        let (vm, _) = makeVM()
+        vm.settings.historyRetention = .month
+        let message = TransferMessage(senderName: "🦊 Fox", text: "Hi")
+        vm.messageReceived(message)
+        vm.receivedHistory.choose(.notThisOne, for: message.id)
+        vm.closeWindowsForSharedItems()
+        #expect(vm.receivedMessage != nil)
+
+        vm.receivedHistory.choose(.all(.month), for: message.id)
+        vm.closeWindowsForSharedItems()
+        #expect(vm.receivedMessage == nil)
     }
 
     // MARK: - peerDiscovered

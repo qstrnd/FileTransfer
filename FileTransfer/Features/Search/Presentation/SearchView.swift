@@ -49,6 +49,11 @@ struct SearchView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
+    private func historyChoice(for id: UUID) -> Binding<ReceivedHistoryChoice> {
+        let history = viewModel.receivedHistory
+        return Binding { history.choice(for: id) } set: { history.choose($0, for: id) }
+    }
+
     var body: some View {
         GeometryReader { geo in
             let isLandscape = geo.size.width > geo.size.height
@@ -99,6 +104,7 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: ReceivedTextAlert(
                 message: viewModel.receivedMessage,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedMessage = nil },
                 onCopied: {
                     HapticFeedbackService.shared.light()
@@ -106,7 +112,8 @@ struct SearchView: View {
                 },
                 onOpenLink: { viewModel.openLink($0) },
                 onShareLink: { viewModel.shareLink($0) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedMessage?.id),
             isVisible: viewModel.receivedMessage != nil,
             isInteractive: true,
             hideDelay: 0.2,
@@ -128,12 +135,14 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: ReceivedMediaAlert(
                 transfer: viewModel.receivedMedia,
-                thumbnailGate: viewModel.thumbnailGate,
+                thumbnailGate: viewModel.historyThumbnailGate,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedMedia = nil },
                 onSaveToGallery: { await viewModel.mediaSavingGate.saveToGallery($0) },
                 onSaveToFiles:   { viewModel.mediaSavingGate.saveToFiles($0) },
                 onShare:         { viewModel.mediaSavingGate.share($0) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedMedia?.id),
             isVisible: viewModel.receivedMedia != nil,
             isInteractive: true,
             hideDelay: 0.2
@@ -142,10 +151,12 @@ struct SearchView: View {
             content: ReceivedFileAlert(
                 transfer: viewModel.receivedFiles,
                 thumbnailGate: viewModel.historyThumbnailGate,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedFiles = nil },
                 onSaveToFiles: { viewModel.fileSaveService.saveToFiles($0) },
                 onShare:       { viewModel.fileSaveService.share($0) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedFiles?.id),
             isVisible: viewModel.receivedFiles != nil,
             isInteractive: true,
             hideDelay: 0.2
@@ -194,9 +205,11 @@ struct SearchView: View {
         .background(PinnedWindow(
             content: ReceivedContactAlert(
                 transfer: viewModel.receivedContact,
+                historyChoice: historyChoice(for:),
                 onDismiss: { viewModel.receivedContact = nil },
                 onShare: { data in viewModel.shareReceivedContact(vCardData: data) }
-            ),
+            )
+            .pastTransfersQuestion(viewModel.receivedHistory, for: viewModel.receivedContact?.id),
             isVisible: viewModel.receivedContact != nil,
             isInteractive: true,
             hideDelay: 0.2

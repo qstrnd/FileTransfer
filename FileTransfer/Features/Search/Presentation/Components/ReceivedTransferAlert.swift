@@ -9,34 +9,29 @@ struct ReceivedAlertAction: Identifiable {
 
 /// Shared chrome for the "you received X" alerts (media / file / text / contact).
 ///
-/// Owns the modal scrim, glass card, sender header, the history-retention
-/// notice, and the action-button list, so the received-transfer alerts stay
+/// Owns the modal scrim, glass card, sender header, the row that says whether
+/// the item stays in the history, and the action-button list, so the received-transfer alerts stay
 /// visually and behaviourally unified. Each specific alert supplies only its
 /// subtitle, preview content, and actions.
 ///
-/// The history record for the transfer is created on receipt and kept for the
-/// duration set in the history-retention setting; the notice below the content
-/// tells the user how long that is (or that history is off).
-struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
+/// See `ReceivedHistoryViewModel` for what the choice in that row does.
+struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View where Transfer.ID == UUID {
     /// Nil hides the alert; the view stays in the hierarchy so transitions play.
     let transfer: Transfer?
     let senderName: (Transfer) -> String
     let subtitle: (Transfer) -> String
+    let historyChoice: (UUID) -> Binding<ReceivedHistoryChoice>
     @ViewBuilder let content: (Transfer) -> Content
     /// Action buttons grouped into rows; each row lays its buttons out as
     /// equal-width capsules side by side (e.g. `[[Save to Gallery, Save to
     /// Files], [Share], [Close]]`).
     let actionRows: (Transfer) -> [[ReceivedAlertAction]]
 
-    @AppStorage("ft.historyRetentionDays") private var retentionDays = HistoryRetention.month.rawValue
     /// Compact height = phone landscape. The stacked card is taller than the
     /// screen there, so the card splits into two scrollable columns.
     @Environment(\.verticalSizeClass) private var verticalSizeClass
 
     private var isCompactHeight: Bool { verticalSizeClass == .compact }
-
-
-    private var retention: HistoryRetention { HistoryRetention(rawValue: retentionDays) ?? .month }
 
     var body: some View {
         ZStack {
@@ -65,7 +60,11 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
                 portraitCard(for: transfer)
             }
         }
-        .glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
+        // Behind the content, not on it: a menu opens out of the glass its
+        // button is in, and would take the whole card with it.
+        .background {
+            Color.clear.glassEffect(in: RoundedRectangle(cornerRadius: .dialogCardCornerRadius, style: .continuous))
+        }
         .frame(maxWidth: isCompactHeight ? 720 : 400)
         .padding(.horizontal, 24)
         .padding(.vertical, isCompactHeight ? 8 : 24)
@@ -79,13 +78,13 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
             // large preview can never push the action buttons off screen.
             scrollingIfNeeded { content(transfer) }
             Divider()
-            retentionNotice
+            historyRow(for: transfer)
             Divider()
             actionButtons(for: transfer)
         }
     }
 
-    /// Phone landscape: sender + preview on the left, notice + actions on the
+    /// Phone landscape: sender + preview on the left, history + actions on the
     /// right, each column scrolling on its own when it doesn't fit.
     private func landscapeCard(for transfer: Transfer) -> some View {
         HStack(spacing: 0) {
@@ -97,12 +96,17 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
                 }
             }
             .frame(maxWidth: .infinity)
+            // A preview scrolled to the edge would stick out of the card's corners.
+            .clipShape(UnevenRoundedRectangle(
+                topLeadingRadius: .dialogCardCornerRadius, bottomLeadingRadius: .dialogCardCornerRadius,
+                style: .continuous
+            ))
 
             Divider()
 
             scrollingIfNeeded {
                 VStack(spacing: 0) {
-                    retentionNotice
+                    historyRow(for: transfer)
                     Divider()
                     actionButtons(for: transfer)
                 }
@@ -139,29 +143,50 @@ struct ReceivedTransferAlert<Transfer: Identifiable, Content: View>: View {
         }
     }
 
-    // MARK: - History-retention notice
+    // MARK: - History
 
-    private var retentionNotice: some View {
-        Label {
-            Text(retentionNoticeText)
-        } icon: {
-            Image(systemName: retention == .disabled ? "clock.badge.xmark" : "clock.arrow.circlepath")
+    /// A pop-up button across the row, drawn like the ones in Settings: the
+    /// current choice in gray with up and down chevrons.
+    private func historyRow(for transfer: Transfer) -> some View {
+        let choice = historyChoice(transfer.id)
+        return Menu {
+            // Two pickers: sections within one lose their divider.
+            // With history off there is nothing to leave this one out of.
+            if choice.wrappedValue != .all(.disabled) {
+                Section { picker(choice, [.notThisOne]) }
+            }
+            Section {
+                picker(choice, HistoryRetention.allCases.map(ReceivedHistoryChoice.all))
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Text("Keep in History")
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Text(choice.wrappedValue.title)
+                    .foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+            .lineLimit(1)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
         }
-        .font(.footnote)
-        .foregroundStyle(.secondary)
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .menuOrder(.fixed)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Keep in History")
+        .accessibilityValue(choice.wrappedValue.title)
     }
 
-    private var retentionNoticeText: String {
-        switch retention {
-        case .week:     String(localized: "This transfer will be kept in Transfer History for 1 week.")
-        case .month:    String(localized: "This transfer will be kept in Transfer History for 1 month.")
-        case .forever:  String(localized: "This transfer will be kept in Transfer History.")
-        case .disabled: String(localized: "This transfer won’t be saved to Transfer History.")
+    private func picker(_ choice: Binding<ReceivedHistoryChoice>, _ options: [ReceivedHistoryChoice]) -> some View {
+        Picker("Keep in History", selection: choice) {
+            ForEach(options, id: \.self) { Text($0.title).tag($0) }
         }
+        .pickerStyle(.inline)
+        .labelsHidden()
     }
 
     // MARK: - Actions

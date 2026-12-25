@@ -3,6 +3,7 @@ import UIKit
 
 struct ReceivedContactAlert: View {
     let transfer: ReceivedContactTransfer?
+    let historyChoice: (UUID) -> Binding<ReceivedHistoryChoice>
     let onDismiss: () -> Void
     let onShare: (Data) -> Void
 
@@ -16,6 +17,7 @@ struct ReceivedContactAlert: View {
             transfer: transfer,
             senderName: { $0.senderName },
             subtitle: { String(localized: "sent you \($0.contacts.count) contacts") },
+            historyChoice: historyChoice,
             content: { contactSection(for: $0.contacts) },
             actionRows: { transfer in
                 [
@@ -112,7 +114,7 @@ struct ReceivedContactAlert: View {
     )
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
-        ReceivedContactAlert(transfer: transfer, onDismiss: {}, onShare: { _ in })
+        ReceivedContactAlert(transfer: transfer, historyChoice: { _ in .constant(.all(.month)) }, onDismiss: {}, onShare: { _ in })
     }
 }
 
@@ -128,14 +130,14 @@ struct ReceivedContactAlert: View {
     )
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
-        ReceivedContactAlert(transfer: transfer, onDismiss: {}, onShare: { _ in })
+        ReceivedContactAlert(transfer: transfer, historyChoice: { _ in .constant(.all(.month)) }, onDismiss: {}, onShare: { _ in })
     }
 }
 
 #Preview("Hidden") {
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
-        ReceivedContactAlert(transfer: nil, onDismiss: {}, onShare: { _ in })
+        ReceivedContactAlert(transfer: nil, historyChoice: { _ in .constant(.all(.month)) }, onDismiss: {}, onShare: { _ in })
     }
 }
 #endif

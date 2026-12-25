@@ -18,10 +18,10 @@ import UIKit
     .snapshots(record: SnapshotDevice.recordMode)
 )
 struct ScreenSnapshotTests {
-    /// All but `quickResend`: its system dialog opens a window that `render`
+    /// All but the two with a system dialog, which opens a window that `render`
     /// draws as solid black. `DuoSnapshotTests` captures the real screen and
-    /// covers it.
-    @Test(arguments: AppScenario.ID.allCases.filter { $0 != .quickResend })
+    /// covers them.
+    @Test(arguments: AppScenario.ID.allCases.filter { ![.quickResend, .historyOff].contains($0) })
     func light(_ scenario: AppScenario.ID) async throws {
         try await assertScreen(scenario, style: .light)
     }

@@ -15,8 +15,15 @@ final class SettingsMenuViewModel {
             defaults.set(historyRetention.rawValue, forKey: Self.retentionKey)
             historyStore.isRecordingEnabled = historyRetention.isRecordingEnabled
             cleanHistory()
+            if historyRetention == .disabled, oldValue != .disabled, !historyStore.records.isEmpty {
+                asksToDeleteHistory = true
+            }
         }
     }
+
+    /// History was just turned off while there are past transfers. Off only
+    /// stops new ones from being kept; what's there may be wanted or not.
+    var asksToDeleteHistory = false
 
     /// Whether new transfers are recorded to history at all.
     var isHistoryEnabled: Bool { historyRetention.isRecordingEnabled }
@@ -53,6 +60,10 @@ final class SettingsMenuViewModel {
         autoConnectOnStartup = defaults.object(forKey: Self.autoConnectKey) as? Bool ?? true
         historyStore.isRecordingEnabled = historyRetention.isRecordingEnabled
         cleanHistory()
+    }
+
+    func deleteAllHistory(except kept: Set<UUID> = []) {
+        for id in historyStore.deleteAll(except: kept) { attachmentCache.delete(recordID: id) }
     }
 
     /// Removes history entries — and their cached attachments — older than the
