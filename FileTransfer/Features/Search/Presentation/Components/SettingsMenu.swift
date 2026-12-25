@@ -9,6 +9,7 @@ struct SettingsMenu: View {
     @Bindable var viewModel: SettingsMenuViewModel
     var onEditProfile: () -> Void
     var onShowHowItWorks: () -> Void
+    var onShowPermissions: () -> Void
     /// Display name ("🦊 Clever Fox") of the device something was last sent
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
@@ -17,8 +18,6 @@ struct SettingsMenu: View {
     /// banner that offers it is empty when there's no ad.
     var removeAdsTitle: String? = nil
     var onRemoveAds: () -> Void = {}
-    /// Shown as "Ad Privacy Choices" when set.
-    var onAdPrivacyChoices: (() -> Void)? = nil
     /// Shown as "Restore Purchases" when set.
     var onRestorePurchases: (() -> Void)? = nil
     /// Inset from the top-trailing corner it is placed in. Off when the
@@ -38,6 +37,7 @@ struct SettingsMenu: View {
             Section {
                 Button("Edit Profile", systemImage: "person.crop.circle") { onEditProfile() }
                 Button("How It Works", systemImage: "questionmark.circle") { onShowHowItWorks() }
+                Button("Permissions", systemImage: "hand.raised") { onShowPermissions() }
             }
             Section {
                 choiceMenu("Auto-connect", systemImage: "link",
@@ -55,9 +55,6 @@ struct SettingsMenu: View {
                 Section {
                     if let removeAdsTitle {
                         Button(removeAdsTitle, systemImage: "xmark.rectangle") { onRemoveAds() }
-                    }
-                    if let onAdPrivacyChoices {
-                        Button("Ad Privacy Choices", systemImage: "hand.raised") { onAdPrivacyChoices() }
                     }
                     Button("Restore Purchases", systemImage: "arrow.clockwise") { onRestorePurchases() }
                 }

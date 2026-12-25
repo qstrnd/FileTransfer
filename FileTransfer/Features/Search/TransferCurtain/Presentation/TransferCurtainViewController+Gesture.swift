@@ -10,6 +10,14 @@ extension TransferCurtainViewController {
         sheetView.addGestureRecognizer(pan)
         collectionView.panGestureRecognizer.addTarget(self, action: #selector(handleListPan(_:)))
         updateScrollArea()
+        view.addGestureRecognizer(TapObserver { [weak self] tap in
+            self?.clearTextSelection { $0.isOnText(tap.location(in: $0)) }
+        })
+    }
+
+    /// Text selected in the messages, except in the one to keep.
+    func clearTextSelection(except isKept: (HistoryTextCell) -> Bool = { _ in false }) {
+        for case let cell as HistoryTextCell in collectionView.visibleCells where !isKept(cell) { cell.clearSelection() }
     }
 
     /// A pinned sheet can't be dragged, so a swipe on its header, nearly half of

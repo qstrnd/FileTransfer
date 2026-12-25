@@ -7,6 +7,8 @@ nonisolated enum PermissionAnswer: Equatable, Sendable {
     case asking
     case on
     case off
+    /// Decided, in more than an on or off, and may be changed right here.
+    case canChange
 }
 
 /// The system's question about tracking for ads. iOS shows it once ever;

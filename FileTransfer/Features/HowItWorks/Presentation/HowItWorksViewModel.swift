@@ -16,6 +16,8 @@ nonisolated enum HowItWorksPage: Hashable, Sendable {
 final class HowItWorksViewModel {
     /// Reopened from the ⋯ menu, rather than shown on first launch.
     let isReplay: Bool
+    /// Without the story: "Permissions" in the ⋯ menu.
+    let permissionsOnly: Bool
     let permissions: PermissionsViewModel
     private(set) var playback: StoryPlayback
     private(set) var isAtPermissions: Bool
@@ -29,6 +31,7 @@ final class HowItWorksViewModel {
     ///   the story shouldn't start over after that.
     init(
         isReplay: Bool = false,
+        permissionsOnly: Bool = false,
         start: HowItWorksPage = .story(.find),
         permissions: PermissionsViewModel,
         now: @escaping () -> Date = { Date() },
@@ -36,11 +39,12 @@ final class HowItWorksViewModel {
         onFinish: @escaping () -> Void
     ) {
         self.isReplay = isReplay
+        self.permissionsOnly = permissionsOnly
         self.permissions = permissions
         self.now = now
         self.onStoryTold = onStoryTold
         self.onFinish = onFinish
-        switch start {
+        switch permissionsOnly ? .permissions : start {
         case .story(let step):
             playback = StoryPlayback(step: step, now: now())
             isAtPermissions = false
@@ -67,6 +71,7 @@ final class HowItWorksViewModel {
     }
 
     func showPrevious() {
+        guard !permissionsOnly else { return }
         if isAtPermissions { isAtPermissions = false } else { _ = playback.goBack(now: now()) }
     }
 

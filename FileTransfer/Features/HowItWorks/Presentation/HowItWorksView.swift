@@ -160,6 +160,7 @@ struct HowItWorksView: View {
                 }
             }
             .accessibilityHidden(true)
+            .opacity(viewModel.permissionsOnly ? 0 : 1)
 
             Button { Task { await viewModel.proceed() } } label: {
                 Text(mainTitle)

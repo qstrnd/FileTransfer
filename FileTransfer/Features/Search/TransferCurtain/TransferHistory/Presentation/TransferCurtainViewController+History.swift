@@ -30,6 +30,8 @@ extension TransferCurtainViewController {
             cell.onSizeChange = { [weak cv = self?.collectionView] in
                 UIView.animate(withDuration: 0.3) { cv?.performBatchUpdates(nil) }
             }
+            cell.onCopy = { [weak self] in self?.onTextCopied?() }
+            cell.onSelect = { [weak self, weak cell] in self?.clearTextSelection { $0 === cell } }
         }
 
         let contactReg = UICollectionView.CellRegistration<HistoryContactCell, UUID> { [weak self] cell, _, id in

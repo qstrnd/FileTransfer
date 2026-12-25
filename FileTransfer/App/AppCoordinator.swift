@@ -13,7 +13,8 @@ final class AppCoordinator {
     var visibleSearch: SearchViewModel? { isEditingProfile ? nil : searchViewModel }
     /// The story shown once before the profile screen on first launch.
     private(set) var firstLaunchStory: HowItWorksViewModel?
-    /// The same story over the Search screen, reopened from the ⋯ menu.
+    /// The same story, or only its permissions, over the Search screen,
+    /// opened from the ⋯ menu.
     var replayedStory: HowItWorksViewModel?
     /// App-scoped: the ad-free entitlement outlives any one Search screen.
     /// Nil where there are no ads (Mac).
@@ -172,8 +173,9 @@ final class AppCoordinator {
     // MARK: - How It Works
 
     /// - Parameter start: The first chapter shown; scenarios open on others.
-    func showFirstLaunchStory(from start: HowItWorksPage = .story(.find)) {
+    func showFirstLaunchStory(from start: HowItWorksPage = .story(.find), permissionsOnly: Bool = false) {
         firstLaunchStory = HowItWorksViewModel(
+            permissionsOnly: permissionsOnly,
             start: start,
             permissions: makePermissions(wasNetworkAsked: false),
             onStoryTold: { [weak self] in self?.howItWorksStore.markStorySeen() },
@@ -190,15 +192,30 @@ final class AppCoordinator {
         )
     }
 
+    func showPermissions() {
+        replayedStory = HowItWorksViewModel(
+            isReplay: true,
+            permissionsOnly: true,
+            permissions: makePermissions(wasNetworkAsked: true),
+            onFinish: { [weak self] in self?.replayedStory = nil }
+        )
+    }
+
     private func makePermissions(wasNetworkAsked: Bool) -> PermissionsViewModel {
-        // Finds out whether Remove Ads was bought; contacts no ad network.
-        Task { await adBanner?.start() }
-        return PermissionsViewModel(
+        let permissions = PermissionsViewModel(
             networkGate: localNetworkGate(),
             trackingGate: trackingGate,
+            consentGate: adBanner.map(AdBannerConsent.init),
             hasAds: { [adBanner] in adBanner?.offersRemoval ?? false },
             wasNetworkAsked: wasNetworkAsked
         )
+        Task {
+            // Finds out whether Remove Ads was bought. If it was, the ad
+            // network isn't contacted.
+            await adBanner?.start()
+            await permissions.refreshConsent()
+        }
+        return permissions
     }
 
     private static func makeTrackingGate() -> (any TrackingPermissionGate)? {

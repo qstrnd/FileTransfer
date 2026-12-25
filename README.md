@@ -57,7 +57,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - The connection is plain HTTP on the local network, so browsers label it "Not secure": use it on a network you trust.
 
 **Transfer history**
-- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". Links show with a link symbol and open on a tap; a long press offers Copy and Share.
+- The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". A long press on the words selects them and offers Copy All, one beside them copies the message, and a tap anywhere else clears the selection. Links show with a link symbol and open on a tap; a long press offers Copy and Share.
 - Tap a photo or document to open it, with small pictures of everything in that transfer in a row below. Swipe, tap a small picture, or see them all in a grid. When a transfer has only photos and videos, tap one to hide everything around it, and double tap or pinch a photo to zoom. The bar shows the name and place ("2 of 8") and has Share, Save to Gallery and Save to Files. Videos and sounds play in the system's player, with sound also in silent mode. On Mac it opens in Quick Look.
 - Send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
 - Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically. Turning it off asks whether to delete the past transfers too.
@@ -66,7 +66,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 ### Supplementary
 
 **Identity**
-- On first launch a short animated story shows what the app is for, in four steps: two devices find each other, one connects to the other, a photo, a file and a message are sent, and an Android phone and a PC join from a browser. A fifth step says why the app needs the local network and what ad tracking is for, asks the system's two questions one after the other, and shows whether each is on or off, with a way to Settings. People who bought Remove Ads and the Mac app aren't asked about tracking. Skip goes straight to that step, "How It Works" in the ⋯ menu plays it again, and with Reduce Motion on each step is a still picture.
+- On first launch a short animated story shows what the app is for, in four steps: two devices find each other, one connects to the other, a photo, a file and a message are sent, and an Android phone and a PC join from a browser. A fifth step says why the app needs the local network and what ad tracking is for, asks the system's two questions one after the other, and shows whether each is on or off, with a way to Settings. People who bought Remove Ads and the Mac app aren't asked about tracking. Skip goes straight to that step, "How It Works" in the ⋯ menu plays it again, "Permissions" below it opens that step alone, and with Reduce Motion on each step is a still picture.
 - After that you choose an emoji and a name, or let the app generate one ("Cunning Fox"). Generated names are in the app's language.
 - The app suggests your device's model name, and on Mac its computer name. Change your profile any time from the ⋯ menu.
 
@@ -87,7 +87,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Monetization**
 - On iPhone and iPad, one small ad above the curtain, at the bottom of the screen while the history is open (under the devices in landscape), from Google AdMob, labelled as an ad. It only appears when one has loaded: offline there's no ad and no empty space. The Mac app has no ads.
-- iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes first (refusing there skips the tracking question), and **Ad Privacy Choices** in the ⋯ menu reopens it.
+- iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes first (refusing there skips the tracking question). Google decides that by where the user is (the EEA, the UK, Switzerland and some US states). The form has a card of its own among the permissions, which also reopens it to change the answer.
 - A one-time Remove Ads purchase, on the ✕ beside the ad and in the ⋯ menu, with Restore Purchases. People who bought it never contact the ad network.
 - Builds show Google's test ads until the app has its own AdMob IDs (see [docs/ads.md](docs/ads.md)).
 
