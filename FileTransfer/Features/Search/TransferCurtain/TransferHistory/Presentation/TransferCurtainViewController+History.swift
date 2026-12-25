@@ -217,10 +217,13 @@ extension TransferCurtainViewController {
             gate: thumbnailGate ?? HistoryThumbnailService(),
             saving: mediaSavingGate, showsLivePreview: showsLivePreviews
         )
-        let screen = UINavigationController(rootViewController: viewer)
+        let screen = HistoryViewerScreen(rootViewController: viewer)
         screen.modalPresentationStyle = .fullScreen
+        screen.modalPresentationCapturesStatusBarAppearance = true
         // Grows out of the item's tile, and back into the tile of the last one seen.
-        screen.preferredTransition = .zoom { [weak self, weak viewer] _ in
+        let options = UIViewController.Transition.ZoomOptions()
+        options.interactiveDismissShouldBegin = { [weak viewer] in $0.willBegin && viewer?.isZoomedIn != true }
+        screen.preferredTransition = .zoom(options: options) { [weak self, weak viewer] _ in
             guard let self, let path = dataSource?.indexPath(for: record.id),
                   let cell = collectionView.cellForItem(at: path) as? HistoryMosaicCell else { return nil }
             return cell.tileView(for: viewer?.index ?? index)
