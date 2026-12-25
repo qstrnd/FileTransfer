@@ -375,12 +375,12 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         keepPart()
 
         if let response {
-            // Closing with unread data in the way can lose the answer, so a
-            // refused sender gets a moment to read it and stop.
+            // Closing at once can lose the answer, so the sender gets a moment
+            // to read it and close (or, if it was refused, to stop).
             let isEarly = !bodyStarted || receivedBytes < expectedBytes
-            connection.send(content: response.data, completion: .contentProcessed { [self] _ in
-                if isEarly { linger() } else { connection.cancel() }
-            })
+            connection.send(
+                content: response.data, contentContext: isEarly ? .defaultMessage : .finalMessage, isComplete: true,
+                completion: .contentProcessed { [self] _ in linger() })
         } else {
             connection.cancel()
         }

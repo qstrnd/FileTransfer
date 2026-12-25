@@ -28,6 +28,26 @@ struct ResumableTransferTests {
         init(_ name: String) { peer = Peer(displayName: name, deviceID: UUID()) }
     }
 
+    /// Real uploads, but the sender never hears that they were received, as when
+    /// the Wi-Fi swallows the answer.
+    private final class DeafUploads: FileUploadGate, FileUploadEvents {
+        private let real = BackgroundURLSessionUploadClient(configuration: .ephemeral)
+        weak var events: (any FileUploadEvents)?
+        private(set) var unheard = 0
+        init() { real.events = self }
+
+        func upload(_ request: FileUploadRequest) -> Progress { real.upload(request) }
+        func cancelUploads(withPrefix transferID: String) { real.cancelUploads(withPrefix: transferID) }
+        func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer { await real.missingBytes(of: request) }
+        func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64) {
+            events?.uploadProgressed(itemKey: itemKey, sentBytes: sentBytes, totalBytes: totalBytes)
+        }
+        func uploadFinished(itemKey: String, outcome: FileUploadOutcome) {
+            if outcome == .delivered { unheard += 1 } else { events?.uploadFinished(itemKey: itemKey, outcome: outcome) }
+        }
+        func wokenForUploads() {}
+    }
+
     private final class Device: NearbySessionServiceDelegate {
         let identity: Identity
         let tokens = UploadTokenAuthorizer()
@@ -42,7 +62,7 @@ struct ResumableTransferTests {
         var onBytes: ((Int64) -> Void)?
         var unfinishedFound = false
 
-        init(_ identity: Identity) {
+        init(_ identity: Identity, uploads: any FileUploadGate = BackgroundURLSessionUploadClient(configuration: .ephemeral)) {
             self.identity = identity
             direct = NetworkNearbyService(certificate: identity.certificate, uploadAuthorizer: tokens, usesBonjour: false)
             server = HTTPFileTransferServer(
@@ -51,7 +71,7 @@ struct ResumableTransferTests {
             service = HybridNearbyService(
                 direct: direct, server: server, endpointResolver: resolver,
                 httpSender: HTTPTransferSendCoordinator(
-                    uploadGate: BackgroundURLSessionUploadClient(configuration: .ephemeral),
+                    uploadGate: uploads,
                     endpointResolver: resolver, directFallback: direct,
                     retryPolicy: TransferRetryPolicy(baseDelay: .milliseconds(50), maxDelay: .milliseconds(200)),
                     authorizer: tokens, store: UnfinishedSendStore(folder: identity.folder.appending(path: "out"))),
@@ -123,6 +143,23 @@ struct ResumableTransferTests {
     private func digest(of url: URL?) throws -> SHA256.Digest { SHA256.hash(data: try Data(contentsOf: #require(url), options: .alwaysMapped)) }
 
     private func files(_ url: URL, name: String = "film.mov") -> [FileToSend] { [FileToSend(url: url, name: name, index: 0, total: 1)] }
+
+    /// The receivers have everything, so the sender mustn't stay at "Sending".
+    @Test func aLostAnswerDoesntKeepTheSendGoing() async throws {
+        let uploads = DeafUploads()
+        let owlID = Identity("🦉 Owl")
+        let fox = Device(Identity("🦊 Fox"), uploads: uploads), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        let items = try (0..<3).map { FileToSend(url: try makeFile(2, seed: UInt8($0)).url, name: "\($0).jpg", index: $0, total: 3) }
+        var results: [Result<Void, TransferSendError>] = []
+        let progress = fox.service.sendFiles(items, to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { owl.received.count == 3 && uploads.unheard == 3 })
+        // Well before the minute after which an upload is started over.
+        #expect(await Self.wait(polls: 1000) { results.count == 3 })
+        #expect(results.allSatisfy { if case .success = $0 { true } else { false } })
+        #expect(progress.allSatisfy { $0.fractionCompleted == 1 } && owl.started == 1)
+    }
 
     @Test func aReceiverThatWasClosedGetsTheRest() async throws {
         let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")

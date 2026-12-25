@@ -52,7 +52,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         activityGate: (any TransferActivityGate)? = nil,
         authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
         store: (any UnfinishedSendGate)? = nil,
-        checkEvery: Duration = .seconds(5)
+        checkEvery: Duration = .seconds(2)
     ) {
         self.store = store
         self.checkEvery = checkEvery
@@ -108,6 +108,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var running: [String: (range: Range<Int64>, file: URL?, sent: Int64)] = [:]
         /// Being cut out of the file.
         var isCutting = false
+        /// The receiver was asked whether it has the file by now.
+        var isAsked = false
 
         init(source: Source, info: IncomingTransferItemInfo) {
             self.source = source
@@ -544,10 +546,10 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private let checkEvery: Duration
     /// A minute. Counted in checks, not on the clock: time the app was suspended
     /// says nothing about the upload.
-    private static let quietChecksAllowed = 12
+    private static let quietChecksAllowed = 30
     /// When the connection to the peer is over as well, it's most likely gone.
     /// In the background that connection ends anyway, while uploads go on.
-    private static let quietChecksAllowedAlone = 1
+    private static let quietChecksAllowedAlone = 4
 
     /// The system keeps trying an upload that stands still without telling, so
     /// this looks for itself.
@@ -565,6 +567,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     private func checkForStandstill(_ batch: Batch) {
         batch.quietChecks += 1
+        for item in batch.items.values { askWhetherItArrived(item, in: batch) }
         let isAlone = store != nil && livePass(of: batch) == nil && !isInBackground
         guard batch.quietChecks > (isAlone ? Self.quietChecksAllowedAlone : Self.quietChecksAllowed) else { return }
         batch.quietChecks = 0
@@ -576,6 +579,34 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             }
             Self.log.warning("\(item.itemKey, privacy: .public) stands still — starting over from where it is")
             handleFailedAttempt(item, in: batch, outcome: .transport("stands still"), attempt: attempt)
+        }
+    }
+
+    /// The answer to an upload can get lost on the way, and then nothing tells
+    /// that the file is there: the upload would look unfinished for a minute.
+    private func askWhetherItArrived(_ item: Item, in batch: Batch) {
+        guard case .uploading = item.state, !item.running.isEmpty, !item.isAsked, let request = request(
+            for: item, in: batch, key: item.itemKey, file: item.fileURL, bytes: item.expectedBytes) else { return }
+        item.isAsked = true
+        Task { [weak self] in
+            let answer = await self?.uploadGate.missingBytes(of: request)
+            item.isAsked = false
+            guard let self, !batch.fellBackToDirect, case .uploading = item.state else { return }
+            switch answer {
+            case .complete:
+                Self.log.info("\(item.itemKey, privacy: .public) is there, though no answer came")
+                stopUploads(of: item)
+                item.progress.completedUnitCount = item.progress.totalUnitCount
+                complete(item, in: batch, with: .success(()))
+            case .missing(let missing):
+                // The same for pieces: those that aren't missing have arrived.
+                let there = item.running.filter { key, upload in
+                    key != item.itemKey && !missing.ranges.contains { $0.overlaps(upload.range) }
+                }
+                for key in there.keys { uploadFinished(itemKey: key, outcome: .delivered) }
+            case .unsupported, .failed, nil:
+                break
+            }
         }
     }
 
