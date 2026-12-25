@@ -72,10 +72,17 @@ final class BrowserAccessServerTests {
     private let events = Events()
     private var history: [TransferRecord] = []
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("BrowserAccessTests-\(UUID().uuidString)")
+    /// Knows one device: the one the tests run on.
+    private final class Names: DeviceNameGate, @unchecked Sendable {
+        var name: String?
+        func name(ofDeviceAt address: String) async -> String? { address == "127.0.0.1" ? name : nil }
+    }
+    private let names = Names()
     private lazy var server = BrowserAccessServer(
         history: { [unowned self] in history }, thumbnails: NoThumbnails(),
         // TEST-NET: never this machine's, so only the tests' Host is allowed.
         addresses: { [LocalAddress(interface: "en0", host: "192.0.2.1")] },
+        deviceNames: names,
         timing: .init(longPoll: .milliseconds(300), farewell: .milliseconds(300)),
         folder: folder
     )
@@ -266,6 +273,15 @@ final class BrowserAccessServerTests {
         _ = try await visitor.send("POST", "/api/cancel?transfer=abc")
         #expect(server.upload == nil && events.files.isEmpty)
         #expect(try await visitor.state().entries.isEmpty)
+    }
+
+    @Test func aVisitorStartsWithItsDevicesName() async throws {
+        let address = try await start()
+        defer { server.turnOff() }
+        names.name = "Annas-Laptop.fritz.box"
+        let visitor = try await joinedBrowser(address)
+        #expect(try await visitor.state().me.name == "Annas Laptop")
+        #expect(events.joined[0].0.name == "Annas Laptop")
     }
 
     @Test func aVisitorCanTakeAnotherNameButNotSomeoneElses() async throws {

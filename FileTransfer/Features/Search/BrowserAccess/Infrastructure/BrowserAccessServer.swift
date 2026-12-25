@@ -57,6 +57,7 @@ final class BrowserAccessServer: BrowserAccessGate {
     @ObservationIgnored private let history: () -> [TransferRecord]
     @ObservationIgnored private let thumbnails: any HistoryThumbnailGate
     @ObservationIgnored private let addresses: () -> [LocalAddress]
+    @ObservationIgnored private let deviceNames: any DeviceNameGate
     @ObservationIgnored private let timing: Timing
     @ObservationIgnored private let folder: URL
     @ObservationIgnored private let keeper = BackgroundActivityKeeper()
@@ -117,12 +118,14 @@ final class BrowserAccessServer: BrowserAccessGate {
         history: @escaping () -> [TransferRecord],
         thumbnails: any HistoryThumbnailGate,
         addresses: @escaping () -> [LocalAddress] = InterfaceAddresses.all,
+        deviceNames: any DeviceNameGate = NetworkNameLookup(),
         timing: Timing = Timing(),
         folder: URL = FileManager.default.temporaryDirectory.appendingPathComponent("BrowserAccess", isDirectory: true)
     ) {
         self.history = history
         self.thumbnails = thumbnails
         self.addresses = addresses
+        self.deviceNames = deviceNames
         self.timing = timing
         self.folder = folder
         // Left over from a run that ended without turning off.
@@ -368,7 +371,7 @@ final class BrowserAccessServer: BrowserAccessGate {
         return (2...).lazy.map { "\(name) \($0)" }.first { !taken.contains("\(emoji) \($0)") }!
     }
 
-    private func makeSession(userAgent: String) -> Session {
+    private func makeSession(browser: BrowserDescription, networkName: String?) -> Session {
         let language = Bundle.main.preferredLocalizations.first ?? "en"
         let used = (events?.namesInUse ?? []).union(sessions.map(\.visitor.displayName)).union([hostName])
         let usedEmojis = Set(used.map { Peer(displayName: $0).emojiComponent })
@@ -376,8 +379,9 @@ final class BrowserAccessServer: BrowserAccessGate {
         let identity = (0..<30).lazy.map { _ in NameGenerator.generate(language: language) }
             .first { !usedEmojis.contains($0.emoji) } ?? NameGenerator.generate(language: language)
         let session = Session(
-            emoji: identity.emoji, name: freeName(identity.name, emoji: identity.emoji),
-            browser: BrowserDescription(userAgent: userAgent), root: folder
+            emoji: identity.emoji,
+            name: freeName(VisitorName.proposed(networkName: networkName, browser: browser) ?? identity.name, emoji: identity.emoji),
+            browser: browser, root: folder
         )
         sessions.append(session)
         return session
@@ -491,7 +495,8 @@ final class BrowserAccessServer: BrowserAccessGate {
             return .respond(BrowserResponse(headers: [("Content-Type", "text/css; charset=utf-8")], body: .data(BrowserPage.style)))
         case ("POST", "/api/join"):
             let userAgent = request.headers["user-agent"] ?? ""
-            return .readBody(limit: 1_000) { [weak self] in self?.join($0, userAgent: userAgent) ?? .status(503) }
+            let sender = request.sender
+            return .readBody(limit: 1_000) { [weak self] in await self?.join($0, userAgent: userAgent, from: sender) ?? .status(503) }
         default:
             break
         }
@@ -538,8 +543,8 @@ final class BrowserAccessServer: BrowserAccessGate {
         return origin == "http://\(host)"
     }
 
-    private func join(_ body: Data, userAgent: String) -> BrowserResponse {
-        struct Join: Decodable { var link: String?; var code: String? }
+    private func join(_ body: Data, userAgent: String, from sender: String?) async -> BrowserResponse {
+        struct Join: Decodable { var link: String?; var code: String?; var touch: Bool? }
         struct Refusal: Encodable { var error: String; var seconds: Int? }
         guard isOn, isForeground, let join = try? JSONDecoder().decode(Join.self, from: body) else { return .status(400) }
         if let link = join.link {
@@ -553,12 +558,16 @@ final class BrowserAccessServer: BrowserAccessGate {
             case .locked(let seconds): return .json(Refusal(error: "locked", seconds: seconds), status: 429)
             }
         }
+        var networkName: String?
+        if let sender { networkName = await deviceNames.name(ofDeviceAt: sender) }
+        guard isOn, isForeground else { return .status(503) }
         // Make room by forgetting whoever left longest ago.
         if sessions.count >= Self.maxVisitors {
             guard let idle = sessions.first(where: { !$0.isOnline }) else { return .status(503) }
             end(idle)
         }
-        let session = makeSession(userAgent: userAgent)
+        let session = makeSession(
+            browser: BrowserDescription(userAgent: userAgent, hasTouch: join.touch ?? false), networkName: networkName)
         setOnline(session)
         return BrowserResponse(status: 204, headers: [
             ("Set-Cookie", "\(Self.cookieName)=\(session.token); Path=/; HttpOnly; SameSite=Strict"),
@@ -696,7 +705,7 @@ final class BrowserAccessServer: BrowserAccessGate {
     private func receiveName(_ body: Data, from session: Session) -> BrowserResponse {
         struct Name: Decodable { let name: String }
         guard let raw = (try? JSONDecoder().decode(Name.self, from: body))?.name,
-              let name = SafeFileName.sanitize(raw).map({ String($0.prefix(24)).trimmingCharacters(in: .whitespaces) }),
+              let name = SafeFileName.sanitize(raw).map({ String($0.prefix(VisitorName.maxLength)).trimmingCharacters(in: .whitespaces) }),
               !name.isEmpty else { return .status(400) }
         rename(session, to: name)
         return .status(204)
