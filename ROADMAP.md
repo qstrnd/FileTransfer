@@ -18,6 +18,8 @@ Nothing below matters if a transfer fails. These close the known gaps.
 
 ~~**Replace Multipeer Connectivity.** Apple deprecated it in Xcode 27.~~ Done: finding and connecting use the Network framework, each device proves its identity with a key, and file uploads are encrypted. Checked by tests with real connections on one machine and between simulators; real devices are next ([docs/connection-migration.md](docs/connection-migration.md)). It also lays the ground for item 5.
 
+~~**Resume interrupted transfers.** A dropped connection made a 5 GB file start over, and a transfer had to finish within 10 minutes.~~ Done: both devices note what has arrived, also across restarts, and only the rest is sent. Checked by tests with real connections on one machine, including a 5 GB file interrupted twice; two real devices, and how long iOS lets a transfer run in the background, are next ([docs/testing/resumable-transfers.md](docs/testing/resumable-transfers.md)). Possible next steps: start a second send while one is still on (the engine can, the sending alert is in the way), and resume uploads from the web page.
+
 ## Next: share from where people already are
 
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
