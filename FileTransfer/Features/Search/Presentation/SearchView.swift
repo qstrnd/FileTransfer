@@ -503,7 +503,7 @@ struct SearchView: View {
 
                 // Curtain fills the panel. PassthroughView passes touches
                 // through the transparent area so the hero above remains tappable.
-                landscapeCurtainView(pinnedExpanded: style != .heroOverCurtain, topMargin: style.curtainTopMargin)
+                landscapeCurtainView(pinnedExpanded: style != .heroOverCurtain, compactActions: style == .phone, topMargin: style.curtainTopMargin)
                     .ignoresSafeArea()
             }
             .frame(width: curtainPanelWidth)
@@ -548,6 +548,8 @@ struct SearchView: View {
             case .wide:
                 SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
                     .padding(.top, 48)
+                    // Its rings spread over the peers below.
+                    .zIndex(1)
             case .phone:
                 phoneHeroBar
             case .heroOverCurtain:
@@ -634,11 +636,12 @@ struct SearchView: View {
 
     /// Landscape variant: scrim suppressed so the dark backdrop doesn't appear
     /// over the hero when the curtain expands. Shadow is unchanged from portrait.
-    private func landscapeCurtainView(pinnedExpanded: Bool, topMargin: CGFloat) -> some View {
+    private func landscapeCurtainView(pinnedExpanded: Bool, compactActions: Bool, topMargin: CGFloat) -> some View {
         TransferCurtainView(
             viewModel: viewModel,
             disableScrim: true,
             pinnedExpanded: pinnedExpanded,
+            compactActions: compactActions,
             topMargin: topMargin,
             onShareText:       tapShare { textShare = .everyConnected },
             onSharePhoto:      tapShare { mediaPicker = .everyConnected },

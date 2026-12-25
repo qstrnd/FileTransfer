@@ -9,7 +9,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 ### Core
 
 **Finding devices**
-- Nearby devices running the app appear automatically as bubbles around your own (Multipeer Connectivity, no pairing or sign-in).
+- Nearby devices running the app appear automatically as bubbles around your own (Multipeer Connectivity, no pairing or sign-in). Waves spread from your bubble over the others while the app looks for more.
 - The list shows only devices that are online. It rescans every 20 seconds, so a device whose app was closed disappears even if the system never reported it leaving. A device that changed its name replaces its old entry.
 - If the app can't confirm Local Network access, it explains why no devices appear and links to Settings.
 
@@ -43,7 +43,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
 
 **Browser access** (devices without the app)
-- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed.
+- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed. The link can be shared too, also once someone has joined; **Stop sharing** appears from then on.
 - A visitor appears as a bubble with a globe badge and an emoji and name of its own (they can change the name). Send to it like to any device, with everything the app can send. What the visitor sends arrives like any other transfer.
 - The page shows the exchange like the app's history: messages, links, photo mosaics and files, with a photo viewer, single downloads and **Download all** as a ZIP. Visitors send files (chosen, dropped or pasted) and text. It adapts to phones and computers and to light and dark mode, and speaks the app's languages.
 - **What they can see**: only what you send while they're connected (the default), or your whole history, for your own devices. The whole history is shared only until you stop, unless the page opens with the app.
@@ -56,7 +56,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". Links show with a link symbol and open on a tap; a long press offers Copy and Share.
 - Open any item in Quick Look, send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
 - Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically.
-- The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open.
+- The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open. Drag its top, or just swipe the list: up opens the curtain and then scrolls, down from the top of the list closes it again.
 
 ### Supplementary
 
@@ -67,7 +67,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Platforms and layout**
 - iPhone, iPad and Mac (Mac Catalyst).
-- Portrait and landscape. In landscape the history has its own column next to the devices (up to half the screen on iPhone): open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
+- Portrait and landscape. In landscape the history has its own column next to the devices (up to half the screen on iPhone): open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many. On iPhone in landscape the share buttons are smaller, so more of the history fits.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
 - Liquid Glass throughout: device bubbles, share buttons, Sent, Received and file type labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable. Photo and document previews have a lit glass rim.
