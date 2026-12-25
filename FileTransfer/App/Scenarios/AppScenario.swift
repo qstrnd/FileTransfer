@@ -16,6 +16,8 @@ nonisolated struct AppScenario: Sendable {
         case storyFind, storyConnect, storySend, storyBrowser, storyPermissions
         /// "Permissions" in the ⋯ menu, where the ad network needs consent.
         case permissions
+        /// "Send Feedback" in the ⋯ menu.
+        case feedback
         /// First launch after the story: picking an emoji and a name.
         case onboarding
         /// No devices nearby yet.
@@ -156,7 +158,7 @@ nonisolated struct AppScenario: Sendable {
             self.me = me
             self.peers = []
             connected = []; history = []; events = []
-        case .nearby:
+        case .nearby, .feedback:
             self.me = me
             self.peers = peers
             connected = []; history = shortHistory; events = []

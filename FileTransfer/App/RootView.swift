@@ -46,7 +46,8 @@ struct RootView: View {
         ZStack {
             if let vm = coordinator.visibleSearch {
                 SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner, adCard: coordinator.adCard,
-                           onShowHowItWorks: coordinator.replayStory, onShowPermissions: coordinator.showPermissions)
+                           onShowHowItWorks: coordinator.replayStory, onShowPermissions: coordinator.showPermissions,
+                           onSendFeedback: coordinator.onSendFeedback)
                     .transition(.opacity)
                     .zIndex(1)
             } else if let story = coordinator.firstLaunchStory {
@@ -72,10 +73,13 @@ struct RootView: View {
         )) {
             if let story = coordinator.replayedStory { HowItWorksView(viewModel: story) }
         }
+        .sheet(item: $coordinator.feedback) { feedback in
+            FeedbackView(viewModel: feedback, onClose: { coordinator.feedback = nil })
+        }
         .onOpenURL { coordinator.handleOpenURL($0) }
         // It would hide what was just shared.
         .onChange(of: coordinator.searchViewModel?.pendingSharedItems?.id) { _, shared in
-            if shared != nil { coordinator.replayedStory = nil }
+            if shared != nil { coordinator.replayedStory = nil; coordinator.feedback = nil }
         }
         .environment(\.freezesMotion, isScenario)
         .overlay(alignment: .topLeading) { scenarioSettledMarker }

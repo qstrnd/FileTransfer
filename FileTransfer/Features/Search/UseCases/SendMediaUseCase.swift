@@ -13,6 +13,11 @@ final class SendMediaUseCase {
 
     var outgoingTransfer: OutgoingBatchTransfer? { sender.transfer }
     var retryablePeerIDs: Set<Peer.ID> { sender.retryablePeerIDs }
+    /// See `OutgoingBatchSender.onEnd`.
+    var onEnd: (Bool) -> Void {
+        get { sender.onEnd }
+        set { sender.onEnd = newValue }
+    }
 
     private let session: any NearbySessionService
     private let attachmentCache: any AttachmentCacheGate

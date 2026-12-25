@@ -25,6 +25,9 @@ final class OutgoingBatchSender {
     /// Devices a Retry would send to: the batch failed for them and they
     /// haven't received it in an earlier attempt.
     private(set) var retryablePeerIDs: Set<Peer.ID> = []
+    /// Called when an attempt ends: true when every device got everything,
+    /// false when something failed or the user cancelled.
+    @ObservationIgnored var onEnd: (Bool) -> Void = { _ in }
 
     private let history: any TransferHistoryGate
     private let attachmentCache: any AttachmentCacheGate
@@ -105,7 +108,8 @@ final class OutgoingBatchSender {
 
     /// Stops every item still in flight and closes the alert.
     func cancel() {
-        guard transfer != nil else { return }
+        guard let transfer else { return }
+        if !transfer.isComplete { onEnd(false) }
         log.info("cancel — stopping \(self.progresses.count) item(s)")
         let inFlight = progresses
         // Outcomes of the cancelled items must not reach the next attempt.
@@ -167,6 +171,7 @@ final class OutgoingBatchSender {
         pollingTask = nil
         // A resumed batch isn't the whole one, so it can't be sent again.
         retryablePeerIDs = send == nil ? [] : ledger.retryablePeers
+        onEnd(!transfer.hasFailed)
         // One outcome haptic for the whole batch (all items, all devices).
         if transfer.hasFailed {
             haptics.heavy()

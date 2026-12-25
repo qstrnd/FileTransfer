@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The ⋯ overflow button at the top of SearchView, grouped by what the rows are
-/// for: sending again, the profile, behaviour settings, and purchases.
+/// for: sending again, the profile, behaviour settings, purchases, and contact.
 ///
 /// The toggle-able settings live in `SettingsMenuViewModel`; the profile
 /// shortcut is a plain navigation callback owned by the screen.
@@ -10,14 +10,16 @@ struct SettingsMenu: View {
     var onEditProfile: () -> Void
     var onShowHowItWorks: () -> Void
     var onShowPermissions: () -> Void
+    /// Opens the feedback form. Without one, "Send Feedback" opens the app's
+    /// web page, which says how to write.
+    var onSendFeedback: (() -> Void)? = nil
     /// Display name ("🦊 Clever Fox") of the device something was last sent
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
     var onQuickResend: () -> Void = {}
-    /// The purchase and its price ("Remove Ads · $1.99"). Here too because the
-    /// banner that offers it is empty when there's no ad.
-    var removeAdsTitle: String? = nil
-    var onRemoveAds: () -> Void = {}
+    /// Shown as "Remove Ads" when set. Here too because the banner that offers
+    /// it is empty when there's no ad.
+    var onRemoveAds: (() -> Void)? = nil
     /// Shown as "Restore Purchases" when set.
     var onRestorePurchases: (() -> Void)? = nil
     /// Inset from the top-trailing corner it is placed in. Off when the
@@ -53,10 +55,22 @@ struct SettingsMenu: View {
             }
             if let onRestorePurchases {
                 Section {
-                    if let removeAdsTitle {
-                        Button(removeAdsTitle, systemImage: "xmark.rectangle") { onRemoveAds() }
+                    if let onRemoveAds {
+                        Button("Remove Ads", systemImage: "xmark.rectangle") { onRemoveAds() }
                     }
                     Button("Restore Purchases", systemImage: "arrow.clockwise") { onRestorePurchases() }
+                }
+            }
+            Section {
+                Link(destination: AppWebsite.privacyPolicy.url()) {
+                    Label("Privacy Policy", systemImage: "lock.shield")
+                }
+                if let onSendFeedback {
+                    Button("Send Feedback", systemImage: "envelope") { onSendFeedback() }
+                } else {
+                    Link(destination: AppWebsite.feedback.url()) {
+                        Label("Send Feedback", systemImage: "envelope")
+                    }
                 }
             }
         } label: {

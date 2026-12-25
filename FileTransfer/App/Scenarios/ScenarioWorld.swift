@@ -223,6 +223,11 @@ final class ScenarioLocalNetworkAccessGate: LocalNetworkAccessGate {
     func stop() {}
 }
 
+/// Takes the feedback and sends it nowhere.
+struct ScenarioFeedbackGate: FeedbackGate {
+    func send(_ feedback: Feedback) async throws {}
+}
+
 final class ScenarioNetworkPathMonitor: NetworkPathMonitoring {
     var onChange: (() -> Void)?
     func start() {}

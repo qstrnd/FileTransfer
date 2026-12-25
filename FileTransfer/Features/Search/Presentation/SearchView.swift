@@ -26,6 +26,8 @@ struct SearchView: View {
     var adCard: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
     var onShowHowItWorks: () -> Void = {}
     var onShowPermissions: () -> Void = {}
+    /// Without it, "Send Feedback" opens the app's web page.
+    var onSendFeedback: (() -> Void)? = nil
 
     @State private var showRings = false
     @State private var showText = false
@@ -342,10 +344,10 @@ struct SearchView: View {
             onEditProfile: { viewModel.goBack() },
             onShowHowItWorks: onShowHowItWorks,
             onShowPermissions: onShowPermissions,
+            onSendFeedback: onSendFeedback,
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },
-            removeAdsTitle: adBanner.flatMap { $0.offersRemoval ? $0.removeAdsTitle : nil },
-            onRemoveAds: { Task { await adBanner?.removeAds() } },
+            onRemoveAds: adBanner.flatMap { banner in banner.offersRemoval ? { banner.asksToRemove = true } : nil },
             onRestorePurchases: adBanner.map { banner in { Task { await banner.restore() } } },
             insetFromCorner: insetFromCorner
         )

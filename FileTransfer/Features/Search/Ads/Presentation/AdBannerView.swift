@@ -12,8 +12,6 @@ struct AdBannerView: View {
     /// Draws the ad itself; the ad network needs a view of its own.
     var card: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
 
-    @State private var asksToRemove = false
-
     var body: some View {
         // Not a Group: an empty one has no view to run the task on, and the
         // banner only shows once the task has run.
@@ -44,6 +42,13 @@ struct AdBannerView: View {
         } message: {
             Text(viewModel.errorMessage ?? "")
         }
+        // Here and not on the ✕: the menu asks too, also without an ad.
+        .alert("Remove Ads", isPresented: $viewModel.asksToRemove) {
+            Button(viewModel.removeAdsTitle) { Task { await viewModel.removeAds() } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Pay once to hide ads on all your devices.")
+        }
     }
 
     private func banner(_ ad: NativeAdContent) -> some View {
@@ -65,7 +70,7 @@ struct AdBannerView: View {
 
     private var removeButton: some View {
         Button {
-            asksToRemove = true
+            viewModel.asksToRemove = true
         } label: {
             ZStack {
                 if viewModel.isPurchasing {
@@ -83,11 +88,5 @@ struct AdBannerView: View {
         .glassEffect(.regular.interactive(), in: Circle())
         .disabled(viewModel.isPurchasing)
         .accessibilityLabel("Remove Ads")
-        .alert("Remove Ads", isPresented: $asksToRemove) {
-            Button(viewModel.removeAdsTitle) { Task { await viewModel.removeAds() } }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("Pay once to hide ads on all your devices.")
-        }
     }
 }
