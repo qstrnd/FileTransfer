@@ -18,10 +18,10 @@ struct HTTPUploadAuthorizationTests {
 
         init(authorizer: any UploadAuthorizing, certificate: DeviceCertificate) throws {
             listener = try NWListener(using: HTTPFileTransferServer.parameters(certificate))
-            let ledger = TransferReceptionLedger()
+            let store = PartialTransferStore(folder: .temporaryDirectory.appending(path: UUID().uuidString))
             listener.newConnectionHandler = { [unowned self] connection in
                 let handler = HTTPConnectionHandler(
-                    connection: connection, queue: queue, ledger: ledger, authorizer: authorizer,
+                    connection: connection, queue: queue, store: store, authorizer: authorizer,
                     onBodyStart: { _, _, _, _ in },
                     onFinish: { _, outcome in
                         if case .delivered(_, _, let url) = outcome {

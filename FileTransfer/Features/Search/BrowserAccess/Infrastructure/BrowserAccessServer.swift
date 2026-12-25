@@ -386,7 +386,7 @@ final class BrowserAccessServer: BrowserAccessGate {
     /// iOS stops the server when the screen locks, so it stays lit while
     /// someone is on the page.
     private func updateScreenLock() {
-        UIApplication.shared.isIdleTimerDisabled = !visitors.isEmpty
+        ScreenAwakeKeeper.shared.keepAwake(!visitors.isEmpty, for: .browserPage)
     }
 
     // MARK: - Sharing with a visitor

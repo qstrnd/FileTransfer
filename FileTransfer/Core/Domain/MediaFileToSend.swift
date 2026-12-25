@@ -13,7 +13,7 @@ struct MediaFileToSend: Sendable {
     let suggestedName: String?
 }
 
-enum MediaFileKind: String, Sendable {
+nonisolated enum MediaFileKind: String, Codable, Sendable {
     case regular
     case livePhotoStill = "lp"
     case livePhotoVideo = "lpv"

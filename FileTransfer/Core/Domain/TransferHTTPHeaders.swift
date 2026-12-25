@@ -20,6 +20,16 @@ nonisolated enum TransferHTTPHeaders {
     nonisolated static let senderNameHex = "X-FT-Sender-Name-Hex"
     /// Upload token issued by the receiver over the connection (see `UploadAuthorizing`).
     nonisolated static let auth          = "X-FT-Auth"
+    /// Set by a sender that can go on where an upload broke off. The receiver
+    /// refuses the whole file from such a sender when it has some of it (416).
+    nonisolated static let resumes       = "X-FT-Resumes"
+    /// The piece the body is, see `FilePart`. Without it, it's the whole file.
+    nonisolated static let part          = "X-FT-Part"
+    nonisolated static let partSHA256    = "X-FT-Part-SHA256"
+    /// Size of the whole file, when asking what's missing.
+    nonisolated static let size          = "X-FT-Size"
+    /// The answer: the ranges the receiver doesn't have, see `ByteRangeSet.text`.
+    nonisolated static let missing       = "X-FT-Missing"
     /// Upper bound on items per transfer; anything larger is not a real batch.
     nonisolated static let maxItemsPerTransfer = 10_000
 

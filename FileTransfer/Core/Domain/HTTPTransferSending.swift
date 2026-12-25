@@ -17,6 +17,25 @@ protocol HTTPTransferSending: AnyObject {
     /// Fired once each time the last in-flight batch reaches a terminal state.
     var onIdle: (@MainActor () -> Void)? { get set }
 
+    /// Fired when the system woke the app because uploads ended.
+    var onWake: (@MainActor () -> Void)? { get set }
+    /// Bytes of everything that's being sent, and how many arrived.
+    var bytesOnTheWay: (sent: Int64, total: Int64) { get }
+
+    /// The app may be suspended soon: hands the system as much as it can.
+    func setInBackground(_ isInBackground: Bool)
+    /// `peer` is connected and accepts uploads: paused batches go on.
+    func peerReady(_ peer: Peer)
+    /// Pauses everything for `peer` until it's connected again.
+    func hold(_ peer: Peer)
+    /// Batches for `peer` an earlier launch of the app didn't finish.
+    func unfinished(for peer: Peer) -> [String]
+    /// Goes on with one of them. Returns one `Progress` for each file that's
+    /// still to be sent.
+    func resume(
+        _ transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> [Progress]
+
     /// `peer` says it has this much of an item, for the progress shown.
     func peerReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer)
 
@@ -32,6 +51,18 @@ protocol HTTPTransferSending: AnyObject {
         _ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress]
+}
+
+extension HTTPTransferSending {
+    var onWake: (@MainActor () -> Void)? { get { nil } set {} }
+    var bytesOnTheWay: (sent: Int64, total: Int64) { (0, 0) }
+    func setInBackground(_ isInBackground: Bool) {}
+    func peerReady(_ peer: Peer) {}
+    func hold(_ peer: Peer) {}
+    func unfinished(for peer: Peer) -> [String] { [] }
+    func resume(
+        _ transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> [Progress] { [] }
 }
 
 /// What the coordinator needs from the peer connection for mid-batch fallback:

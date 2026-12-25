@@ -15,13 +15,18 @@ struct SendingTransferStatus: Identifiable {
     var failedItems: Int = 0
     /// A failed send can be sent again to a device it failed for.
     var canRetry = false
+    /// Waiting for the device to come back.
+    var isPaused = false
+    /// The device had no room.
+    var lacksSpace = false
 }
 
 extension OutgoingBatchTransfer {
     func sendingStatus(canRetry: Bool) -> SendingTransferStatus {
         SendingTransferStatus(id: id, totalItems: totalItems, peerCount: peerCount,
                               isComplete: isComplete, progress: progress,
-                              failedItems: failures, canRetry: canRetry)
+                              failedItems: failures, canRetry: canRetry,
+                              isPaused: isPaused, lacksSpace: lacksSpace)
     }
 }
 
@@ -84,13 +89,22 @@ struct SendingTransferAlert: View {
     private func sendingContent(for transfer: SendingTransferStatus) -> some View {
         VStack(spacing: 0) {
             VStack(spacing: 12) {
-                Text("Sending \(transfer.totalItems) items")
-                    .font(.title3.weight(.semibold))
-                Text("to \(transfer.peerCount) devices")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                if transfer.isPaused {
+                    Label("Paused", systemImage: "pause.circle.fill")
+                        .font(.title3.weight(.semibold))
+                    Text("The rest is sent once the devices are connected again.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                } else {
+                    Text("Sending \(transfer.totalItems) items")
+                        .font(.title3.weight(.semibold))
+                    Text("to \(transfer.peerCount) devices")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
                 ProgressView(value: transfer.progress)
-                    .tint(.blue)
+                    .tint(transfer.isPaused ? .secondary : .blue)
                     .padding(.top, 4)
                 // Without background transfer, suspending the app cancels the
                 // upload — tell the user to keep it open until it's done.
@@ -141,6 +155,12 @@ struct SendingTransferAlert: View {
                 Text("Failed to send \(transfer.failedItems) items")
                     .font(.title3.weight(.semibold))
                     .multilineTextAlignment(.center)
+                if transfer.lacksSpace {
+                    Text("There isn’t enough space on the other device.")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, 32)
@@ -170,6 +190,16 @@ struct SendingTransferAlert: View {
         Color(.systemGroupedBackground).ignoresSafeArea()
         SendingTransferAlert(
             transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: false, progress: 0.42),
+            onCancel: {}
+        )
+    }
+}
+
+#Preview("Sending — paused") {
+    ZStack {
+        Color(.systemGroupedBackground).ignoresSafeArea()
+        SendingTransferAlert(
+            transfer: SendingTransferStatus(id: UUID(), totalItems: 1, peerCount: 1, isComplete: false, progress: 0.42, isPaused: true),
             onCancel: {}
         )
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 /// What it takes to upload to one peer.
-nonisolated struct UploadPass: Sendable, Equatable {
+nonisolated struct UploadPass: Codable, Sendable, Equatable {
     /// Proves to the peer's server that this device may upload.
     let token: String
     /// Proves to this device that the server is the peer's: the fingerprint of

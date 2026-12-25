@@ -46,8 +46,18 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         // LAN peers should fail fast so the retry policy governs recovery,
         // not the session's own connectivity waiting.
         config.waitsForConnectivity = false
-        config.timeoutIntervalForRequest = 30
-        config.timeoutIntervalForResource = 600
+        config.timeoutIntervalForRequest = 60
+        // A large file on a slow Wi-Fi takes hours. An upload that stands still
+        // is noticed by `HTTPTransferSendCoordinator`.
+        config.timeoutIntervalForResource = PartialTransfer.keptFor
+        return URLSession(configuration: config, delegate: self, delegateQueue: nil)
+    }()
+
+    /// For questions: a background session only takes uploads and downloads.
+    private lazy var questions: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.allowsCellularAccess = false
+        config.timeoutIntervalForRequest = 10
         return URLSession(configuration: config, delegate: self, delegateQueue: nil)
     }()
 
@@ -81,6 +91,33 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         Self.log.info("upload start \(request.itemKey, privacy: .public) → \(request.endpoint.host, privacy: .public):\(request.endpoint.port) (\(request.expectedBytes) bytes)")
         task.resume()
         return progress
+    }
+
+    func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer {
+        guard let baseURL = request.endpoint.baseURL,
+              let url = URL(string: "/v1/transfer/missing", relativeTo: baseURL) else {
+            return .failed(.transport("invalid endpoint URL"))
+        }
+        var urlRequest = URLRequest(url: url)
+        urlRequest.cachePolicy = .reloadIgnoringLocalCacheData
+        for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
+        urlRequest.setValue(String(request.expectedBytes), forHTTPHeaderField: TransferHTTPHeaders.size)
+        let trust = ServerTrust(key: request.serverKey)
+        do {
+            let (_, response) = try await questions.data(for: urlRequest, delegate: trust)
+            guard let response = response as? HTTPURLResponse else { return .failed(.transport("no response")) }
+            switch response.statusCode {
+            case 200:
+                guard let ranges = response.value(forHTTPHeaderField: TransferHTTPHeaders.missing).flatMap(ByteRangeSet.init(text:))
+                else { return .unsupported }
+                return .missing(ranges)
+            case 409: return .complete
+            case 404: return .unsupported
+            case let status: return .failed(.rejected(status: status))
+            }
+        } catch {
+            return .failed(.transport(error.localizedDescription))
+        }
     }
 
     func cancelUploads(withPrefix transferID: String) {
@@ -120,12 +157,26 @@ extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
     nonisolated func urlSession(
         _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge
     ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) {
-        guard let trust = challenge.protectionSpace.serverTrust else { return (.performDefaultHandling, nil) }
-        guard let expected = Self.parts(of: task)?.serverKey, DeviceCertificate.fingerprint(of: trust) == expected else {
-            Self.log.error("upload refused — the server proved another key")
-            return (.rejectProtectionSpace, nil)
+        ServerTrust(key: Self.parts(of: task)?.serverKey).answer(to: challenge)
+    }
+
+    /// Trusts exactly the server that proves the given key.
+    nonisolated private final class ServerTrust: NSObject, URLSessionTaskDelegate {
+        private let key: String?
+        init(key: String?) { self.key = key }
+
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask, didReceive challenge: URLAuthenticationChallenge
+        ) async -> (URLSession.AuthChallengeDisposition, URLCredential?) { answer(to: challenge) }
+
+        func answer(to challenge: URLAuthenticationChallenge) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+            guard let trust = challenge.protectionSpace.serverTrust else { return (.performDefaultHandling, nil) }
+            guard let key, DeviceCertificate.fingerprint(of: trust) == key else {
+                BackgroundURLSessionUploadClient.log.error("upload refused — the server proved another key")
+                return (.rejectProtectionSpace, nil)
+            }
+            return (.useCredential, URLCredential(trust: trust))
         }
-        return (.useCredential, URLCredential(trust: trust))
     }
 
     nonisolated func urlSession(
@@ -151,6 +202,7 @@ extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
         let identifier = session.configuration.identifier
         Task { @MainActor in
             Self.log.info("background session events drained")
+            self.events?.wokenForUploads()
             BackgroundSessionCompletionStore.shared.complete(session: identifier ?? Self.sessionIdentifier)
         }
     }

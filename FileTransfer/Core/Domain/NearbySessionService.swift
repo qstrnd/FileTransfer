@@ -36,6 +36,13 @@ protocol NearbySessionServiceDelegate: AnyObject {
     func didAbandonTransfer(transferID: String, from peer: Peer)
     /// `peer` says how much of an item this device is sending has arrived.
     func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer)
+    /// `peer` is connected and accepts uploads now.
+    func didBecomeReadyForUploads(peer: Peer)
+    /// How much of an item has arrived, for the progress shown.
+    func didReceiveBytes(_ bytes: Int64, of size: Int64, ofItem itemKey: String, from peer: Peer)
+    /// `peer` is back, and sends to it from before the app was closed can go
+    /// on: see `resumeSends`.
+    func didFindUnfinishedSends(to peer: Peer)
 }
 
 extension NearbySessionServiceDelegate {
@@ -59,6 +66,9 @@ extension NearbySessionServiceDelegate {
     ) {}
     func didAbandonTransfer(transferID: String, from peer: Peer) {}
     func didReportReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {}
+    func didBecomeReadyForUploads(peer: Peer) {}
+    func didReceiveBytes(_ bytes: Int64, of size: Int64, ofItem itemKey: String, from peer: Peer) {}
+    func didFindUnfinishedSends(to peer: Peer) {}
 }
 
 @MainActor
@@ -80,6 +90,15 @@ protocol NearbySessionService: AnyObject {
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
     @discardableResult
     func sendFiles(_ files: [FileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
+    /// Goes on with everything an earlier launch of the app didn't finish
+    /// sending to `peer`. Returns the progress of each item, like `sendFiles`.
+    func resumeSends(to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
+    /// Stops waiting for the rest of an incoming batch nothing arrives for.
+    /// True when what's here is kept: the batch then starts again, with those
+    /// items, once more arrives.
+    func setAside(transferID: String) -> Bool
+    /// The app left the screen or came back.
+    func setInBackground(_ isInBackground: Bool)
     func sendContact(data: Data, to peer: Peer)
     func sendPing(to peer: Peer)
     func sendPong(to peer: Peer)
@@ -97,6 +116,9 @@ extension NearbySessionService {
     func refreshDiscovery() {}
     func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
     func sendFiles(_ files: [FileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
+    func resumeSends(to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
+    func setAside(transferID: String) -> Bool { false }
+    func setInBackground(_ isInBackground: Bool) {}
     func sendContact(data: Data, to peer: Peer) {}
     func sendPing(to peer: Peer) {}
     func sendPong(to peer: Peer) {}

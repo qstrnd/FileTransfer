@@ -114,9 +114,7 @@ struct SearchView: View {
             // scene's key window — without this it renders behind this overlay.
             becomesKey: true
         ))
-        .onChange(of: viewModel.receivingMediaTransfer?.receivingProgress
-                      ?? viewModel.receivingFileTransfer?.receivingProgress
-                      ?? viewModel.browserAccess?.receivingProgress) { _, progress in
+        .onChange(of: viewModel.receivingProgress ?? viewModel.browserAccess?.receivingProgress) { _, progress in
             if let progress {
                 ToastCenter.shared.show(id: "receivingProgress", duration: nil) {
                     ReceivingToastCapsule(progress: progress)

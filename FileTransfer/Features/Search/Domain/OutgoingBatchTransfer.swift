@@ -10,6 +10,10 @@ nonisolated struct OutgoingBatchTransfer: Identifiable {
     private(set) var completions: Int = 0
     private(set) var failures: Int = 0
     var progress: Double = 0
+    /// Nothing moves until a device is back.
+    var isPaused = false
+    /// A device had no room for an item.
+    private(set) var lacksSpace = false
 
     var totalCompletions: Int { totalItems * peerCount }
     /// Failures are terminal outcomes too — a batch with failed items still ends.
@@ -20,7 +24,8 @@ nonisolated struct OutgoingBatchTransfer: Identifiable {
         completions = min(completions + 1, totalCompletions)
     }
 
-    mutating func recordFailure() {
+    mutating func recordFailure(_ error: TransferSendError) {
+        if error == .serverRejected(status: 413) { lacksSpace = true }
         failures = min(failures + 1, totalCompletions)
     }
 }

@@ -69,8 +69,16 @@ struct ReceivingToastCapsule: View {
                 HStack(spacing: 8) {
                     ProgressView()
                         .scaleEffect(0.8)
-                    Text("\(progress.senderName) · \(progress.receivedCount) of \(progress.totalCount)")
-                        .font(.subheadline.weight(.semibold))
+                    Group {
+                        // A count says nothing about one large file.
+                        if progress.totalCount == 1, let percent = progress.percent {
+                            Text(verbatim: "\(progress.senderName) · \((Double(percent) / 100).formatted(.percent))")
+                                .monospacedDigit()
+                        } else {
+                            Text("\(progress.senderName) · \(progress.receivedCount) of \(progress.totalCount)")
+                        }
+                    }
+                    .font(.subheadline.weight(.semibold))
                 }
                 // Even with background transfers on, iOS suspends the receiver
                 // about 30 s after it leaves the app, and its server with it.

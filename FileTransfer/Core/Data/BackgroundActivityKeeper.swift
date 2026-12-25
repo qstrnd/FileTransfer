@@ -1,25 +1,48 @@
+import OSLog
 import UIKit
+#if !targetEnvironment(macCatalyst)
+import BackgroundTasks
+#endif
 
-/// Holds a `UIApplication` background task while there's work worth keeping
-/// the process alive for (in-flight HTTP receptions after the app leaves the
-/// foreground), releasing it after a short grace period once the work drains.
+/// Holds on to background time while transfers run, in two ways.
 ///
-/// This buys the standard ~30 s background budget — an honest extension, not
-/// a guarantee: iOS may still expire the task, at which point in-flight
-/// connections die and the sender's retry/fallback logic takes over.
+/// - A continued processing task lets a transfer that's on when the user leaves
+///   the app run to its end. The system shows its progress, and the user can
+///   stop it there. It may also be refused or ended early.
+/// - A `UIApplication` background task gives about 30 seconds, which is what's
+///   left when there's no continued processing.
+///
+/// When both are over the app is suspended: connections drop, and the
+/// transfer goes on where it was once the app is open again.
 @MainActor
-final class BackgroundActivityKeeper {
+final class BackgroundActivityKeeper: BackgroundTimeGate {
+    nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "BackgroundTime")
+
     private var taskID: UIBackgroundTaskIdentifier = .invalid
     private var releaseTask: Task<Void, Never>?
     private let gracePeriod: Duration = .seconds(5)
 
-    /// True while any tracked work is active; setting it acquires/schedules
-    /// release of the background task.
+    var progress: @MainActor () -> (done: Int64, total: Int64) = { (0, 0) }
+    var onSystemDisplay: (@MainActor (Bool) -> Void)?
+
+    /// Setting it acquires/schedules release of the background time.
     var hasActiveWork: Bool = false {
         didSet {
             guard hasActiveWork != oldValue else { return }
-            if hasActiveWork { acquire() } else { scheduleRelease() }
+            if hasActiveWork {
+                acquire()
+                #if !targetEnvironment(macCatalyst)
+                askForContinuedTime()
+                #endif
+            } else {
+                scheduleRelease()
+            }
         }
+    }
+
+    func renew() {
+        guard hasActiveWork else { return }
+        acquire()
     }
 
     private func acquire() {
@@ -38,14 +61,90 @@ final class BackgroundActivityKeeper {
             try? await Task.sleep(for: gracePeriod)
             guard !Task.isCancelled else { return }
             self?.release()
+            #if !targetEnvironment(macCatalyst)
+            self?.endContinuedTime(success: true)
+            #endif
         }
     }
 
     private func release() {
-        releaseTask?.cancel()
-        releaseTask = nil
         guard taskID != .invalid else { return }
         UIApplication.shared.endBackgroundTask(taskID)
         taskID = .invalid
     }
+
+    // MARK: - Continued processing
+
+    #if !targetEnvironment(macCatalyst)
+    /// Matches `BGTaskSchedulerPermittedIdentifiers`.
+    private static let identifier = "com.qstrnd.FileTransfer.transfer."
+    /// Most transfers are over before this, and don't need the system's display.
+    private static let askAfter: Duration = .seconds(3)
+
+    private var continuedTask: BGContinuedProcessingTask?
+    private var requested: String?
+
+    private func askForContinuedTime() {
+        guard continuedTask == nil, requested == nil else { return }
+        Task { [weak self] in
+            try? await Task.sleep(for: Self.askAfter)
+            guard let self, hasActiveWork, continuedTask == nil, requested == nil,
+                  UIApplication.shared.applicationState != .background else { return }
+            let id = Self.identifier + UUID().uuidString
+            BGTaskScheduler.shared.register(forTaskWithIdentifier: id, using: .main) { [weak self] task in
+                // On the main queue, as asked for.
+                MainActor.assumeIsolated { self?.began(task) ?? task.setTaskCompleted(success: false) }
+            }
+            let request = BGContinuedProcessingTaskRequest(
+                identifier: id,
+                title: String(localized: "Transferring", comment: "Title the system shows while a transfer goes on in the background"),
+                subtitle: String(localized: "Keep both devices close to each other", comment: "Under “Transferring” while a transfer goes on in the background"))
+            // Later is no use: the transfer is running now.
+            request.strategy = .fail
+            do {
+                try BGTaskScheduler.shared.submit(request)
+                requested = id
+            } catch {
+                Self.log.info("no continued background time: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
+    private func began(_ task: BGTask) {
+        requested = nil
+        guard hasActiveWork, let task = task as? BGContinuedProcessingTask else {
+            task.setTaskCompleted(success: true)
+            return
+        }
+        Self.log.info("continued background time granted")
+        continuedTask = task
+        onSystemDisplay?(true)
+        task.expirationHandler = { [weak self] in
+            Task { @MainActor in
+                Self.log.info("continued background time is over")
+                self?.endContinuedTime(success: false)
+            }
+        }
+        Task { [weak self] in
+            // The system ends tasks that don't seem to get anywhere.
+            while let self, let running = continuedTask, running === task {
+                let (done, total) = progress()
+                task.progress.totalUnitCount = max(1, total)
+                task.progress.completedUnitCount = min(done, max(1, total))
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
+    }
+
+    private func endContinuedTime(success: Bool) {
+        if let requested {
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: requested)
+            self.requested = nil
+        }
+        guard let task = continuedTask else { return }
+        continuedTask = nil
+        task.setTaskCompleted(success: success)
+        onSystemDisplay?(false)
+    }
+    #endif
 }

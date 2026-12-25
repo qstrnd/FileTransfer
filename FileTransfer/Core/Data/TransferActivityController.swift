@@ -38,6 +38,7 @@ final class TransferActivityController: TransferActivityGate {
     }
 
     private var entries: [String: Entry] = [:]
+    private var isHidden = false
     private static let staleAfter: TimeInterval = 60
     #endif
 
@@ -45,6 +46,7 @@ final class TransferActivityController: TransferActivityGate {
 
     func startActivity(key: String, peerName: String, direction: TransferActivityDirection, totalItems: Int) {
         #if !targetEnvironment(macCatalyst)
+        guard !isHidden else { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else {
             Self.log.info("live activities disabled — skipping")
             return
@@ -108,6 +110,17 @@ final class TransferActivityController: TransferActivityGate {
         deliver(to: entry.activityID) { activity in
             await activity.end(.init(state: state, staleDate: nil), dismissalPolicy: .after(.now + dwell))
         }
+        #endif
+    }
+
+    func setHidden(_ isHidden: Bool) {
+        #if !targetEnvironment(macCatalyst)
+        self.isHidden = isHidden
+        guard isHidden else { return }
+        for entry in entries.values {
+            deliver(to: entry.activityID) { await $0.end(nil, dismissalPolicy: .immediate) }
+        }
+        entries = [:]
         #endif
     }
 

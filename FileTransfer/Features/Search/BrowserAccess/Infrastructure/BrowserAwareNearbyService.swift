@@ -74,6 +74,11 @@ final class BrowserAwareNearbyService: NearbySessionService {
         if browser.visitor(for: peer) != nil { nearby.delegate?.didReceivePong(from: peer) } else { nearby.sendPing(to: peer) }
     }
 
+    func resumeSends(
+        to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
+    ) -> [Progress] { nearby.resumeSends(to: peer, onItemCompleted: onItemCompleted) }
+    func setAside(transferID: String) -> Bool { nearby.setAside(transferID: transferID) }
+    func setInBackground(_ isInBackground: Bool) { nearby.setInBackground(isInBackground) }
     func connect(to peer: Peer, isReconnect: Bool) { nearby.connect(to: peer, isReconnect: isReconnect) }
     func cancelConnection(to peer: Peer) { nearby.cancelConnection(to: peer) }
     func sendContact(data: Data, to peer: Peer) { nearby.sendContact(data: data, to: peer) }
