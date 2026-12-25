@@ -144,6 +144,7 @@ AR_T = {
     "Pay once to hide ads on all your devices.": "ادفع مرة واحدة لإخفاء الإعلانات على جميع أجهزتك.",
     "Copy All": "نسخ الكل",
     "Change Choices": "تغيير الخيارات",
+    "The app shows a small ad from Google. Choose how Google may use data from this device.": "يعرض التطبيق إعلانًا صغيرًا من Google. اختر كيف يمكن لـ Google استخدام البيانات من هذا الجهاز.",
     "Google provides the ads. Choose how it may use data from this device.": "تقدّم Google الإعلانات. اختر كيف يمكنها استخدام البيانات من هذا الجهاز.",
     "Ad Privacy Choices": "خيارات خصوصية الإعلانات",
     "Your name": "اسمك",

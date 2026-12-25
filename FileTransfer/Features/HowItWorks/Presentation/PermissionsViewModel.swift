@@ -6,7 +6,7 @@ import Observation
 @Observable
 final class PermissionsViewModel {
     enum Permission: CaseIterable, Sendable {
-        case localNetwork, adConsent, tracking
+        case localNetwork, tracking, adConsent
     }
 
     private(set) var localNetwork: PermissionAnswer
@@ -46,10 +46,14 @@ final class PermissionsViewModel {
     var permissions: [Permission] {
         guard hasAds() else { return [.localNetwork] }
         var shown: [Permission] = [.localNetwork]
-        if adConsent != nil { shown.append(.adConsent) }
         if trackingGate != nil, asksForTracking { shown.append(.tracking) }
+        // Last, since only some countries have it.
+        if adConsent != nil { shown.append(.adConsent) }
         return shown
     }
+
+    /// The card that says there is an ad.
+    var firstAboutAds: Permission? { permissions.first { $0 != .localNetwork } }
 
     /// Someone who refused personalized ads in the consent form isn't asked
     /// the same again.

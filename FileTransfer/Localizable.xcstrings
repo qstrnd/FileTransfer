@@ -14184,6 +14184,70 @@
         }
       }
     },
+    "The app shows a small ad from Google. Choose how Google may use data from this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App zeigt eine kleine Anzeige von Google. Wähle, wie Google Daten von diesem Gerät verwenden darf."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "La app muestra un pequeño anuncio de Google. Elige cómo puede usar Google los datos de este dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’app affiche une petite pub de Google. Choisissez comment Google peut utiliser les données de cet appareil."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’app mostra un piccolo annuncio di Google. Scegli come Google può usare i dati di questo dispositivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O app mostra um pequeno anúncio do Google. Escolha como o Google pode usar os dados deste dispositivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В приложении есть небольшая реклама от Google. Выберите, как Google может использовать данные с этого устройства."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このアプリにはGoogleの小さな広告が表示されます。Googleがこのデバイスのデータをどのように使用してよいかを選んでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "앱에 Google의 작은 광고가 표시됩니다. Google이 이 기기의 데이터를 어떻게 사용할 수 있는지 선택하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App 会显示一条来自 Google 的小广告。请选择 Google 可以如何使用此设备上的数据。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعرض التطبيق إعلانًا صغيرًا من Google. اختر كيف يمكن لـ Google استخدام البيانات من هذا الجهاز."
+          }
+        }
+      }
+    },
     "The app shows a small ad. Tracking lets ads fit you better. What you send is never shared with advertisers.": {
       "localizations": {
         "de": {

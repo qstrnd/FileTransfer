@@ -26,6 +26,7 @@ struct PermissionCards: View {
             ForEach(viewModel.permissions, id: \.self) { permission in
                 PermissionCard(
                     permission: permission,
+                    introducesAds: permission == viewModel.firstAboutAds,
                     answer: viewModel.answer(permission),
                     isNext: !viewModel.isAsking && viewModel.next == permission,
                     onChange: { Task { await viewModel.askForConsent() } }
@@ -39,6 +40,7 @@ struct PermissionCards: View {
 
 private struct PermissionCard: View {
     let permission: PermissionsViewModel.Permission
+    let introducesAds: Bool
     let answer: PermissionAnswer
     let isNext: Bool
     let onChange: () -> Void
@@ -54,7 +56,7 @@ private struct PermissionCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(permission.title).font(.headline)
-                Text(permission.reason)
+                Text(permission.reason(introducesAds: introducesAds))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -146,10 +148,14 @@ private extension PermissionsViewModel.Permission {
         }
     }
 
-    var reason: LocalizedStringResource {
+    /// The first card about ads says that there is one.
+    func reason(introducesAds: Bool) -> LocalizedStringResource {
         switch self {
         case .localNetwork: "Needed to find devices nearby and send files to them."
-        case .adConsent: "Google provides the ads. Choose how it may use data from this device."
+        case .adConsent:
+            introducesAds
+                ? "The app shows a small ad from Google. Choose how Google may use data from this device."
+                : "Google provides the ads. Choose how it may use data from this device."
         case .tracking: "The app shows a small ad. Tracking lets ads fit you better. What you send is never shared with advertisers."
         }
     }

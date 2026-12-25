@@ -130,28 +130,36 @@ struct HowItWorksViewModelTests {
         #expect(viewModel.permissions == [.localNetwork, .tracking])
         consent.status = .notAsked
         await viewModel.refreshConsent()
-        #expect(viewModel.permissions == [.localNetwork, .adConsent, .tracking])
+        #expect(viewModel.permissions == [.localNetwork, .tracking, .adConsent])
+        #expect(viewModel.firstAboutAds == .tracking)
         let paid = permissions(consent: consent, hasAds: false)
         await paid.refreshConsent()
         #expect(paid.permissions == [.localNetwork])
     }
 
-    @Test func consentComesBeforeTrackingAndDecidesOverIt() async {
-        for allows in [true, false] {
-            let network = FakeNetworkGate(), consent = FakeConsentGate(status: .notAsked, allowsTracking: allows)
-            let viewModel = permissions(network, consent: consent)
-            await viewModel.refreshConsent()
-            await viewModel.askNext()
-            network.answer(true)
-            #expect(viewModel.next == .adConsent)
-            await viewModel.askNext()
-            #expect(consent.asked == 1)
-            #expect(viewModel.adConsent == .canChange)
-            #expect(viewModel.next == (allows ? .tracking : nil))
-            #expect(viewModel.permissions.contains(.tracking) == allows)
-            await viewModel.askForConsent()
-            #expect(consent.asked == 2, "may be changed at any time")
-        }
+    @Test func consentComesAfterTracking() async {
+        let network = FakeNetworkGate(), consent = FakeConsentGate(status: .notAsked)
+        let viewModel = permissions(network, consent: consent)
+        await viewModel.refreshConsent()
+        await viewModel.askNext()
+        network.answer(true)
+        #expect(viewModel.next == .tracking)
+        await viewModel.askNext()
+        #expect(viewModel.next == .adConsent)
+        await viewModel.askNext()
+        #expect(consent.asked == 1)
+        #expect(viewModel.adConsent == .canChange && viewModel.next == nil)
+        await viewModel.askForConsent()
+        #expect(consent.asked == 2, "may be changed at any time")
+    }
+
+    /// Asked before the first ad, say, by someone who never saw this screen.
+    @Test func someoneWhoRefusedInTheFormIsntAskedAboutTracking() async {
+        let consent = FakeConsentGate(status: .canChange, allowsTracking: false)
+        let viewModel = permissions(consent: consent)
+        await viewModel.refreshConsent()
+        #expect(viewModel.permissions == [.localNetwork, .adConsent])
+        #expect(viewModel.firstAboutAds == .adConsent)
     }
 
     /// No internet: the form is asked for again before the first ad.

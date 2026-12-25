@@ -87,7 +87,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Monetization**
 - On iPhone and iPad, one small ad above the curtain, at the bottom of the screen while the history is open (under the devices in landscape), from Google AdMob, labelled as an ad. It only appears when one has loaded: offline there's no ad and no empty space. The Mac app has no ads.
-- iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes first (refusing there skips the tracking question). Google decides that by where the user is (the EEA, the UK, Switzerland and some US states). The form has a card of its own among the permissions, which also reopens it to change the answer.
+- iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes after that; someone who refused there before being asked about tracking isn't asked. Google decides that by where the user is (the EEA, the UK, Switzerland and some US states). The form has a card of its own among the permissions, which also reopens it to change the answer.
 - A one-time Remove Ads purchase, on the ✕ beside the ad and in the ⋯ menu, with Restore Purchases. People who bought it never contact the ad network.
 - Builds show Google's test ads until the app has its own AdMob IDs (see [docs/ads.md](docs/ads.md)).
 
