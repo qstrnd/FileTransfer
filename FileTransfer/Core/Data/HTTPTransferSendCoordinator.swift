@@ -711,6 +711,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private func handleFailedAttempt(_ item: Item, in batch: Batch, outcome: FileUploadOutcome, attempt: Int) {
         Self.log.info("\(item.itemKey, privacy: .public) attempt \(attempt) ended: \(String(describing: outcome), privacy: .public)")
         stopUploads(of: item)
+        // Most likely the app is about to end. Everything is kept for next time.
+        if outcome == .cancelled, store != nil, livePass(of: batch) == nil { return pause(item, in: batch) }
         switch retryPolicy.decision(outcome: outcome, attempt: attempt) {
         case .retry(let delay):
             retry(item, in: batch, after: delay, attempt: attempt + 1)

@@ -121,9 +121,16 @@ final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
     }
 
     func cancelUploads(withPrefix transferID: String) {
+        // The same item may be uploaded again before the system lists the tasks,
+        // so those that start from here on are left alone.
+        let stopped = itemKeyByTask.filter { $0.value.hasPrefix(transferID) }.keys
+        for task in stopped { itemKeyByTask[task] = nil }
         session.getAllTasks { tasks in
-            for task in tasks where task.taskDescription?.hasPrefix(transferID) == true {
-                task.cancel()
+            Task { @MainActor [weak self] in
+                for task in tasks where task.taskDescription?.hasPrefix(transferID) == true
+                    && self?.itemKeyByTask[task.taskIdentifier] == nil {
+                    task.cancel()
+                }
             }
         }
     }
@@ -235,8 +242,12 @@ extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
                 progress.completedUnitCount = progress.totalUnitCount
             }
             progressByTask[taskID] = nil
-            let itemKey = itemKeyByTask.removeValue(forKey: taskID) ?? itemKeyFromTask
-            guard let itemKey else {
+            let current = itemKeyByTask.removeValue(forKey: taskID)
+            // One that was stopped, or of an earlier launch. That it arrived
+            // still counts; how else it ended says nothing about the upload
+            // that took its place.
+            guard current != nil || outcome == .delivered else { return }
+            guard let itemKey = current ?? itemKeyFromTask else {
                 Self.log.warning("completion for unknown task \(taskID) — likely relaunch reattachment")
                 return
             }

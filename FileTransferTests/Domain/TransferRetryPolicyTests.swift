@@ -30,8 +30,8 @@ struct TransferRetryPolicyTests {
         #expect(policy.decision(outcome: .rejected(status: 404), attempt: 1) == .fallbackToDirect)
     }
 
-    @Test func cancellation_isTerminal() {
-        #expect(policy.decision(outcome: .cancelled, attempt: 1) == .fail)
+    @Test func cancellationBySystem_isRetriedLikeATransportError() {
+        #expect(policy.decision(outcome: .cancelled, attempt: 1) == policy.decision(outcome: .transport(""), attempt: 1))
     }
 
     @Test func backoffIsCappedAtMaxDelay() {

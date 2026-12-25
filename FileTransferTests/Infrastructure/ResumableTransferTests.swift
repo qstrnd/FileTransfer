@@ -48,6 +48,25 @@ struct ResumableTransferTests {
         func wokenForUploads() {}
     }
 
+    /// Real uploads that the system can end, as it does when the user swipes the
+    /// app away: it cancels them, and the app may still hear of that.
+    private final class EndableUploads: FileUploadGate {
+        private let real = BackgroundURLSessionUploadClient(configuration: .ephemeral)
+        private var keys: Set<String> = []
+        var events: (any FileUploadEvents)? { get { real.events } set { real.events = newValue } }
+
+        func upload(_ request: FileUploadRequest) -> Progress {
+            keys.insert(request.itemKey)
+            return real.upload(request)
+        }
+        func cancelUploads(withPrefix transferID: String) { real.cancelUploads(withPrefix: transferID) }
+        func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer { await real.missingBytes(of: request) }
+        func endBySystem() {
+            for key in keys { events?.uploadFinished(itemKey: key, outcome: .cancelled) }
+            real.cancelUploads(withPrefix: "")
+        }
+    }
+
     private final class Background: BackgroundTimeGate {
         var hasActiveWork = false
         var progress: @MainActor () -> (done: Int64, total: Int64) = { (0, 0) }
@@ -70,6 +89,7 @@ struct ResumableTransferTests {
         var furthest: Int64 = 0
         var onBytes: ((Int64) -> Void)?
         var unfinishedFound = false
+        var abandoned = 0
 
         init(_ identity: Identity, uploads: any FileUploadGate = BackgroundURLSessionUploadClient(configuration: .ephemeral)) {
             self.identity = identity
@@ -106,6 +126,7 @@ struct ResumableTransferTests {
             furthest = max(furthest, bytes)
             onBytes?(bytes)
         }
+        func didAbandonTransfer(transferID: String, from peer: Peer) { abandoned += 1 }
         func didFindUnfinishedSends(to peer: Peer) { unfinishedFound = true }
     }
 
@@ -267,6 +288,67 @@ struct ResumableTransferTests {
         #expect(await Self.wait {
             (try? FileManager.default.contentsOfDirectory(atPath: foxID.folder.appending(path: "out").path).isEmpty) == true
         }, "nothing is left behind")
+    }
+
+    /// Swiping the app away isn't the same as Cancel.
+    @Test func aSenderThatWasSwipedAwaySendsTheRest() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let uploads = EndableUploads()
+        var fox: Device? = Device(foxID, uploads: uploads)
+        let owl = Device(owlID)
+        defer { fox?.end(); owl.end() }
+        await connect(fox!, to: owl)
+        let film = try makeFile(300)
+
+        var results: [Result<Void, TransferSendError>] = []
+        var isAway = false
+        // The connection is still there when the uploads end.
+        owl.onBytes = { [weak fox] in
+            guard $0 > 100 << 20, !isAway else { return }
+            isAway = true
+            uploads.endBySystem()
+            fox?.end()
+        }
+        _ = fox!.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { isAway })
+        fox = nil
+        owl.onBytes = nil
+        #expect(results.isEmpty, "nobody cancelled it")
+
+        let again = Device(foxID)
+        fox = again
+        await connect(again, to: owl)
+        #expect(await Self.wait { again.unfinishedFound })
+        var first: Int64?
+        owl.onBytes = { if first == nil { first = $0 } }
+        #expect(again.service.resumeSends(to: owlID.peer) { results.append($0) }.count == 1)
+        #expect(await Self.wait { !results.isEmpty })
+        #expect(try digest(of: owl.received["film.mov"]) == film.digest)
+        #expect((first ?? 0) > 90 << 20, "goes on where it was")
+        #expect(owl.abandoned == 0 && owl.started == 1)
+    }
+
+    /// Nothing listens at this port, so the second upload fails at once. That,
+    /// not the end of the first, is what the app has to hear.
+    @Test func stoppingAnUploadLeavesTheNextOneAlone() async throws {
+        final class Listener: FileUploadEvents {
+            var outcomes: [FileUploadOutcome] = []
+            func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64) {}
+            func uploadFinished(itemKey: String, outcome: FileUploadOutcome) { outcomes.append(outcome) }
+        }
+        let client = BackgroundURLSessionUploadClient(configuration: .ephemeral)
+        let listener = Listener()
+        client.events = listener
+        let request = FileUploadRequest(
+            endpoint: PeerEndpoint(host: "127.0.0.1", port: 1), serverKey: "", fileURL: try makeFile(1).url,
+            headers: [:], itemKey: "a/0/regular", expectedBytes: 1 << 20)
+        client.upload(request)
+        client.cancelUploads(withPrefix: "a/")
+        client.upload(request)
+        #expect(await Self.wait { !listener.outcomes.isEmpty })
+        guard listener.outcomes.count == 1, case .transport = listener.outcomes[0] else {
+            Issue.record("got \(listener.outcomes)"); return
+        }
     }
 
     @Test func severalTransfersRunSideBySide() async throws {
