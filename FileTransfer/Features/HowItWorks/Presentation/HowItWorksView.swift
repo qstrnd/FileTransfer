@@ -151,16 +151,7 @@ struct HowItWorksView: View {
 
     private var controls: some View {
         VStack(spacing: 16) {
-            HStack(spacing: 7) {
-                ForEach(HowItWorksPage.all, id: \.self) { page in
-                    let isCurrent = page == viewModel.page
-                    Capsule()
-                        .fill(isCurrent ? Color.accentColor : Color(.systemFill))
-                        .frame(width: isCurrent ? 24 : 8, height: 8)
-                }
-            }
-            .accessibilityHidden(true)
-            .opacity(viewModel.permissionsOnly ? 0 : 1)
+            if !viewModel.permissionsOnly { pageDots }
 
             Button { Task { await viewModel.proceed() } } label: {
                 Text(mainTitle)
@@ -173,6 +164,18 @@ struct HowItWorksView: View {
             .keyboardShortcut(.defaultAction)
             .disabled(viewModel.isAtPermissions && viewModel.permissions.isAsking)
         }
+    }
+
+    private var pageDots: some View {
+        HStack(spacing: 7) {
+            ForEach(HowItWorksPage.all, id: \.self) { page in
+                let isCurrent = page == viewModel.page
+                Capsule()
+                    .fill(isCurrent ? Color.accentColor : Color(.systemFill))
+                    .frame(width: isCurrent ? 24 : 8, height: 8)
+            }
+        }
+        .accessibilityHidden(true)
     }
 
     private var mainTitle: LocalizedStringKey {

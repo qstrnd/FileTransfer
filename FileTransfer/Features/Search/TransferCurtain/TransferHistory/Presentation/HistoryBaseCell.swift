@@ -36,8 +36,13 @@ class HistoryBaseCell: UICollectionViewCell {
     /// "more" text-expand button.)
     let overflowButton = HistoryMoreButton()
 
-    /// Whether this cell shows the ⋯ more-button. Off by default; media/document
-    /// cells override to return `true`.
+    /// The button's distance from the bottom of the content.
+    private(set) lazy var overflowBottom = overflowButton.bottomAnchor.constraint(
+        equalTo: contentContainer.bottomAnchor, constant: -6
+    )
+
+    /// Whether this cell shows the ⋯ more-button. Off by default; text and
+    /// media/document cells override to return `true`.
     func shouldDisplayMoreButton() -> Bool { false }
 
     // MARK: - Content area for subclasses
@@ -130,7 +135,7 @@ class HistoryBaseCell: UICollectionViewCell {
             // (subclasses leave a gap between their content and the meta label so
             // the button never overlaps the image/document).
             overflowButton.trailingAnchor.constraint(equalTo: contentView.trailingAnchor, constant: -16),
-            overflowButton.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -6),
+            overflowBottom,
         ])
 
         // Ensure the cell is always tall enough to show the full avatar cluster.

@@ -52,7 +52,7 @@ struct HistoryCellTests {
         let long = try bubbleWidth(String(repeating: "A long message. ", count: 30))
         #expect(short < 60)
         #expect(short < medium && medium < long)
-        #expect(long > 300)
+        #expect(long > 260)
     }
 
     private func textCell(_ text: String) throws -> (HistoryTextCell, UITextView) {
@@ -85,6 +85,26 @@ struct HistoryCellTests {
         #expect(cell.textView(text, editMenuForTextIn: NSRange(location: 0, length: 16), suggestedActions: []) == nil)
         cell.clearSelection()
         #expect(text.selectedRange.length == 0)
+    }
+
+    @Test func theMoreButtonIsBesideTheBubbleOfEveryMessage() throws {
+        for detail in ["Hi", String(repeating: "A long message. ", count: 30)] {
+            let (cell, text) = try textCell(detail)
+            let bubble = try #require(text.superview?.superview)
+            let frame = bubble.convert(bubble.bounds, to: cell.contentView)
+            #expect(!cell.overflowButton.isHidden)
+            #expect(cell.overflowButton.frame.minX >= frame.maxX + 8)
+            #expect(cell.overflowButton.frame.maxY < frame.maxY)
+        }
+    }
+
+    /// Its copy is gone, so only the name is left.
+    @Test func aFileWithoutItsCopyHasNoMoreButton() {
+        let cell = HistoryTextCell(frame: CGRect(x: 0, y: 0, width: 402, height: 200))
+        cell.configure(with: record(.file, detail: "report.pdf"))
+        #expect(cell.overflowButton.isHidden)
+        cell.configure(with: record(.text, detail: "Hi"))
+        #expect(!cell.overflowButton.isHidden)
     }
 
     @Test func filesAreNamedAndPhotosCounted() {

@@ -1,4 +1,3 @@
-import QuickLook
 import SwiftUI
 import UIKit
 
@@ -270,53 +269,19 @@ final class TransferCurtainViewController: UIViewController {
         applySnapshot()
     }
 
-    /// Closes what the history opened and brings the sheet back to its resting
-    /// detent, once for each share that arrives from another app.
+    /// Brings the sheet back to its resting detent, once for each share that
+    /// arrives. What the history opened is closed by `OpenScreens`.
     func makeWay(forShared id: UUID?) {
         guard id != sharedID else { return }
         sharedID = id
         guard id != nil else { return }
         cancelDelete?()
-        closeOpenScreens()
         guard !isPinnedExpanded, hasSnappedInitially else { return }
         collectionView.setContentOffset(.zero, animated: false)
         computeDetents()
         setOffset(collapsedOffset, animated: true)
     }
     private var sharedID: UUID?
-
-    /// Closes the viewer, a preview, a share sheet or a save dialog, with
-    /// everything on top of them. SwiftUI closes its own sheets, and a
-    /// question of the ad network's has to be answered.
-    ///
-    /// Sharing from the app to itself gets here while the share sheet is still
-    /// closing, and UIKit ignores a request made during that. So it's
-    /// repeated until nothing is left.
-    private func closeOpenScreens(tries: Int = 40) {
-        // What was just received is in a window of its own, and so is its preview.
-        let roots = view.window?.windowScene?.windows.compactMap(\.rootViewController) ?? []
-        let covered = roots.filter { $0.presentedViewController.map(Self.closesForSharedItems) ?? false }
-        guard tries > 0, !covered.isEmpty else { return }
-        for root in covered {
-            guard let open = root.presentedViewController, !open.isBeingDismissed, !open.isBeingPresented,
-                  open.presentedViewController?.isBeingDismissed != true else { continue }
-            root.dismiss(animated: true)
-        }
-        Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(100))
-            self?.closeOpenScreens(tries: tries - 1)
-        }
-    }
-
-    private static func closesForSharedItems(_ screen: UIViewController) -> Bool {
-        if screen is QLPreviewController || screen is UIActivityViewController || screen is UIAlertController
-            || screen is UIDocumentPickerViewController { return true }
-        #if targetEnvironment(macCatalyst)
-        return false
-        #else
-        return screen is HistoryViewerScreen
-        #endif
-    }
 
     /// Puts the swiped row back while its delete confirmation is open.
     var cancelDelete: (() -> Void)?

@@ -319,6 +319,39 @@ struct SearchViewModelTests {
         #expect(vm.receivedMessage != nil)
     }
 
+    /// Told directly, because the screen under a full-screen viewer isn't
+    /// updated until the viewer is gone.
+    @Test func sharedItems_closeOpenScreensOncePerShare() {
+        let inbox = FakeShareInbox()
+        var closed = 0
+        let vm = SearchViewModel(
+            emoji: "🐟", name: "Fish",
+            deviceID: myDeviceID,
+            service: SpyNearbyService(),
+            localNetworkAccessGate: SpyLocalNetworkAccessGate(),
+            networkPathMonitor: SpyNetworkPathMonitor(),
+            connectionHistory: InMemoryConnectionHistoryStore(),
+            historyStore: .preview,
+            haptics: SpyHapticsGate(),
+            settingsDefaults: isolatedDefaults(),
+            shareInbox: inbox,
+            closeScreens: { closed += 1 },
+            onBack: {}
+        )
+
+        vm.refreshSharedItems()
+        #expect(closed == 0, "nothing was shared")
+
+        inbox.share()
+        vm.refreshSharedItems()
+        vm.refreshSharedItems()
+        #expect(vm.pendingSharedItems != nil && closed == 1)
+
+        inbox.share()
+        vm.refreshSharedItems()
+        #expect(closed == 2)
+    }
+
     // MARK: - Turning history off
 
     private func record(_ store: TransferHistoryStore) -> TransferRecord {
@@ -1037,6 +1070,18 @@ struct SearchViewModelTests {
         #expect(vm.transferHistory.first?.peers == [p])
     }
 
+    @Test func aMessageFromTheHistoryIsSentToEveryConnectedDevice() {
+        let (vm, service) = makeVM()
+        let p = peer()
+        let q = peer("🦉 Owl")
+        vm.peerStates = [p: .connected, q: .connected]
+
+        vm.resendFromHistory(TransferRecord(peers: [p], direction: .received, type: .text, detail: "Dinner at 8?"))
+
+        #expect(service.sendTextCalls.map(\.text) == ["Dinner at 8?", "Dinner at 8?"])
+        #expect(Set(service.sendTextCalls.map(\.peer)) == [p, q])
+    }
+
     @Test func sendText_noConnectedPeers_addsNoRecord() {
         let (vm, _) = makeVM()
 
@@ -1303,4 +1348,22 @@ struct SearchViewModelTests {
         #expect(service.pingCalls.isEmpty)
         #expect(service.disconnectCalls.isEmpty)
     }
+}
+
+/// Holds the latest share, without files.
+private final class FakeShareInbox: ShareHandoffInboxGate {
+    private var manifest: ShareHandoffManifest?
+
+    func share() {
+        manifest = ShareHandoffManifest(id: UUID(), createdAt: .now, items: [.text("Hi")])
+    }
+
+    func entries() -> [ShareHandoffEntry] {
+        manifest.map { [ShareHandoffEntry(id: $0.id, manifest: $0, modifiedAt: $0.createdAt)] } ?? []
+    }
+    func folderURL(for id: UUID) -> URL? { URL(fileURLWithPath: "/tmp") }
+    func claim(_ id: UUID) throws -> URL { URL(fileURLWithPath: "/tmp") }
+    func remove(_ id: UUID) {}
+    func claimedEntries() -> [ShareHandoffEntry] { [] }
+    func removeClaimed(_ id: UUID) {}
 }

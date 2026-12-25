@@ -3,11 +3,11 @@ import Testing
 import UIKit
 @testable import FileTransfer
 
-/// What the curtain does with the screens above it when something is shared to
-/// the app, also from the app itself.
+/// What happens to the screens above the app when something is shared to it,
+/// also from the app itself.
 @MainActor
 @Suite(.serialized, .exclusiveScreen)
-struct TransferCurtainScreensTests {
+struct OpenScreensTests {
     private func poll(until condition: () -> Bool) async -> Bool {
         for _ in 0..<500 {
             if condition() { return true }
@@ -34,10 +34,13 @@ struct TransferCurtainScreensTests {
     }
 
     private func viewer() -> UIViewController {
-        HistoryViewerScreen(rootViewController: HistoryViewerController(
+        let screen = HistoryViewerScreen(rootViewController: HistoryViewerController(
             urls: [URL(fileURLWithPath: "/tmp/a.jpg")], index: 0, firstImage: nil, showsGrid: false,
             gate: HistoryThumbnailService(), saving: nil, showsLivePreview: false
         ))
+        // Takes the curtain out of its window, as in the app.
+        screen.modalPresentationStyle = .fullScreen
+        return screen
     }
 
     @Test func aShareClosesTheViewerAndWhatIsOnIt() async throws {
@@ -45,7 +48,7 @@ struct TransferCurtainScreensTests {
             let viewer = viewer()
             await show(viewer, over: curtain)
             await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
-            curtain.makeWay(forShared: UUID())
+            OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
         }
     }
@@ -57,7 +60,7 @@ struct TransferCurtainScreensTests {
             await show(viewer, over: curtain)
             await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
             viewer.dismiss(animated: true)
-            curtain.makeWay(forShared: UUID())
+            OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
         }
     }
@@ -67,7 +70,7 @@ struct TransferCurtainScreensTests {
         try await withCurtain { curtain in
             let other = UIViewController()
             await show(other, over: curtain)
-            curtain.makeWay(forShared: UUID())
+            OpenScreens.closeForSharedItems()
             for _ in 0..<50 { try? await Task.sleep(for: .milliseconds(10)) }
             #expect(curtain.presentedViewController === other && !other.isBeingDismissed)
         }

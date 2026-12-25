@@ -63,7 +63,11 @@ final class HistoryTextCell: HistoryBaseCell {
         return v
     }()
 
+    override func shouldDisplayMoreButton() -> Bool { true }
+
     private static let bubblePadding: CGFloat = 14
+    /// Kept free at the end of the row: the ⋯ button and its distance from the bubble.
+    private static let overflowSpace = HistoryMoreButton.diameter + 8
     private lazy var bodyWidth: NSLayoutConstraint = {
         let c = bodyLabel.widthAnchor.constraint(equalToConstant: 0)
         // Gives way while the cell doesn't have its real width yet.
@@ -119,6 +123,8 @@ final class HistoryTextCell: HistoryBaseCell {
 
     override func configure(with record: TransferRecord) {
         super.configure(with: record)
+        // A file or photo whose copy is gone is just a name, with nothing to send.
+        overflowButton.isHidden = record.type != .text
         fullText = record.link?.absoluteString ?? record.detail ?? ""
         bodyLabel.selectedTextRange = nil
         bodyLabel.attributedText = Self.body(for: record, font: Self.bodyFont)
@@ -180,7 +186,7 @@ final class HistoryTextCell: HistoryBaseCell {
         bodyLabel.convert(bodyLabel.bounds, to: self).insetBy(dx: -16, dy: -16).contains(point)
     }
 
-    private func copyAll() {
+    func copyAll() {
         UIPasteboard.general.string = fullText
         clearSelection()
         onCopy?()
@@ -209,6 +215,8 @@ final class HistoryTextCell: HistoryBaseCell {
     }
 
     private func setupContent() {
+        // Beside the bubble: in the middle of a single line, else at its last one.
+        overflowBottom.constant = -18
         bodyStack.addArrangedSubview(bodyLabel)
         bodyStack.addArrangedSubview(moreButton)
         bubble.addSubview(bodyStack)
@@ -217,7 +225,9 @@ final class HistoryTextCell: HistoryBaseCell {
         NSLayoutConstraint.activate([
             bubble.topAnchor.constraint(equalTo: contentContainer.topAnchor),
             bubble.leadingAnchor.constraint(equalTo: contentContainer.leadingAnchor),
-            bubble.trailingAnchor.constraint(lessThanOrEqualTo: contentContainer.trailingAnchor),
+            bubble.trailingAnchor.constraint(
+                lessThanOrEqualTo: contentContainer.trailingAnchor, constant: -Self.overflowSpace
+            ),
             bubble.bottomAnchor.constraint(equalTo: contentContainer.bottomAnchor, constant: -14),
 
             bodyStack.topAnchor.constraint(equalTo: bubble.topAnchor, constant: 10),
@@ -264,8 +274,10 @@ final class HistoryTextCell: HistoryBaseCell {
         moreButton.configuration = config
     }
 
-    /// The text's width in a bubble as wide as the row.
-    private var maxBodyWidth: CGFloat { contentContainer.bounds.width - 2 * Self.bubblePadding }
+    /// The text's width in a bubble that reaches the ⋯ button.
+    private var maxBodyWidth: CGFloat {
+        contentContainer.bounds.width - Self.overflowSpace - 2 * Self.bubblePadding
+    }
 
     /// As wide as the longest line, so a short message gets a short bubble. A
     /// text with "more" takes the whole row, so opening it doesn't change the

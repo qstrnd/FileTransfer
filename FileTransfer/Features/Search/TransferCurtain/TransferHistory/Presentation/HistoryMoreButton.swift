@@ -6,7 +6,7 @@ import UIKit
 /// stays easy to hit.
 final class HistoryMoreButton: UIButton {
 
-    private static let diameter: CGFloat = 30
+    static let diameter: CGFloat = 30
     /// Extra tappable margin around the visible circle, on every side.
     private static let hitInset: CGFloat = 12
 
