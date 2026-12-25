@@ -18,8 +18,8 @@ final class PassthroughView: UIView {
 /// without the history row, for more room above. Expanded detent: slides up to reveal the full
 /// history while the peer discovery view scales back behind the scrim.
 ///
-/// The sheet is driven by a UIPanGestureRecognizer restricted to the grab/header
-/// area so it doesn't conflict with UICollectionView scroll gestures.
+/// The sheet follows a drag on its header, and one on the list: swiping up
+/// raises it before the list scrolls, pulling down from the list's top lowers it.
 final class TransferCurtainViewController: UIViewController {
 
     // MARK: - Callbacks (set by the UIViewControllerRepresentable on each update)
@@ -52,6 +52,20 @@ final class TransferCurtainViewController: UIViewController {
             setOffset(isPinnedExpanded ? expandedOffset : collapsedOffset, animated: false)
         }
     }
+    /// Smaller share buttons, so a low screen (an iPhone in landscape) shows
+    /// more of the history. Only for a pinned sheet: the detents don't know it.
+    var hasCompactActions = false {
+        didSet {
+            guard hasCompactActions != oldValue else { return }
+            for button in [textButton, photoButton, fileButton, contactButton, pasteboardButton] {
+                button.isCompact = hasCompactActions
+            }
+            updateActionsHeight()
+        }
+    }
+    var actionsTopConstraint: NSLayoutConstraint?
+    var actionsHeightConstraint: NSLayoutConstraint?
+    var actionsBottomConstraint: NSLayoutConstraint?
     /// Space between the safe area's top and the fully open sheet.
     var topMargin: CGFloat = 0 {
         didSet { sheetTopConstraint?.constant = topMargin }
@@ -162,6 +176,7 @@ final class TransferCurtainViewController: UIViewController {
     var panStartOffset: CGFloat = 0
     var panVelocity: CGFloat = 0
     var hasSnappedInitially = false
+    var listDrag = ListDrag()
 
     // MARK: - Lifecycle
 

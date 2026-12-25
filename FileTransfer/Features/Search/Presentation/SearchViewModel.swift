@@ -34,11 +34,15 @@ final class SearchViewModel {
     /// Set briefly when an incoming invitation expires before the user responds.
     var expiredInvitationFrom: Peer? = nil
     /// Set when a text message arrives; cleared when the user dismisses the alert.
-    var receivedMessage: TransferMessage? = nil
+    var receivedMessage: TransferMessage? = nil {
+        didSet { closeInHistory(oldValue?.id, unless: receivedMessage?.id) }
+    }
     /// Tracks an in-progress incoming media transfer; updated as items arrive.
     var receivingMediaTransfer: IncomingMediaTransfer? = nil
     /// Set when all items of a media transfer arrive; cleared when user dismisses.
-    var receivedMedia: ReceivedMediaTransfer? = nil
+    var receivedMedia: ReceivedMediaTransfer? = nil {
+        didSet { closeInHistory(oldValue?.id, unless: receivedMedia?.id) }
+    }
     /// Forwarded from SendMediaUseCase — observed transitively through @Observable.
     var outgoingMediaTransfer: OutgoingBatchTransfer? { sendMediaUseCase.outgoingTransfer }
     /// Forwarded from SendContactUseCase — observed transitively through @Observable.
@@ -46,11 +50,15 @@ final class SearchViewModel {
     /// Tracks an in-progress incoming file transfer; updated as files arrive.
     var receivingFileTransfer: IncomingFileTransfer? = nil
     /// Set when all files of a transfer arrive; cleared when user dismisses.
-    var receivedFiles: ReceivedFileTransfer? = nil
+    var receivedFiles: ReceivedFileTransfer? = nil {
+        didSet { closeInHistory(oldValue?.id, unless: receivedFiles?.id) }
+    }
     /// Forwarded from SendFileUseCase — observed transitively through @Observable.
     var outgoingFileTransfer: OutgoingBatchTransfer? { sendFileUseCase.outgoingTransfer }
     /// Set when a contact payload arrives; cleared when the user dismisses the alert.
-    var receivedContact: ReceivedContactTransfer?
+    var receivedContact: ReceivedContactTransfer? {
+        didSet { closeInHistory(oldValue?.id, unless: receivedContact?.id) }
+    }
     /// Whether the failed photo send can be retried: it failed for a device
     /// that is still connected.
     var canRetryMediaTransfer: Bool {
@@ -74,6 +82,8 @@ final class SearchViewModel {
     /// The ⋯ menu's settings (history retention), extracted into its own
     /// component view model. Owns persistence and history auto-cleaning.
     let settings: SettingsMenuViewModel
+    /// Whether what was just received stays in the history.
+    let receivedHistory: ReceivedHistoryViewModel
 
     /// The web page for devices without the app. Nil hides its button.
     let browserAccess: BrowserAccessViewModel?
@@ -141,7 +151,6 @@ final class SearchViewModel {
     /// The `viewer` scenario opens the newest transfer's photos and documents.
     var opensLatestTransfer = false
     #endif
-    let thumbnailGate: any ThumbnailGate
     let historyThumbnailGate: any HistoryThumbnailGate
     private let contactShareService = ContactShareService()
     private let sessionAdapter = PeerSessionAdapter()
@@ -204,7 +213,6 @@ final class SearchViewModel {
         historyStore: TransferHistoryStore,
         attachmentCache: any AttachmentCacheGate = TransferAttachmentCache(),
         mediaSavingGate: any MediaSavingGate = MediaSaveService(),
-        thumbnailGate: any ThumbnailGate = MediaThumbnailService(),
         historyThumbnailGate: any HistoryThumbnailGate = HistoryThumbnailService(),
         toastCenter: any ToastPresenting = ToastCenter.shared,
         haptics: any HapticsGate = HapticFeedbackService.shared,
@@ -226,7 +234,6 @@ final class SearchViewModel {
         self.historyStore = historyStore
         self.attachmentCache = attachmentCache
         self.mediaSavingGate = mediaSavingGate
-        self.thumbnailGate = thumbnailGate
         self.historyThumbnailGate = historyThumbnailGate
         self.toastCenter = toastCenter
         self.haptics = haptics
@@ -242,6 +249,9 @@ final class SearchViewModel {
         // Owns the retention setting and the launch-time / on-change history clean.
         self.settings = SettingsMenuViewModel(
             historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults
+        )
+        self.receivedHistory = ReceivedHistoryViewModel(
+            settings: settings, historyStore: historyStore, attachmentCache: attachmentCache
         )
         self.browserAccess = browserAccessGate.map {
             BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults)
@@ -755,10 +765,9 @@ final class SearchViewModel {
         browserAccess?.closeSheet()
         quickSendPeer = nil
         if pendingPasteboardShare != nil { cancelPasteboardShare() }
-        guard isHistoryEnabled else { return }
-        receivedMessage = nil
-        receivedMedia = nil
-        receivedFiles = nil
+        if let id = receivedMessage?.id, receivedHistory.keeps(id) { receivedMessage = nil }
+        if let id = receivedMedia?.id, receivedHistory.keeps(id) { receivedMedia = nil }
+        if let id = receivedFiles?.id, receivedHistory.keeps(id) { receivedFiles = nil }
     }
 
     /// Dropped without sending: deletes the copies.
@@ -769,6 +778,10 @@ final class SearchViewModel {
     func shareReceivedContact(vCardData: Data) {
         let name = receivedContact.map { Peer.parseDisplayName($0.senderName).name } ?? ""
         contactShareService.share(vCardData: vCardData, senderName: name)
+    }
+
+    private func closeInHistory(_ old: UUID?, unless current: UUID?) {
+        if let old, old != current { receivedHistory.closed(old) }
     }
 
     private func addRecord(_ record: TransferRecord) {
@@ -1229,7 +1242,8 @@ extension SearchViewModel: PeerSessionEvents {
         haptics.success()
         receivedMessage = message
         let (emoji, name) = Peer.parseDisplayName(message.senderName)
-        addRecord(TransferRecord(
+        receivedHistory.received(TransferRecord(
+            id: message.id,
             peerEmoji: emoji,
             peerName: name,
             direction: .received,
@@ -1268,10 +1282,11 @@ extension SearchViewModel: PeerSessionEvents {
             direction: .received, type: .contact, detail: detail,
             contacts: contactInfos
         )
-        addRecord(record)
+        receivedHistory.received(record)
         haptics.success()
 
         receivedContact = ReceivedContactTransfer(
+            id: record.id,
             senderName: peer.displayName,
             contacts: contactItems,
             vCardData: data
@@ -1324,20 +1339,22 @@ extension SearchViewModel: PeerSessionEvents {
             let mediaNames: [String?] = items.map(\.fileName)
             async let cachedURLs = attachmentCache.cache(srcURLs, names: mediaNames, forRecord: recordID)
             if delay > .zero { try? await Task.sleep(for: delay) }
+            let urls = await cachedURLs
             onShown()
             flushPendingDisconnects()
             haptics.success()
-            receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items)
-            addRecord(TransferRecord(
+            let record = TransferRecord(
                 id: recordID,
                 peerEmoji: emoji,
                 peerName: name,
                 direction: .received,
                 type: .photo,
                 detail: detail,
-                attachmentURLs: await cachedURLs,
+                attachmentURLs: urls,
                 fileBytes: totalBytes > 0 ? totalBytes : nil
-            ))
+            )
+            receivedHistory.received(record)
+            receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items, record: record)
         }
     }
 
@@ -1391,20 +1408,22 @@ extension SearchViewModel: PeerSessionEvents {
             let fileNames: [String?] = files.map { $0.name }
             async let cachedURLs = attachmentCache.cache(srcURLs, names: fileNames, forRecord: recordID)
             if delay > .zero { try? await Task.sleep(for: delay) }
+            let urls = await cachedURLs
             onShown()
             flushPendingDisconnects()
             haptics.success()
-            receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files)
-            addRecord(TransferRecord(
+            let record = TransferRecord(
                 id: recordID,
                 peerEmoji: emoji,
                 peerName: peerName,
                 direction: .received,
                 type: .file,
                 detail: detail,
-                attachmentURLs: await cachedURLs,
+                attachmentURLs: urls,
                 fileBytes: totalBytes > 0 ? totalBytes : nil
-            ))
+            )
+            receivedHistory.received(record)
+            receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files, record: record)
         }
     }
 

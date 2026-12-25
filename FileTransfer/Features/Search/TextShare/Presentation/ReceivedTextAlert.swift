@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Shown when a text message arrives from a peer. Uses the shared
-/// `ReceivedTransferAlert` chrome (header, history-retention notice, button
+/// `ReceivedTransferAlert` chrome (header, history row, button
 /// style) so it matches the media / file / contact alerts, with a selectable
 /// message body and Copy / Close actions.
 ///
@@ -10,6 +10,7 @@ import UIKit
 /// Browser, Copy and Share. Nothing opens until the user taps Open.
 struct ReceivedTextAlert: View {
     let message: TransferMessage?
+    let historyChoice: (UUID) -> Binding<ReceivedHistoryChoice>
     let onDismiss: () -> Void
     /// Called right after the text is copied to the pasteboard, before the card
     /// dismisses. The caller shows the "Copied to clipboard" toast in its own
@@ -29,20 +30,21 @@ struct ReceivedTextAlert: View {
                     ? String(localized: "sent you a message")
                     : String(localized: "sent you a link")
             },
+            historyChoice: historyChoice,
             content: { message in
-                if let link = message.link {
-                    LinkPreviewRow(url: link)
-                        .padding(16)
-                } else {
-                    // UITextView-backed view for reliable text selection.
-                    // isScrollEnabled=false lets UITextView report true content height
-                    // so the card sizes dynamically. SwiftUI ScrollView handles overflow.
-                    ScrollView {
+                Group {
+                    if let link = message.link {
+                        LinkPreviewRow(url: link)
+                            .padding(12)
+                            .frame(maxWidth: .infinity)
+                    } else {
                         SelectableTextView(text: message.text)
-                            .padding(.horizontal, 4)
                     }
-                    .frame(maxHeight: 320)
                 }
+                // The bubble a message has in the history.
+                .background(Color(.historyTextBubbleFill), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
             },
             actionRows: { message in
                 if let link = message.link {
@@ -95,9 +97,9 @@ private struct SelectableTextView: UIViewRepresentable {
         // which lets SwiftUI size the card dynamically to the text height.
         tv.isScrollEnabled = false
         tv.backgroundColor = .clear
-        tv.font = UIFont.preferredFont(forTextStyle: .body)
+        tv.font = UIFont.preferredFont(forTextStyle: .subheadline)
         tv.adjustsFontForContentSizeCategory = true
-        tv.textContainerInset = UIEdgeInsets(top: 16, left: 16, bottom: 16, right: 16)
+        tv.textContainerInset = UIEdgeInsets(top: 10, left: 14, bottom: 10, right: 14)
         tv.textContainer.lineFragmentPadding = 0
         return tv
     }
@@ -107,9 +109,10 @@ private struct SelectableTextView: UIViewRepresentable {
     }
 
     func sizeThatFits(_ proposal: ProposedViewSize, uiView: UITextView, context: Context) -> CGSize? {
-        let width = proposal.width ?? 300
-        let height = uiView.sizeThatFits(CGSize(width: width, height: .infinity)).height
-        return CGSize(width: width, height: height)
+        // As wide as its longest line, like the history's bubble.
+        let limit = proposal.width ?? 300
+        let fitting = uiView.sizeThatFits(CGSize(width: limit, height: .infinity))
+        return CGSize(width: min(limit, ceil(fitting.width)), height: fitting.height)
     }
 }
 
@@ -120,6 +123,7 @@ private struct SelectableTextView: UIViewRepresentable {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedTextAlert(
             message: TransferMessage(senderName: "🦒 Cunning Giraffe", text: "Hey, on my way! Should be there in about 10 minutes. See you soon 👋"),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onCopied: {}
         )
@@ -131,6 +135,7 @@ private struct SelectableTextView: UIViewRepresentable {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedTextAlert(
             message: TransferMessage(senderName: "🦊 Clever Fox", text: "https://www.apple.com/iphone/"),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onCopied: {}
         )
@@ -142,6 +147,7 @@ private struct SelectableTextView: UIViewRepresentable {
         Color(.systemGroupedBackground).ignoresSafeArea()
         ReceivedTextAlert(
             message: TransferMessage(senderName: "🐺 Puffy Wolf", text: "Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur."),
+            historyChoice: { _ in .constant(.all(.month)) },
             onDismiss: {},
             onCopied: {}
         )
@@ -151,6 +157,6 @@ private struct SelectableTextView: UIViewRepresentable {
 #Preview("Hidden") {
     ZStack {
         Color(.systemGroupedBackground).ignoresSafeArea()
-        ReceivedTextAlert(message: nil, onDismiss: {}, onCopied: {})
+        ReceivedTextAlert(message: nil, historyChoice: { _ in .constant(.all(.month)) }, onDismiss: {}, onCopied: {})
     }
 }

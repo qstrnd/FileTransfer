@@ -16,7 +16,7 @@ final class DuoSnapshotTests: XCTestCase {
         "storyFind", "storyConnect", "storySend", "storyBrowser", "storyPermissions",
         "onboarding", "searching", "nearby", "connected",
         "receivedText", "receivedLink", "receivedPhotos", "invitation", "connecting", "sending",
-        "quickResend", "sharedItems", "browserAccess", "browserVisitor", "browserManage", "advertisement", "viewer",
+        "quickResend", "historyOff", "sharedItems", "browserAccess", "browserVisitor", "browserManage", "advertisement", "viewer",
     ]
 
     private enum Posture: String {

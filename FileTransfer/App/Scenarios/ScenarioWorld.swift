@@ -106,6 +106,8 @@ final class ScenarioWorld {
                     MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: $0.deletingPathExtension().lastPathComponent)
                 }
                 viewModel.sendMedia(items)
+            case .turnHistoryOff:
+                viewModel.settings.historyRetention = .disabled
             case .quickResend:
                 viewModel.quickResend()
                 await waitUntil { viewModel.quickSendPeer != nil }

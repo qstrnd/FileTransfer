@@ -292,7 +292,16 @@ extension TransferCurtainViewController: UICollectionViewDelegate {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        holdList()
         updateHint()
+    }
+
+    func scrollViewWillEndDragging(
+        _ scrollView: UIScrollView, withVelocity velocity: CGPoint,
+        targetContentOffset: UnsafeMutablePointer<CGPoint>
+    ) {
+        // The fling is the sheet's.
+        if listDrag.movesSheet { targetContentOffset.pointee.y = listDrag.listOffset }
     }
 }
 

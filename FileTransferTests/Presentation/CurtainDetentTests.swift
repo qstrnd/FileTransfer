@@ -45,6 +45,26 @@ struct CurtainDetentTests {
         #expect(two == 400)
     }
 
+    private func listDragMovesSheet(_ distance: CGFloat, isOpen: Bool, startedAtTop: Bool = true, isAtTop: Bool = true) -> Bool {
+        TransferCurtainViewController.listDragMovesSheet(
+            distance: distance, isOpen: isOpen, startedAtTop: startedAtTop, isAtTop: isAtTop)
+    }
+
+    @Test func aSwipeOnTheListRaisesTheSheetBeforeItScrolls() {
+        #expect(listDragMovesSheet(-10, isOpen: false))
+        #expect(!listDragMovesSheet(-10, isOpen: true))
+    }
+
+    @Test func pullingDownFromTheTopOfTheListLowersTheSheet() {
+        #expect(listDragMovesSheet(10, isOpen: true))
+        #expect(listDragMovesSheet(10, isOpen: false))
+        #expect(!listDragMovesSheet(10, isOpen: true, isAtTop: false))
+    }
+
+    @Test func scrollingBackToTheTopLeavesTheSheetOpen() {
+        #expect(!listDragMovesSheet(10, isOpen: true, startedAtTop: false, isAtTop: true))
+    }
+
     @Test(arguments: [(0.0, false, false), (0.5, false, false), (0.7, false, true), (1, true, true), (0.5, true, true), (0.3, true, false)])
     func adMovesToTheBottomAsTheSheetOpens(progress: CGFloat, isDocked: Bool, docks: Bool) {
         #expect(TransferCurtainViewController.docksAccessory(progress: progress, isDocked: isDocked) == docks)

@@ -135,6 +135,12 @@ extension TransferCurtainViewController {
         collectionView.backgroundColor = .transferCurtainBackground.withAlphaComponent(alpha)
     }
 
+    func updateActionsHeight() {
+        actionsTopConstraint?.constant = hasCompactActions ? 6 : 12
+        actionsHeightConstraint?.constant = hasCompactActions ? 58 : 80
+        actionsBottomConstraint?.constant = hasCompactActions ? 8 : 14
+    }
+
     // MARK: - Shared card
 
     /// Shows items shared from another app in place of the device count and the
@@ -320,6 +326,8 @@ extension TransferCurtainViewController {
         // Empty state
         emptyStateView.translatesAutoresizingMaskIntoConstraints = false
         emptyStateView.isHidden = true
+        // Swipes go through to the list, which moves the sheet.
+        emptyStateView.isUserInteractionEnabled = false
         sheetView.addSubview(emptyStateView)
 
         // Disabled-history banner, centred where the empty state sits (shown
@@ -327,6 +335,7 @@ extension TransferCurtainViewController {
         // exist the banner instead becomes the list's first element).
         disabledBanner.translatesAutoresizingMaskIntoConstraints = false
         disabledBanner.isHidden = true
+        disabledBanner.isUserInteractionEnabled = false
         sheetView.addSubview(disabledBanner)
 
         let sheetTop = sheetView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: topMargin)
@@ -360,6 +369,12 @@ extension TransferCurtainViewController {
             ])
         }
 
+        let actionsTop = actionsRow.topAnchor.constraint(equalTo: selRow.bottomAnchor)
+        let actionsHeight = actionsRow.heightAnchor.constraint(equalToConstant: 0)
+        let actionsBottom = divider.topAnchor.constraint(equalTo: actionsRow.bottomAnchor)
+        (actionsTopConstraint, actionsHeightConstraint, actionsBottomConstraint) = (actionsTop, actionsHeight, actionsBottom)
+        updateActionsHeight()
+
         NSLayoutConstraint.activate([
             // Grab pill: centered at top of sheet
             grabPill.centerXAnchor.constraint(equalTo: sheetView.centerXAnchor),
@@ -383,13 +398,13 @@ extension TransferCurtainViewController {
             clearButton.centerYAnchor.constraint(equalTo: selRow.centerYAnchor),
 
             // Actions row
-            actionsRow.topAnchor.constraint(equalTo: selRow.bottomAnchor, constant: 12),
+            actionsTop,
             actionsRow.leadingAnchor.constraint(equalTo: headerView.leadingAnchor),
             actionsRow.trailingAnchor.constraint(equalTo: headerView.trailingAnchor),
-            actionsRow.heightAnchor.constraint(equalToConstant: 80),
+            actionsHeight,
 
             // Divider below actions
-            divider.topAnchor.constraint(equalTo: actionsRow.bottomAnchor, constant: 14),
+            actionsBottom,
             divider.leadingAnchor.constraint(equalTo: headerView.leadingAnchor),
             divider.trailingAnchor.constraint(equalTo: headerView.trailingAnchor),
             divider.heightAnchor.constraint(equalToConstant: 0.5),

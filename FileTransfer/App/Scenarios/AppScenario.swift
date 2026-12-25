@@ -36,6 +36,8 @@ nonisolated struct AppScenario: Sendable {
         case sending
         /// "Send to <last device>" just connected and asks what to send.
         case quickResend
+        /// History was just turned off: delete the past transfers too?
+        case historyOff
         /// Photos shared from another app wait to be sent, two devices connected.
         case sharedItems
         /// The Browser access sheet with its QR code, nobody on the page yet.
@@ -61,6 +63,8 @@ nonisolated struct AppScenario: Sendable {
         /// This device sends photos to every connected device. The send
         /// stops part way, so the progress UI stays on screen.
         case sendPhotos(count: Int)
+        /// This device picks Off under Keep History in the ⋯ menu.
+        case turnHistoryOff
         /// This device taps "Send to <last device>" in the ⋯ menu.
         case quickResend
         /// The share extension leaves photos from another app.
@@ -198,6 +202,11 @@ nonisolated struct AppScenario: Sendable {
             connected = []
             history = [HistorySeed(peer: 0, direction: .received, kind: .text(SampleText.link), minutesAgo: 5)] + shortHistory
             events = [.quickResend]
+        case .historyOff:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]; history = longHistory
+            events = [.turnHistoryOff]
         case .sharedItems:
             self.me = me
             self.peers = peers

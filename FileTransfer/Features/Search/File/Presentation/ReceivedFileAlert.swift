@@ -3,6 +3,7 @@ import SwiftUI
 struct ReceivedFileAlert: View {
     let transfer: ReceivedFileTransfer?
     let thumbnailGate: any HistoryThumbnailGate
+    let historyChoice: (UUID) -> Binding<ReceivedHistoryChoice>
     let onDismiss: () -> Void
     let onSaveToFiles: ([ReceivedFile]) -> Void
     let onShare: ([ReceivedFile]) -> Void
@@ -12,9 +13,9 @@ struct ReceivedFileAlert: View {
             transfer: transfer,
             senderName: { $0.senderName },
             subtitle: { String(localized: "sent you \($0.files.count) files") },
+            historyChoice: historyChoice,
             content: { transfer in
-                FilePreviewStrip(files: transfer.files, gate: thumbnailGate)
-                    .frame(height: FilePreviewStrip.height(for: transfer.files.count))
+                ReceivedPreview(record: transfer.record, urls: transfer.previewURLs, gate: thumbnailGate)
             },
             actionRows: { transfer in
                 [

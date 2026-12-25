@@ -37,13 +37,13 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Large transfers go over a local HTTPS upload between the devices, with retries, and fall back to the devices' own connection when that isn't available. Everything sent between two devices with the app is encrypted. Every upload needs a token from the encrypted session, and received file names are sanitized.
 
 **Receiving**
-- An alert shows who sent what, with previews of photos, videos and documents (a strip with "Show all" for large batches). A received link shows its site and address.
+- An alert shows who sent what, with the same previews as the history: a mosaic of photos, videos or documents, or the text in a bubble. Tap an item to open it in Quick Look. A received link shows its site and address.
 - Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
-- A toggle in the alert decides whether this transfer is kept in history.
+- "Keep in History" in the alert changes how long all transfers are kept, or leaves out just this one.
 - If the sender cancels, or nothing arrives for 2 minutes, the transfer is dropped and the app says the sender stopped sending.
 
 **Browser access** (devices without the app)
-- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed.
+- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed. The link can be shared too, also once someone has joined; **Stop sharing** appears from then on.
 - A visitor appears as a bubble with a globe badge and an emoji and a name (they can change it). The name is what the local network calls the device ("Annas iPhone"), when it knows; otherwise the kind of device ("iPhone", "Windows PC"). Send to it like to any device, with everything the app can send. What the visitor sends arrives like any other transfer.
 - The page shows the exchange like the app's history: messages, links, photo mosaics and files, with a photo viewer, single downloads and **Download all** as a ZIP. Visitors send files (chosen, dropped or pasted) and text. It adapts to phones and computers and to light and dark mode, and speaks the app's languages.
 - **What they can see**: only what you send while they're connected (the default), or your whole history, for your own devices. The whole history is shared only until you stop, unless the page opens with the app.
@@ -56,8 +56,8 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - The curtain at the bottom lists past transfers by day (Today, Yesterday, dates), with the devices involved. Photos and documents show as a mosaic: one large item across the top and up to three below it. If there are more, the last tile says how many ("+7") and opens the first hidden one. Messages sit in a bubble as wide as their text; a long one opens with "more". Links show with a link symbol and open on a tap; a long press offers Copy and Share.
 - Tap a photo or document to open it, with small pictures of everything in that transfer in a row below. Swipe, tap a small picture, or see them all in a grid. The bar shows the name and place ("2 of 8") and has Share, Save to Gallery and Save to Files. Videos and sounds play in the system's player, with sound also in silent mode. On Mac it opens in Quick Look.
 - Send a past transfer again to the devices you're connected to now, or delete it (after a confirmation).
-- Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically.
-- The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open.
+- Keep history Off, for 1 week, 1 month (default) or forever. Old entries are cleaned up automatically. Turning it off asks whether to delete the past transfers too.
+- The curtain has three positions: minimized (buttons only), the middle (shows the latest transfer) and fully open. Drag its top, or just swipe the list: up opens the curtain and then scrolls, down from the top of the list closes it again.
 
 ### Supplementary
 
@@ -68,7 +68,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Platforms and layout**
 - iPhone, iPad and Mac (Mac Catalyst).
-- Portrait and landscape. In landscape the history has its own column next to the devices (up to half the screen on iPhone): open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many.
+- Portrait and landscape. In landscape the history has its own column next to the devices (up to half the screen on iPhone): open on iPhone, iPad and Mac, and pulled up when you want it on an open iPhone Duo. There, nearby devices are sized and arranged to fit the space, and scroll only when there are too many. On iPhone in landscape the share buttons are smaller, so more of the history fits.
 - iPhone Duo: the outer screen keeps clear of the camera column, and the inner screen uses the wide layout.
 - Light and dark mode.
 - Liquid Glass throughout: device bubbles, share buttons, Sent, Received and file type labels, dialogs, and the transfer sheet, which turns opaque as it opens so the history stays readable. Photo and document previews have a lit glass rim.
@@ -99,11 +99,11 @@ This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
 - Architecture rules (MVVM with ports and adapters, layer boundaries, colors, concurrency) are in [AGENTS.md](AGENTS.md). Read them before changing code.
 - CI runs the unit tests on every pull request and push to `main`, with Xcode 27.3, and must pass before merging. `scripts/test.sh` runs the same tests locally when that's quicker.
 - **Snapshot tests**: `scripts/snapshots.sh` compares every screen state with reference images, on two dedicated iOS 27.3 simulators the script creates:
-  - "FileTransfer Snapshots" (iPhone 17 Pro): every scenario but `quickResend` in light mode, and the busiest in dark mode (`FileTransferTests/Snapshots/__Snapshots__`).
+  - "FileTransfer Snapshots" (iPhone 17 Pro): every scenario but `quickResend` and `historyOff` in light mode, and the busiest in dark mode (`FileTransferTests/Snapshots/__Snapshots__`).
   - "FileTransfer Snapshots Duo" (iPhone Duo): every scenario closed, half open and open (`FileTransferUITests/__Snapshots__`). These are UI tests, as only UI tests can move the hinge, so they take a few minutes.
 
   Anywhere else they're skipped. After an intended UI change, `scripts/snapshots.sh --record` re-records them (`--record-changed` only those that differ); check the new images in the diff.
-- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, and no ads except a made-up one in `advertisement`. Scenarios are `storyFind`, `storyConnect`, `storySend`, `storyBrowser`, `storyPermissions`, `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `sharedItems`, `browserAccess`, `browserVisitor`, `browserManage` and `advertisement` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
+- **Scenario mode** (Debug builds only): launch with `-FTScenario <name>` and the app runs on scripted devices instead of the network: fixed names, connections, history and incoming events, and no ads except a made-up one in `advertisement`. Scenarios are `storyFind`, `storyConnect`, `storySend`, `storyBrowser`, `storyPermissions`, `onboarding`, `searching`, `nearby`, `connected`, `receivedText`, `receivedLink`, `receivedPhotos`, `invitation`, `sending`, `quickResend`, `historyOff`, `sharedItems`, `browserAccess`, `browserVisitor`, `browserManage` and `advertisement` (see `App/Scenarios/AppScenario.swift`). The snapshot tests use the same scenarios.
 - **App Store screenshots**: `scripts/appstore-screenshots.sh` takes them with fastlane snapshot in every app language on iPhone 17 Pro Max and iPad Pro 13-inch (or `scripts/appstore-screenshots.sh en-US ja` for some languages). Each one is a UI test in `FileTransferUITests/AppStoreScreenshots.swift` that launches a scenario. They land in `fastlane/screenshots/` and aren't committed. A full run takes about an hour.
 - Translations are generated from `scripts/l10n/` with `build_catalogs.py`; don't edit the string catalogs by hand.
 - Open items are in [TODO.md](TODO.md), and planned features in [ROADMAP.md](ROADMAP.md).

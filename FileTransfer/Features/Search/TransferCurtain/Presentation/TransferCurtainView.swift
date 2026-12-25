@@ -15,6 +15,8 @@ struct TransferCurtainView: UIViewControllerRepresentable {
     var maxSheetWidth: CGFloat? = nil
     /// Keeps the sheet fully open and non-draggable (wide landscape layouts).
     var pinnedExpanded: Bool = false
+    /// Smaller share buttons, for a low screen.
+    var compactActions: Bool = false
     /// Space between the safe area's top and the fully open sheet.
     var topMargin: CGFloat = 0
 
@@ -44,6 +46,7 @@ struct TransferCurtainView: UIViewControllerRepresentable {
         uiViewController.setScrimEnabled(!disableScrim)
         uiViewController.topMargin = topMargin
         uiViewController.isPinnedExpanded = pinnedExpanded
+        uiViewController.hasCompactActions = compactActions
 
         // Refresh callbacks on every SwiftUI update so closures that capture
         // @State variables (like showFilePicker) always stay current.

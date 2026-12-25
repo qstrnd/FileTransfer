@@ -71,6 +71,7 @@ struct SettingsMenu: View {
         .menuStyle(.button)
         .buttonStyle(.glass)
         .buttonBorderShape(.circle)
+        .pastTransfersQuestion(isPresented: $viewModel.asksToDeleteHistory) { viewModel.deleteAllHistory() }
         .padding(.top, insetFromCorner ? 8 : 0)
         .padding(.trailing, insetFromCorner ? 20 : 0)
     }

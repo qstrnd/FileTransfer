@@ -1,7 +1,8 @@
 import UIKit
+import UniformTypeIdentifiers
 
 /// The pictures of one transfer, photos or documents, arranged by
-/// `HistoryMosaicLayout`.
+/// `HistoryMosaicLayout`. Used by the history and by the received alerts.
 final class HistoryMosaicView: UIView {
 
     enum ContentKind { case photo, document }
@@ -35,7 +36,9 @@ final class HistoryMosaicView: UIView {
 
     // MARK: - Content
 
-    func show(_ urls: [URL], as kind: ContentKind, using gate: any HistoryThumbnailGate) {
+    /// - Parameter livePhotos: indices of Live Photos, which their files don't
+    ///   tell. The history doesn't record them.
+    func show(_ urls: [URL], as kind: ContentKind, livePhotos: Set<Int> = [], using gate: any HistoryThumbnailGate) {
         clear()
         layout = HistoryMosaicLayout(itemCount: urls.count)
         for (index, url) in urls.prefix(layout.tileCount).enumerated() {
@@ -49,7 +52,12 @@ final class HistoryMosaicView: UIView {
             tile.view.accessibilityLabel = hidden > 0
                 ? String(localized: "Show all, \(hidden) more")
                 : url.lastPathComponent
-            if hidden > 0 { addHiddenCount(hidden, to: tile.view) }
+            if hidden > 0 {
+                addHiddenCount(hidden, to: tile.view)
+            } else if kind == .photo {
+                if Self.isVideo(url) { addMark("play.fill", to: tile.view) }
+                if livePhotos.contains(index) { addMark("livephoto", to: tile.view) }
+            }
             // Placed by `layoutSubviews`.
             tile.view.translatesAutoresizingMaskIntoConstraints = true
             addSubview(tile.view)
@@ -150,6 +158,29 @@ final class HistoryMosaicView: UIView {
         NSLayoutConstraint.activate([
             label.centerXAnchor.constraint(equalTo: dim.centerXAnchor),
             label.centerYAnchor.constraint(equalTo: dim.centerYAnchor),
+        ])
+    }
+
+    private static func isVideo(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) ?? false
+    }
+
+    /// A video or Live Photo looks like any photo without it.
+    private func addMark(_ symbol: String, to tile: UIView) {
+        let configuration = UIImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+        let icon = UIImageView(image: UIImage(systemName: symbol, withConfiguration: configuration))
+        icon.tintColor = .historyHiddenCountText
+        icon.contentMode = .center
+        icon.backgroundColor = .historyHiddenCountDim
+        icon.layer.cornerRadius = 12
+        icon.clipsToBounds = true
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        tile.addSubview(icon)
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: tile.leadingAnchor, constant: 8),
+            icon.bottomAnchor.constraint(equalTo: tile.bottomAnchor, constant: -8),
+            icon.widthAnchor.constraint(equalToConstant: 24),
+            icon.heightAnchor.constraint(equalToConstant: 24),
         ])
     }
 
