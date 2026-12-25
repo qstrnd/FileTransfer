@@ -87,12 +87,12 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Ratings and feedback**
 - The app asks for an App Store rating with Apple's own prompt, two seconds after a transfer succeeds and only when nothing else is on screen. It waits for 5 successful transfers on 3 different days and a week of use, skips days with a failed or cancelled transfer, and asks at most once per version and every 120 days. iOS may decide not to show it. TestFlight builds never do.
-- "Send Feedback": a form for problems and ideas, sent with the app, device and system version. It's built, but stays out of the ⋯ menu until the feedback API exists (see [ROADMAP.md](ROADMAP.md)).
+- The ⋯ menu ends with **Privacy Policy**, which opens the policy on the web in the app's language, and **Send Feedback**. Until the feedback API exists (see [ROADMAP.md](ROADMAP.md)) that opens the app's web page, which has the address to write to; the form for it, sent with the app, device and system version, is built and waits.
 
 **Monetization**
 - On iPhone and iPad, one small ad above the curtain, at the bottom of the screen while the history is open (under the devices in landscape), from Google AdMob, labelled as an ad. It only appears when one has loaded: offline there's no ad and no empty space. The Mac app has no ads.
 - iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes after that; someone who refused there before being asked about tracking isn't asked. Google decides that by where the user is (the EEA, the UK, Switzerland and some US states). The form has a card of its own among the permissions, which also reopens it to change the answer.
-- A one-time Remove Ads purchase, on the ✕ beside the ad and in the ⋯ menu, with Restore Purchases. People who bought it never contact the ad network.
+- A one-time Remove Ads purchase, with the same question on the ✕ beside the ad and in the ⋯ menu, above Restore Purchases. People who bought it never contact the ad network.
 - Builds show Google's test ads until the app has its own AdMob IDs (see [docs/ads.md](docs/ads.md)).
 
 ### Built but switched off

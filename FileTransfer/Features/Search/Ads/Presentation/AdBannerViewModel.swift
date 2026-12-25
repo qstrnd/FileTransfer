@@ -13,6 +13,8 @@ final class AdBannerViewModel {
     private(set) var offersRemoval = false
     private(set) var price: String?
     private(set) var isPurchasing = false
+    /// The question with the price, asked by the ✕ beside the ad and by the ⋯ menu.
+    var asksToRemove = false
     var errorMessage: String?
 
     private let gate: any AdRemovalGate

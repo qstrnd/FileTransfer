@@ -126,6 +126,7 @@ AR_T = {
     "Animation: a photo, a file and a message fly from one phone to the other.": "رسم متحرك: تنتقل صورة وملف ورسالة من هاتف إلى الآخر.",
     "Animation: an Android phone scans the QR code, opens a web page and receives a photo.": "رسم متحرك: يمسح هاتف Android رمز QR ويفتح صفحة ويب ويستلم صورة.",
     "Permissions": "الأذونات",
+    "Privacy Policy": "سياسة الخصوصية",
     "Send Feedback": "إرسال ملاحظات",
     "What went wrong, or what could be better?": "ما الذي لم ينجح، أو ما الذي يمكن تحسينه؟",
     "The app version, device type and system version are sent along.": "يتم أيضًا إرسال إصدار التطبيق ونوع الجهاز وإصدار النظام.",

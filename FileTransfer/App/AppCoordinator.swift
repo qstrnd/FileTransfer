@@ -35,7 +35,7 @@ final class AppCoordinator {
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
     private let howItWorksStore: any HowItWorksStore
-    /// Nil hides "Send Feedback".
+    /// Where the feedback form sends to; nil while there's no API.
     private let feedbackGate: (any FeedbackGate)?
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
@@ -70,8 +70,7 @@ final class AppCoordinator {
         trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
         localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker() },
         // TODO: Pass a service that posts to the feedback API once there is one.
-        // Until then "Send Feedback" stays out of the menu: it would have
-        // nowhere to send to.
+        // Until then "Send Feedback" opens the app's web page instead of the form.
         feedbackGate: (any FeedbackGate)? = nil,
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
@@ -229,7 +228,7 @@ final class AppCoordinator {
 
     // MARK: - Feedback
 
-    /// Nil hides "Send Feedback".
+    /// Opens the feedback form; nil while it has nowhere to send to.
     var onSendFeedback: (() -> Void)? {
         feedbackGate == nil ? nil : { [weak self] in self?.showFeedback() }
     }
