@@ -15,9 +15,6 @@ struct SearchHeroSection: View {
     var body: some View {
         VStack(spacing: nameStyle.spacing) {
             ZStack {
-                if !compact && showRings && !viewModel.isLocalNetworkUnconfirmed {
-                    PulsingRings().transition(.opacity)
-                }
                 Button { viewModel.goBack() } label: {
                     ZStack {
                         EmojiGlyph(emoji: viewModel.emoji, size: emojiSize)
@@ -26,6 +23,11 @@ struct SearchHeroSection: View {
                     .matchedGeometryEffect(id: "heroCircle", in: namespace, isSource: false)
                 }
                 .buttonStyle(.plain)
+                // Over the bubble, and with this section over the peers, so the
+                // waves wash across every bubble on their way out.
+                if !compact && showRings && !viewModel.isLocalNetworkUnconfirmed {
+                    PulsingRings().transition(.opacity).allowsHitTesting(false)
+                }
             }
             .frame(width: circleSize, height: circleSize)
             .overlay(alignment: .bottomTrailing) {
