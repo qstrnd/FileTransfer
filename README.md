@@ -9,13 +9,13 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 ### Core
 
 **Finding devices**
-- Nearby devices running the app appear automatically as bubbles around your own (Multipeer Connectivity, no pairing or sign-in).
+- Nearby devices running the app appear automatically as bubbles around your own (no pairing or sign-in). It works on a shared Wi-Fi network and, with Wi-Fi on, directly between devices without one.
 - The list shows only devices that are online. It rescans every 20 seconds, so a device whose app was closed disappears even if the system never reported it leaving. A device that changed its name replaces its old entry.
 - If the app can't confirm Local Network access, it explains why no devices appear and links to Settings.
 
 **Connecting**
 - Tap a bubble to ask that device to connect. It shows a connection request to accept or decline. A declined request shakes the bubble and shows a lock.
-- Devices that have connected before connect right away, without a request. With Auto-connect off, a device asks every time.
+- Devices that have connected before connect right away, without a request. Each device proves who it is with its own key, so another device can't pass itself off as one you know; if a known device's key has changed, the app says so and asks again. With Auto-connect off, a device asks every time.
 - While a request waits for an answer, the × badge cancels it. The prompt on the other device closes, and a message there says who canceled.
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All. The same badge cancels a request that is still waiting.
@@ -31,10 +31,10 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - **Pasteboard**: send what's on the clipboard (text, images or files) in one tap. The button is enabled only when there's something to send.
 - **Drag and drop**: drop images or documents onto the app (iPad and Mac) to send them to the connected devices.
 - **Share sheet**: choose FileTransfer in another app's share sheet (Photos, Files, Safari and others) to send photos, videos, files, links or text. The app opens with the items in a blue card at the top of the curtain, in place of the share buttons; select devices and tap Send, or Discard. Anything open in the app closes and the curtain returns to its usual height, so the card is always in view and covers neither your bubble nor the devices. Items not sent within a day, or replaced by a newer share, are deleted.
-- Progress shows per item and in bytes. If some items fail, the app says how many.
+- Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Background transfers**: a transfer keeps running when you switch apps or lock the phone, with progress on the Lock Screen and in the Dynamic Island (Live Activity).
-- Large transfers go over a local HTTP connection between the devices, with retries, and fall back to Multipeer Connectivity when that isn't available. Every upload needs a token from the encrypted session, and received file names are sanitized.
+- Large transfers go over a local HTTPS upload between the devices, with retries, and fall back to the devices' own connection when that isn't available. Everything sent between two devices with the app is encrypted. Every upload needs a token from the encrypted session, and received file names are sanitized.
 
 **Receiving**
 - An alert shows who sent what, with previews of photos, videos and documents (a strip with "Show all" for large batches). A received link shows its site and address.

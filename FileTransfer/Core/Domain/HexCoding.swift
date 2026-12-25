@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shared hex ⇄ string helpers for wire formats that must survive transports
-/// which can't carry arbitrary UTF-8 (HTTP header values, MPC resource names).
+/// which can't carry arbitrary UTF-8 (HTTP header values).
 ///
 /// The private copies inside `MediaTransferResource`/`FileTransferResource`
 /// predate this file and are intentionally left untouched; new wire code

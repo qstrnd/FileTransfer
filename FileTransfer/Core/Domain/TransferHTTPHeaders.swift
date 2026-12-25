@@ -18,7 +18,7 @@ nonisolated enum TransferHTTPHeaders {
     nonisolated static let sha256        = "X-FT-SHA256"
     nonisolated static let senderID      = "X-FT-Sender-ID"
     nonisolated static let senderNameHex = "X-FT-Sender-Name-Hex"
-    /// Upload token issued by the receiver over Multipeer (see `UploadAuthorizing`).
+    /// Upload token issued by the receiver over the connection (see `UploadAuthorizing`).
     nonisolated static let auth          = "X-FT-Auth"
     /// Upper bound on items per transfer; anything larger is not a real batch.
     nonisolated static let maxItemsPerTransfer = 10_000

@@ -1,0 +1,62 @@
+# Moving off Multipeer Connectivity
+
+Status: built (2026-12-24), Multipeer is gone. Tested with real connections on one machine; peer-to-peer Wi-Fi and background uploads between real devices are untested.
+
+## Why
+
+Xcode 27 deprecates all of Multipeer Connectivity ("Use Network Framework instead"). It still works, but it won't get fixes, and it had cost us crashes and dropped Mac ↔ iPhone connections. Apple's guide is [TN3213](https://developer.apple.com/documentation/technotes/tn3213-moving-from-multipeer-connectivity-to-network-framework).
+
+Two gaps closed along the way:
+
+- **Files on the same Wi-Fi were sent unencrypted.** They went over plain `http://` (`PeerEndpoint.baseURL`), and so did the upload token. Only text and control messages used Multipeer's encryption.
+- **A device's identity wasn't proven.** A modified app could announce a known device's ID and be let in without a request.
+
+No version was on the App Store, so there were no public users to keep compatible with: a build with the new connection and an older one don't see each other.
+
+## Target
+
+| Job | Before | Now |
+|---|---|---|
+| Finding devices | Multipeer browser and advertiser | Bonjour through `NetworkBrowser` / `NetworkListener`, with peer-to-peer Wi-Fi on |
+| Asking to connect, text, pings | `MCSession`, one per device | One QUIC connection per device |
+| Files on the same Wi-Fi | HTTP upload, unencrypted | The same upload over HTTPS |
+| Files without a shared Wi-Fi | `MCSession.sendResource` | A QUIC stream per file |
+| Proof of identity | None | A key per device, checked on every connection |
+
+HTTP uploads stay because a background `URLSession` is what lets a transfer continue while the app is suspended. A QUIC connection stops then.
+
+Not chosen: Wi-Fi Aware (needs its own pairing step, and doesn't cover the Mac app), and third-party libraries (Apple's framework covers it).
+
+## Identity
+
+- On first launch the app makes a P-256 key, keeps it in the Keychain, and wraps it in a self-signed certificate. No library is needed: about 40 lines, and `SecIdentityCreate` is public from iOS 11.2.
+- Both sides must present their certificate. The key's fingerprint is saved when the user first accepts a device; from then on that device connects without a request only if the fingerprint matches.
+- Devices accepted before the change have no saved key, so they ask once more.
+- The device ID is still announced over Bonjour, as today, as a hint for whom to call. It no longer grants anything.
+
+## How it fits together
+
+- `NetworkNearbyService` finds devices and holds one `PeerLink` per device. `PeerChannel` reads and writes `PeerMessage`s and files on the QUIC connection.
+- The device that asks opens the control stream and says hello. Texts keep their order there; every file gets a stream of its own.
+- A wrong key is refused right after the connection is made, not during the handshake: refusing it there makes the system retry on every interface without saying so.
+- If two devices ask each other at once, both keep the connection opened by the one with the higher ID, and nobody sees a request.
+- `HTTPFileTransferServer` serves HTTPS with the same key. The uploading side compares it with the one proved on the connection. The expected key is stored in the upload task, because the system can start the app in the background just to ask about it.
+
+If background uploads turn out to fail on real devices because of that question, the way out is to encrypt the file contents with a key sent over the connection, and upload over HTTP.
+
+## What the test program showed
+
+Two separate programs on one Mac, over QUIC with both identities checked:
+
+- Found, connected and accepted in under 0.1 s once both were running.
+- A 500 MB file arrived intact, and a text sent meanwhile was answered in 11 ms. (Speed says nothing about Wi-Fi: both ends were the same machine.)
+- A device that declines, and one with the wrong key, don't get in. After a refused key the system keeps retrying on every interface without reporting a failure, so the app must cancel the attempt and set its own time limit.
+- The Mac's firewall silently holds incoming connections until its prompt is answered. A hang on a Mac may be just that.
+
+## Real-device checks
+
+- Two iPhones with Wi-Fi on but no shared network, then with one on mobile data. This is what Multipeer does today and simulators can't show.
+- iPhone ↔ Mac, both directions, with a file over 1 GB. Mac transfers have failed before.
+- Three devices: disconnect one, the others stay.
+- Lock the sender mid-transfer; walk out of range and back; decline; cancel.
+- Browsing while sending. Apple warns that a running search slows peer-to-peer Wi-Fi and says to stop it before connecting, while [another project](https://github.com/realitydeslab/netcode-transport-network-framework) reports that stopping too early prevents the connection. Measure both.

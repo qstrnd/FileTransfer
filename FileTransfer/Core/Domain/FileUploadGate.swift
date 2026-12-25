@@ -3,6 +3,8 @@ import Foundation
 /// One file upload to a peer's transfer server.
 nonisolated struct FileUploadRequest: Sendable {
     let endpoint: PeerEndpoint
+    /// Fingerprint of the key the server has to prove before anything is sent.
+    let serverKey: String
     let fileURL: URL
     /// Complete X-FT-* set built by `TransferHTTPHeaders.encode`.
     let headers: [String: String]

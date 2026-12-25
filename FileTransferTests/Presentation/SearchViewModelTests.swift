@@ -133,7 +133,7 @@ struct SearchViewModelTests {
     }
 
     private func peer(_ name: String = "🐟 Fish") -> Peer {
-        Peer(displayName: name, deviceID: UUID())
+        Peer(displayName: name, deviceID: UUID(), keyFingerprint: "key")
     }
 
     /// Polls `condition` until it holds or the timeout elapses. Needed because all
@@ -167,9 +167,9 @@ struct SearchViewModelTests {
         // isReturningFromBackground) would normally cause reconnect to fire.
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
 
         // handleForeground sets isReturningFromBackground = true so that — without
         // the suppression fix — auto-reconnect would fire on the next peerDiscovered.
@@ -205,10 +205,10 @@ struct SearchViewModelTests {
         // peer while returning from background triggers an auto-reconnect.
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
         vm.handleForeground()   // isReturningFromBackground bypasses the UUID tiebreaker
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
 
         vm.peerDiscovered(p)
 
@@ -223,11 +223,11 @@ struct SearchViewModelTests {
         // Same setup, but the toggle is off → no auto-reconnect is initiated.
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
         vm.settings.autoConnectOnStartup = false
         vm.handleForeground()
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
 
         vm.peerDiscovered(p)
         try await Task.sleep(for: .milliseconds(700))
@@ -240,10 +240,10 @@ struct SearchViewModelTests {
         // toggle is on; off → show the manual accept/decline alert instead.
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
         vm.settings.autoConnectOnStartup = false
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
         vm.peerDiscovered(p)
 
         vm.reconnectInvitationReceived(from: p)
@@ -301,6 +301,25 @@ struct SearchViewModelTests {
         vm.peerDiscovered(Peer(displayName: "🦊 Cunning Fox", deviceID: device))
         vm.peerDiscovered(Peer(displayName: "🦉 Wise Owl", deviceID: device))
         #expect(vm.discoveredPeers.map(\.displayName) == ["🦉 Wise Owl"])
+    }
+
+    @Test func peerDiscovered_connectedDeviceRenamed_staysConnected() {
+        let (vm, _) = makeVM()
+        let device = UUID()
+        let fox = Peer(displayName: "🦊 Cunning Fox", deviceID: device)
+        vm.peerDiscovered(fox)
+        vm.peerStates[fox] = .connected
+        vm.peerDiscovered(Peer(displayName: "🦉 Wise Owl", deviceID: device))
+        #expect(vm.connectedPeers.map(\.displayName) == ["🦉 Wise Owl"])
+    }
+
+    @Test func peerDiscovered_twoDevicesWithOneName_areBothListed() {
+        let (vm, _) = makeVM()
+        let first = Peer(displayName: "🦊 Fox", deviceID: UUID()), second = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        vm.peerDiscovered(first)
+        vm.peerDiscovered(second)
+        vm.peerStates[first] = .connected
+        #expect(vm.discoveredPeers.count == 2 && vm.connectedPeers == [first])
     }
 
     // MARK: - sweepAbsentPeers
@@ -428,7 +447,7 @@ struct SearchViewModelTests {
     @Test func peerDisconnected_withoutPriorLostPeer_peerRemainsInGrid() {
         // Regression: peerDisconnected must NOT remove the peer from discoveredPeers
         // when the browser never fired lostPeer (the peer is still advertising nearby).
-        // MPC's browser is edge-triggered and won't re-fire foundPeer for a peer it
+        // Discovery is edge-triggered and won't re-fire foundPeer for a peer it
         // hasn't lost, so removing here would permanently hide the peer's bubble.
         let (vm, _) = makeVM()
         let p = peer()
@@ -549,6 +568,52 @@ struct SearchViewModelTests {
         #expect(service.connectCalls.map(\.isReconnect) == [true, false])
     }
 
+    @Test func connect_insistsOnTheKeyTheDeviceHadBefore() {
+        let known = peer("🦊 Fox")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: known)
+        let (vm, service) = makeVM(history: history)
+        vm.peerDiscovered(Peer(displayName: "🦊 Fox", deviceID: known.deviceID))
+        vm.connect(to: Peer(displayName: "🦊 Fox", deviceID: known.deviceID))
+        #expect(service.connectCalls.first?.peer.keyFingerprint == "key")
+    }
+
+    @Test func aKnownIDWithAnotherKey_hasToAsk() {
+        let known = peer("🦊 Fox")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: known)
+        let (vm, service) = makeVM(history: history)
+        let impostor = Peer(displayName: "🦊 Fox", deviceID: known.deviceID, keyFingerprint: "other")
+        vm.reconnectInvitationReceived(from: impostor)
+        #expect(service.acceptCallCount == 0 && vm.pendingInvitationFrom == impostor)
+    }
+
+    @Test func keyChanged_afterATap_saysSoAndStartsOver() {
+        let known = peer("🦊 Fox")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: known)
+        let (vm, service, toasts) = makeVMWithToast(history: history)
+        vm.peerDiscovered(known)
+        vm.connect(to: known)
+        vm.peerKeyChanged(known)
+        vm.peerDisconnected(known)
+        #expect(toasts.shownIDs == ["keyChanged"] && vm.peerStates[known] == .rejected)
+        vm.connect(to: known)
+        #expect(service.connectCalls.last?.isReconnect == false && service.connectCalls.last?.peer.keyFingerprint == nil)
+    }
+
+    @Test func keyChanged_whileReconnectingByItself_keepsTheKnownKey() async {
+        let known = peer("🦊 Fox")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: known)
+        let (vm, service, toasts) = makeVMWithToast(history: history)
+        vm.handleForeground()
+        vm.peerDiscovered(known)
+        #expect(await waitUntil { service.connectCalls.count == 1 })
+        vm.peerKeyChanged(known)
+        #expect(toasts.shownIDs.isEmpty && history.keyFingerprint(for: known.deviceID) == "key")
+    }
+
     @Test func connect_toAKnownDevice_showsNoToast() {
         let p = peer()
         let history = InMemoryConnectionHistoryStore()
@@ -651,9 +716,9 @@ struct SearchViewModelTests {
     @Test func reconnectInvitationReceived_knownPeer_autoAcceptsWithoutAlert() {
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
         vm.peerDiscovered(p)
 
         vm.reconnectInvitationReceived(from: p)
@@ -699,9 +764,9 @@ struct SearchViewModelTests {
     @Test func reconnectInvitationReceived_recentlyLaunched_showsConnectionsRestoredToast() {
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, _, toastCenter) = makeVMWithToast(history: history)
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
 
         vm.start()               // sets isRecentlyLaunched = true for 10 s
         vm.peerDiscovered(p)
@@ -713,9 +778,9 @@ struct SearchViewModelTests {
     @Test func reconnectInvitationReceived_notRecentlyLaunched_showsReconnectedPeerToast() {
         let history = InMemoryConnectionHistoryStore()
         let peerID = UUID()
-        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now))
+        history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, _, toastCenter) = makeVMWithToast(history: history)
-        let p = Peer(displayName: "🐟 Fish", deviceID: peerID)
+        let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
 
         // Do NOT call start() → isRecentlyLaunched remains false
         vm.peerDiscovered(p)
@@ -839,7 +904,7 @@ struct SearchViewModelTests {
         vm.peerStates[p] = .connecting
         vm.peerConnected(p)
 
-        // A large upload is arriving from this peer when its MPC session
+        // A large upload is arriving from this peer when its connection
         // drops (sender backgrounded and suspended; upload continues).
         vm.mediaTransferStarted(transferID: "t1", totalCount: 3, from: p)
         vm.peerDisconnected(p)

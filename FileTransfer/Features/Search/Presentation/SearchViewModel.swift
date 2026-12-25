@@ -309,8 +309,8 @@ final class SearchViewModel {
     }
 
     /// Called the moment the app enters the background.
-    /// Normally stops the MPC service so peers receive a `.notConnected`
-    /// callback immediately rather than waiting for the session to time out.
+    /// Normally stops the service so peers hear about it
+    /// immediately rather than waiting for the session to time out.
     ///
     /// Exception — when background transfer is off and a send is in flight:
     /// the transfer only runs while the app is foreground, so instead of
@@ -391,7 +391,7 @@ final class SearchViewModel {
     }
 
     /// Called when the app returns to the foreground. Tears down the current
-    /// MPC session (disconnecting all peers) and restarts advertising/browsing
+    /// connections (disconnecting all peers) and restarts advertising/browsing
     /// so discovery begins fresh without stale peer state.
     func handleForeground() {
         refreshSharedItems()
@@ -452,7 +452,7 @@ final class SearchViewModel {
         // The user asked for this device by name: lift a manual disconnect.
         manuallyDisconnectedPeers.remove(peer.id)
         // A device we've connected to before lets us in without a prompt.
-        initiateConnect(to: peer, isReconnect: ConnectionPolicy.isKnown(peer, history: connectionHistory))
+        initiateConnect(to: peer, isReconnect: ConnectionPolicy.canReconnect(to: peer, history: connectionHistory))
         // The "is connected" toast is for connections nobody tapped for.
         reconnectingPeers.remove(peer.id)
         recentlyLaunchedPeers.remove(peer.id)
@@ -490,14 +490,17 @@ final class SearchViewModel {
             reconnectingPeers.insert(peer.id)
             if isRecentlyLaunched { recentlyLaunchedPeers.insert(peer.id) }
         }
-        service.connect(to: peer, isReconnect: isReconnect)
+        service.connect(to: Peer(
+            displayName: peer.displayName, deviceID: peer.deviceID,
+            keyFingerprint: connectionHistory.keyFingerprint(for: peer.deviceID)
+        ), isReconnect: isReconnect)
 
         let attempt = UUID()
         connectAttempts[peer.id] = attempt
-        // Failsafe: fires 3 s after the MPC invitation timeout so MPC's own
+        // Failsafe: fires 3 s after the request times out, so the service's own
         // didDisconnect has a chance to set the proper .rejected state first.
         Task {
-            try? await Task.sleep(for: .seconds(mcInvitationTimeout + 3))
+            try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout + 3))
             // A cancelled attempt's timer must not end the one after it.
             if peerStates[peer] == .connecting, connectAttempts[peer.id] == attempt {
                 log.warning("connect — failsafe fired for \(peer.displayName, privacy: .public); resetting to idle")
@@ -865,8 +868,8 @@ final class SearchViewModel {
     /// media/file transfer from them, or any outgoing batch (sends are
     /// batched per-batch, not per-peer, so any in-flight send counts).
     private func hasActiveTransfer(with peer: Peer) -> Bool {
-        if let media = receivingMediaTransfer, !media.isComplete, media.senderName == peer.displayName { return true }
-        if let file = receivingFileTransfer, !file.isComplete, file.senderName == peer.displayName { return true }
+        if let media = receivingMediaTransfer, !media.isComplete, media.senderID == peer.id { return true }
+        if let file = receivingFileTransfer, !file.isComplete, file.senderID == peer.id { return true }
         if let outgoing = outgoingMediaTransfer, !outgoing.isComplete { return true }
         if let outgoing = outgoingFileTransfer, !outgoing.isComplete { return true }
         return false
@@ -936,7 +939,7 @@ final class SearchViewModel {
 extension SearchViewModel: PeerSessionEvents {
     func peerDiscovered(_ peer: Peer) {
         log.info("didDiscover — \(peer.displayName, privacy: .public) deviceID=\(peer.deviceID?.uuidString ?? "nil", privacy: .public)")
-        // MPC can report the local device's own advertiser in edge cases (e.g. after
+        // The service can report this device itself in edge cases (e.g. after
         // a service restart). Reject by UUID so we never show ourselves as a peer.
         guard peer.deviceID != deviceID else {
             log.warning("didDiscover — ignoring self-discovery for \(peer.displayName, privacy: .public)")
@@ -945,24 +948,35 @@ extension SearchViewModel: PeerSessionEvents {
         // If we deferred a peerLost for this peer, the peer came back — cancel the deferral.
         pendingLostPeers.remove(peer.id)
         presence.markSeen(peer, at: .now)
-        // Devices are told apart by name, and this one was here first.
-        if isBrowserVisitor(peer) { browserAccess?.yieldName(peer.displayName) }
-        guard !discoveredPeers.contains(peer) else { return }
-        // The same device under its previous name: it was renamed, so the old
-        // entry is gone. A connected one leaves through its own disconnect.
-        let renamed = PeerPresence.earlierNames(of: peer, in: discoveredPeers)
-            .filter { (peerStates[$0] ?? .idle) == .idle }
-        withAnimation(.spring(duration: 0.35)) {
-            for old in renamed { evictPeer(old) }
-            discoveredPeers.append(peer)
+        // A visitor on the web page gives its name up to a device with the app.
+        if browserAccess?.visitors.contains(where: { $0.displayName == peer.displayName }) == true {
+            browserAccess?.yieldName(peer.displayName)
+        }
+        if let known = discoveredPeers.first(where: { $0 == peer }) {
+            guard known.displayName != peer.displayName else { return }
+            rename(known, to: peer)
+        } else {
+            withAnimation(.spring(duration: 0.35)) { discoveredPeers.append(peer) }
         }
         maybeAutoReconnect(to: peer)
+    }
+
+    /// The same device under a new name keeps its place and its connection.
+    private func rename(_ old: Peer, to new: Peer) {
+        guard let index = discoveredPeers.firstIndex(of: old) else { return }
+        withAnimation(.spring(duration: 0.35)) {
+            discoveredPeers[index] = new
+            // Removed first: both have the same ID, and a dictionary would
+            // keep the key it already has, with the old name.
+            let state = peerStates.removeValue(forKey: old)
+            peerStates[new] = state
+        }
     }
 
     private func maybeAutoReconnect(to peer: Peer) {
         guard settings.autoConnectOnStartup,
               let peerDeviceID = peer.deviceID,
-              connectionHistory.hasConnected(to: peerDeviceID),
+              ConnectionPolicy.canReconnect(to: peer, history: connectionHistory),
               (peerStates[peer] ?? .idle) == .idle,
               !manuallyDisconnectedPeers.contains(peer.id) else { return }
         // When returning from background we always initiate so that the toast
@@ -1008,7 +1022,7 @@ extension SearchViewModel: PeerSessionEvents {
         log.info("didConnect — \(peer.displayName, privacy: .public) currentState=\(String(describing: preState), privacy: .public)")
 
         // Only honour connection events for peers we explicitly interacted with.
-        // If preState is nil or .idle the connection is unsolicited (e.g. MPC
+        // If preState is nil or .idle the connection is unsolicited (e.g. an
         // auto-reconnect after returning from background). Accepting it would
         // silently restore the connected UI even though we reset on foreground.
         guard preState == .connecting || preState == .connected else {
@@ -1017,6 +1031,8 @@ extension SearchViewModel: PeerSessionEvents {
         }
 
         lastPongReceived[peer.id] = .now
+        // Both asked, and tapping the device answered its request.
+        if pendingInvitationFrom == peer { pendingInvitationFrom = nil }
 
         if preState == .connected {
             // Receiving side already set .connected in acceptInvitation.
@@ -1114,9 +1130,8 @@ extension SearchViewModel: PeerSessionEvents {
             service.declineInvitation(from: peer)
             return
         }
-        // An older app version doesn't mark a known device's request. The name
-        // alone isn't enough here: another device may share it.
-        if settings.autoConnectOnStartup, peer.deviceID != nil, ConnectionPolicy.isKnown(peer, history: connectionHistory) {
+        // It may know us without marking the request, e.g. after losing its history.
+        if settings.autoConnectOnStartup, ConnectionPolicy.isKnown(peer, history: connectionHistory) {
             acceptKnownDevice(peer)
             return
         }
@@ -1130,10 +1145,10 @@ extension SearchViewModel: PeerSessionEvents {
         pendingInvitationFrom = peer
         haptics.warning()
 
-        // Auto-dismiss the alert after the MPC invitation timeout so the alert
+        // Auto-dismiss the alert once the request times out so the alert
         // does not linger forever. Show a brief banner so the user knows why it disappeared.
         Task {
-            try? await Task.sleep(for: .seconds(mcInvitationTimeout))
+            try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout))
             guard pendingInvitationFrom == peer, pendingInvitationID == requestID else { return }
             log.info("didReceiveInvitation — timeout; auto-dismissing alert for \(peer.displayName, privacy: .public)")
             withAnimation {
@@ -1184,6 +1199,19 @@ extension SearchViewModel: PeerSessionEvents {
         }
     }
 
+    /// The device answering isn't the one connected to before, though it
+    /// announces the same ID: either its key was lost, or it's an impostor.
+    /// An automatic connection just doesn't happen. After a tap, the user is
+    /// told, and connecting again starts over as with a new device.
+    func peerKeyChanged(_ peer: Peer) {
+        log.warning("peerKeyChanged — \(peer.displayName, privacy: .public)")
+        guard !reconnectingPeers.contains(peer.id) else { return }
+        connectionHistory.forgetKey(of: peer.deviceID)
+        toastCenter.show(id: "keyChanged", duration: 6) {
+            PeerToastCapsule(peer: peer, message: String(localized: "may be a different device. Connect again if you trust it.", comment: "Follows a device name in a toast: a device you connected to before couldn't prove it is the same one"))
+        }
+    }
+
     func peerPinged(_ peer: Peer) {
         service.sendPong(to: peer)
     }
@@ -1211,7 +1239,7 @@ extension SearchViewModel: PeerSessionEvents {
               !abandonedTransferIDs.contains(transferID) else { return }
         lastReceiveActivity = .now
         receivingMediaTransfer = IncomingMediaTransfer(
-            id: transferID, senderName: peer.displayName, totalCount: totalCount
+            id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
         )
     }
 
@@ -1258,7 +1286,7 @@ extension SearchViewModel: PeerSessionEvents {
         lastReceiveActivity = .now
         if receivingMediaTransfer == nil || receivingMediaTransfer?.id != transferID {
             receivingMediaTransfer = IncomingMediaTransfer(
-                id: transferID, senderName: peer.displayName, totalCount: totalCount
+                id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
             )
         }
         receivingMediaTransfer?.add(url: url, at: index, kind: kind, fileName: fileName)
@@ -1314,7 +1342,7 @@ extension SearchViewModel: PeerSessionEvents {
               !abandonedTransferIDs.contains(transferID) else { return }
         lastReceiveActivity = .now
         receivingFileTransfer = IncomingFileTransfer(
-            id: transferID, senderName: peer.displayName, totalCount: totalCount
+            id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
         )
     }
 
@@ -1330,7 +1358,7 @@ extension SearchViewModel: PeerSessionEvents {
         lastReceiveActivity = .now
         if receivingFileTransfer == nil || receivingFileTransfer?.id != transferID {
             receivingFileTransfer = IncomingFileTransfer(
-                id: transferID, senderName: peer.displayName, totalCount: totalCount
+                id: transferID, senderName: peer.displayName, senderID: peer.id, totalCount: totalCount
             )
         }
         receivingFileTransfer?.add(ReceivedFile(url: url, name: name), at: index)
@@ -1470,12 +1498,7 @@ extension SearchViewModel: BrowserAccessEvents {
     }
 
     func visitorRenamed(from old: BrowserVisitor, to new: BrowserVisitor) {
-        guard let index = discoveredPeers.firstIndex(of: old.peer) else { return }
-        withAnimation(.spring(duration: 0.35)) {
-            discoveredPeers[index] = new.peer
-            peerStates[new.peer] = peerStates[old.peer]
-            peerStates.removeValue(forKey: old.peer)
-        }
+        rename(old.peer, to: new.peer)
     }
 
     func visitorSent(text: String, from visitor: BrowserVisitor) {

@@ -1,7 +1,7 @@
 #if DEBUG
 import Foundation
 
-/// Stands in for Multipeer Connectivity in scenario mode: the scenario's
+/// Stands in for the network in scenario mode: the scenario's
 /// devices are always nearby, accept every connection, answer pings, and play
 /// the events `ScenarioWorld` asks for. Nothing touches the network.
 final class ScenarioNearbyService: NearbySessionService {

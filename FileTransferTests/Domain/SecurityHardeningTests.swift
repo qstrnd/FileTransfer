@@ -67,13 +67,6 @@ struct PeerSuppliedNameTests {
         #expect(TransferHTTPHeaders.decode(headers(transferID: "../x", name: "a.txt")) == nil)
         #expect(TransferHTTPHeaders.decode(headers(name: "a.txt", total: "999999")) == nil)
     }
-
-    @Test func mpcResourceNamesAreSanitized() throws {
-        let unsafe = FileTransferResource(transferID: "abc", index: 0, total: 1, fileName: "../../evil.txt").name
-        let parsed = try #require(FileTransferResource(parsing: unsafe))
-        #expect(parsed.fileName == "_.._evil.txt")
-        #expect(FileTransferResource(parsing: "file_.._0_1_6869") == nil)
-    }
 }
 
 struct UploadTokenAuthorizerTests {
@@ -102,9 +95,9 @@ struct UploadTokenAuthorizerTests {
         let auth = UploadTokenAuthorizer()
         let peer = UUID()
         let token = auth.issueToken(for: peer)
-        auth.storeOutboundToken("theirs", for: peer)
+        auth.storeOutboundPass(UploadPass(token: "theirs", serverKey: "key"), for: peer)
         auth.revoke(peerDeviceID: peer)
         #expect(!auth.isAuthorized(token: token, from: peer))
-        #expect(auth.outboundToken(for: peer) == nil)
+        #expect(auth.outboundPass(for: peer) == nil)
     }
 }

@@ -4,7 +4,7 @@ import UIKit
 /// Entry point of the share extension (`NSExtensionPrincipalClass`) and its
 /// composition root.
 ///
-/// An extension can't hold a Multipeer session, so it only copies the items
+/// An extension can't hold a connection, so it only copies the items
 /// into the App Group inbox, opens the app with a share link and closes. If
 /// the app can't be opened from here, the items wait in the inbox and the app
 /// offers them the next time it comes to the foreground.

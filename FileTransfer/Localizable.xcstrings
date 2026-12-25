@@ -14753,66 +14753,66 @@
         }
       }
     },
-    "Turn on **Local Network** for FileTransfer in Settings, and check that Wi-Fi, Cellular or Bluetooth is on.": {
+    "Turn on **Local Network** for FileTransfer in Settings, and check that Wi-Fi is on.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktiviere **Lokales Netzwerk** für FileTransfer in den Einstellungen und prüfe, ob WLAN, Mobilfunk oder Bluetooth an ist."
+            "value": "Aktiviere **Lokales Netzwerk** für FileTransfer in den Einstellungen und prüfe, ob WLAN an ist."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activa **Red local** para FileTransfer en Ajustes y comprueba que la Wi‑Fi, los datos móviles o el Bluetooth estén activados."
+            "value": "Activa **Red local** para FileTransfer en Ajustes y comprueba que la Wi‑Fi esté activada."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activez **Réseau local** pour FileTransfer dans Réglages et vérifiez que le Wi‑Fi, les données cellulaires ou le Bluetooth sont activés."
+            "value": "Activez **Réseau local** pour FileTransfer dans Réglages et vérifiez que le Wi‑Fi est activé."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attiva **Rete locale** per FileTransfer in Impostazioni e verifica che Wi‑Fi, dati cellulare o Bluetooth siano attivi."
+            "value": "Attiva **Rete locale** per FileTransfer in Impostazioni e verifica che il Wi‑Fi sia attivo."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ative **Rede Local** para o FileTransfer nos Ajustes e verifique se o Wi‑Fi, os dados celulares ou o Bluetooth estão ativados."
+            "value": "Ative **Rede Local** para o FileTransfer nos Ajustes e verifique se o Wi‑Fi está ativado."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Включите **Локальная сеть** для FileTransfer в Настройках и проверьте, что включены Wi‑Fi, сотовые данные или Bluetooth."
+            "value": "Включите **Локальная сеть** для FileTransfer в Настройках и проверьте, что включён Wi‑Fi."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "設定でFileTransferの**ローカルネットワーク**をオンにし、Wi‑Fi、モバイル通信、またはBluetoothがオンになっていることを確認してください。"
+            "value": "設定でFileTransferの**ローカルネットワーク**をオンにし、Wi‑Fiがオンになっていることを確認してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "설정에서 FileTransfer의 **로컬 네트워크**를 켜고 Wi‑Fi, 셀룰러 또는 Bluetooth가 켜져 있는지 확인하세요."
+            "value": "설정에서 FileTransfer의 **로컬 네트워크**를 켜고 Wi‑Fi가 켜져 있는지 확인하세요."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在“设置”中为 FileTransfer 打开**本地网络**，并确认无线局域网、蜂窝网络或蓝牙已打开。"
+            "value": "请在“设置”中为 FileTransfer 打开**本地网络**，并确认 Wi‑Fi 已打开。"
           }
         },
         "ar": {
           "stringUnit": {
             "state": "translated",
-            "value": "شغّل **الشبكة المحلية** لتطبيق FileTransfer في الإعدادات، وتأكد من تشغيل Wi‑Fi أو الخلوي أو Bluetooth."
+            "value": "شغّل **الشبكة المحلية** لتطبيق FileTransfer في الإعدادات، وتأكد من تشغيل Wi‑Fi."
           }
         }
       }
@@ -16093,6 +16093,71 @@
           "stringUnit": {
             "state": "translated",
             "value": "انضم عبر المتصفح"
+          }
+        }
+      }
+    },
+    "may be a different device. Connect again if you trust it.": {
+      "comment": "Follows a device name in a toast: a device you connected to before couldn't prove it is the same one",
+      "localizations": {
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "قد يكون جهازًا آخر. اتصل مجددًا إذا كنت تثق به."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ist vielleicht ein anderes Gerät. Verbinde dich erneut, wenn du ihm vertraust."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "puede ser otro dispositivo. Vuelve a conectar si confías en él."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "est peut-être un autre appareil. Reconnectez-vous si vous lui faites confiance."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "potrebbe essere un altro dispositivo. Connettiti di nuovo se ti fidi."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "は別のデバイスかもしれません。信頼できる場合は、もう一度接続してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기일 수 있습니다. 신뢰한다면 다시 연결하세요."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "pode ser outro dispositivo. Conecte de novo se confiar nele."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— возможно, другое устройство. Подключитесь снова, если доверяете ему."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可能是另一台设备。如果你信任它，请重新连接。"
           }
         }
       }

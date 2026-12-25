@@ -3,15 +3,15 @@ import Foundation
 
 /// In-memory `UploadAuthorizing`. Tokens are 256-bit random values, never
 /// persisted, and compared in constant time. Thread-safe: the HTTP server
-/// validates on connection queues while MPC issues on the main actor.
+/// validates on connection queues while tokens are issued on the main actor.
 nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchecked Sendable {
-    /// One authorizer for the whole transfer stack, so the MPC side that issues
+    /// One authorizer for the whole transfer stack, so the side that issues
     /// tokens and the HTTP side that checks them agree.
     static let shared = UploadTokenAuthorizer()
 
     private let lock = NSLock()
     private var inbound: [UUID: String] = [:]
-    private var outbound: [UUID: String] = [:]
+    private var outbound: [UUID: UploadPass] = [:]
 
     func issueToken(for peerDeviceID: UUID) -> String {
         let token = SymmetricKey(size: .bits256).withUnsafeBytes { bytes in
@@ -21,11 +21,11 @@ nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchecked Sen
         return token
     }
 
-    func storeOutboundToken(_ token: String, for peerDeviceID: UUID) {
-        lock.withLock { outbound[peerDeviceID] = token }
+    func storeOutboundPass(_ pass: UploadPass, for peerDeviceID: UUID) {
+        lock.withLock { outbound[peerDeviceID] = pass }
     }
 
-    func outboundToken(for peerDeviceID: UUID) -> String? {
+    func outboundPass(for peerDeviceID: UUID) -> UploadPass? {
         lock.withLock { outbound[peerDeviceID] }
     }
 

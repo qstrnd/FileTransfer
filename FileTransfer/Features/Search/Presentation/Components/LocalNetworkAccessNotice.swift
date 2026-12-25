@@ -2,12 +2,11 @@ import SwiftUI
 import UIKit
 
 /// Static (non-animated) replacement for `SearchingText`, shown when the
-/// self-discovery probe can't confirm local network access. The probe only
-/// checks the Bonjour/Wi-Fi path (see `LocalNetworkAccessChecker`) — it can't
-/// tell apart Local Network permission being off, Wi-Fi being off, or
-/// Bluetooth being off, since Multipeer can also connect over Bluetooth. The
-/// copy stays deliberately non-specific about which one it is; it's only
-/// shown once MPC itself has found zero peers too.
+/// self-discovery probe can't confirm local network access. The probe can't
+/// tell Local Network permission being off from Wi-Fi being off (see
+/// `LocalNetworkAccessChecker`), so the copy names both. Wi-Fi has to be on, but
+/// not joined to a network: devices also find each other directly. It's only
+/// shown once the search itself has found zero peers too.
 struct LocalNetworkAccessNotice: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -16,7 +15,7 @@ struct LocalNetworkAccessNotice: View {
                 .multilineTextAlignment(.leading)
                 .foregroundStyle(.secondary)
 
-            Text("Turn on **Local Network** for FileTransfer in Settings, and check that Wi-Fi, Cellular or Bluetooth is on.")
+            Text("Turn on **Local Network** for FileTransfer in Settings, and check that Wi-Fi is on.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
 
