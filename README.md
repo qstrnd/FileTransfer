@@ -9,7 +9,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 ### Core
 
 **Finding devices**
-- Nearby devices running the app appear automatically as bubbles around your own (Multipeer Connectivity, no pairing or sign-in). Waves spread from your bubble over the others while the app looks for more.
+- Nearby devices running the app appear automatically as bubbles around your own (Multipeer Connectivity, no pairing or sign-in).
 - The list shows only devices that are online. It rescans every 20 seconds, so a device whose app was closed disappears even if the system never reported it leaving. A device that changed its name replaces its old entry.
 - If the app can't confirm Local Network access, it explains why no devices appear and links to Settings.
 
