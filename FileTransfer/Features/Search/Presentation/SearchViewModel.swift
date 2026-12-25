@@ -113,6 +113,10 @@ final class SearchViewModel {
     var pendingPasteboardShare: PasteboardShareContent?
     /// Closes the UIKit screens that would hide what was just shared.
     private let closeScreens: () -> Void
+    /// Whether the Search screen is in front, with nothing presented over it.
+    private let isScreenClear: () -> Bool
+    /// Nil never asks for a rating (scenarios, tests).
+    private let rating: AskForRatingUseCase?
     /// Items shared in from another app's share sheet, waiting for devices.
     var pendingSharedItems: ShareSendPlan? { shareHandoffUseCase.pending }
 
@@ -237,10 +241,14 @@ final class SearchViewModel {
         browserAccessGate: (any BrowserAccessGate)? = nil,
         linkHandler: any LinkHandlingGate = SystemLinkHandler(),
         closeScreens: @escaping () -> Void = { OpenScreens.closeForSharedItems() },
+        isScreenClear: @escaping () -> Bool = { OpenScreens.areNone },
+        rating: AskForRatingUseCase? = nil,
         onBack: @escaping () -> Void
     ) {
         self.linkHandler = linkHandler
         self.closeScreens = closeScreens
+        self.isScreenClear = isScreenClear
+        self.rating = rating
         self.quickResendUseCase = QuickResendUseCase(history: connectionHistory)
         self.emoji = emoji
         self.name = name
@@ -275,6 +283,8 @@ final class SearchViewModel {
             BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults)
         }
         sessionAdapter.events = self
+        sendMediaUseCase.onEnd = { [weak self] in self?.transferEnded(successfully: $0) }
+        sendFileUseCase.onEnd = { [weak self] in self?.transferEnded(successfully: $0) }
         // A path change (e.g. Airplane Mode toggled from Control Center, which
         // never backgrounds the app) is a hint to recheck — not a verdict by
         // itself, so this just re-runs the same probe `checkLocalNetworkAccess` does.
@@ -1380,6 +1390,7 @@ extension SearchViewModel: PeerSessionEvents {
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             )
             receivedHistory.received(record)
+            transferEnded(successfully: true)
             showReceived { [weak self] in
                 self?.receivedMedia = ReceivedMediaTransfer(senderName: senderName, items: items, record: record)
             }
@@ -1447,6 +1458,7 @@ extension SearchViewModel: PeerSessionEvents {
                 fileBytes: totalBytes > 0 ? totalBytes : nil
             )
             receivedHistory.received(record)
+            transferEnded(successfully: true)
             showReceived { [weak self] in
                 self?.receivedFiles = ReceivedFileTransfer(senderName: senderName, files: files, record: record)
             }
@@ -1494,6 +1506,27 @@ extension SearchViewModel: PeerSessionEvents {
             guard receivedMedia == nil, receivedFiles == nil, !waitingToShow.isEmpty else { return }
             waitingToShow.removeFirst()()
         }
+    }
+
+    // MARK: - Rating
+
+    private func transferEnded(successfully: Bool) {
+        if successfully {
+            rating?.transferSucceeded { [weak self] in self?.isQuiet ?? false }
+        } else {
+            rating?.transferFailed()
+        }
+    }
+
+    /// Nothing is being sent, received, shown or asked.
+    var isQuiet: Bool {
+        outgoingMediaTransfer == nil && outgoingFileTransfer == nil && outgoingContactTransfer == nil
+            && receivingMediaTransfers.isEmpty && receivingFileTransfers.isEmpty
+            && browserAccess?.receivingProgress == nil
+            && receivedMessage == nil && receivedMedia == nil && receivedFiles == nil && receivedContact == nil
+            && waitingToShow.isEmpty
+            && pendingInvitationFrom == nil && pendingPasteboardShare == nil && pendingSharedItems == nil
+            && isScreenClear()
     }
 
     // MARK: - Unfinished sends
@@ -1561,6 +1594,7 @@ extension SearchViewModel: PeerSessionEvents {
         log.info("transfer \(transferID, privacy: .public) abandoned by \(peer.displayName, privacy: .public) — dropping \(dropped.count) item(s)")
         for url in dropped { try? FileManager.default.removeItem(at: url) }
         flushPendingDisconnects()
+        transferEnded(successfully: false)
         haptics.warning()
         toastCenter.show(id: "transferAbandoned", duration: 3) {
             PeerToastCapsule(peer: peer, message: String(localized: "stopped sending", comment: "Follows a device name in a toast: the sender cancelled or couldn't finish a transfer"))

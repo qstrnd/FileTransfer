@@ -10,6 +10,8 @@ struct SettingsMenu: View {
     var onEditProfile: () -> Void
     var onShowHowItWorks: () -> Void
     var onShowPermissions: () -> Void
+    /// Shown as "Send Feedback" when set.
+    var onSendFeedback: (() -> Void)? = nil
     /// Display name ("🦊 Clever Fox") of the device something was last sent
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
@@ -38,6 +40,9 @@ struct SettingsMenu: View {
                 Button("Edit Profile", systemImage: "person.crop.circle") { onEditProfile() }
                 Button("How It Works", systemImage: "questionmark.circle") { onShowHowItWorks() }
                 Button("Permissions", systemImage: "hand.raised") { onShowPermissions() }
+                if let onSendFeedback {
+                    Button("Send Feedback", systemImage: "envelope") { onSendFeedback() }
+                }
             }
             Section {
                 choiceMenu("Auto-connect", systemImage: "link",

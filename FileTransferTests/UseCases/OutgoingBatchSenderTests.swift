@@ -122,6 +122,30 @@ struct OutgoingBatchSenderTests {
         #expect(await waitUntil { h.sender.transfer == nil })
     }
 
+    // MARK: How it ended
+
+    @Test func onEnd_tellsSuccessFailureAndCancelApart() async {
+        let h = makeHarness()
+        var ends: [Bool] = []
+        h.sender.onEnd = { ends.append($0) }
+
+        await start(h, to: [fox, fish])
+        h.transport.finish(fox, [true, true])
+        #expect(ends.isEmpty, "the other device is still receiving")
+        h.transport.finish(fish, [true, true])
+        #expect(ends == [true])
+
+        await start(h, to: [fox])
+        h.transport.finish(fox, [true, false])
+        #expect(ends == [true, false])
+        h.sender.cancel()
+        #expect(ends == [true, false], "it had ended already")
+
+        await start(h, to: [fox])
+        h.sender.cancel()
+        #expect(ends == [true, false, false])
+    }
+
     // MARK: Interrupted sends
 
     @Test func aPausedSend_saysSoUntilItGoesOn() async throws {

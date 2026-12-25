@@ -16,6 +16,8 @@ final class AppCoordinator {
     /// The same story, or only its permissions, over the Search screen,
     /// opened from the ⋯ menu.
     var replayedStory: HowItWorksViewModel?
+    /// The "Send Feedback" form, opened from the ⋯ menu.
+    var feedback: FeedbackViewModel?
     /// App-scoped: the ad-free entitlement outlives any one Search screen.
     /// Nil where there are no ads (Mac).
     let adBanner: AdBannerViewModel?
@@ -33,6 +35,8 @@ final class AppCoordinator {
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
     private let howItWorksStore: any HowItWorksStore
+    /// Nil hides "Send Feedback".
+    private let feedbackGate: (any FeedbackGate)?
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
@@ -65,8 +69,13 @@ final class AppCoordinator {
         adBanner: AdBannerViewModel? = nil,
         trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
         localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker() },
+        // TODO: Pass a service that posts to the feedback API once there is one.
+        // Until then "Send Feedback" stays out of the menu: it would have
+        // nowhere to send to.
+        feedbackGate: (any FeedbackGate)? = nil,
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
+        self.feedbackGate = feedbackGate
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
@@ -218,6 +227,33 @@ final class AppCoordinator {
         return permissions
     }
 
+    // MARK: - Feedback
+
+    /// Nil hides "Send Feedback".
+    var onSendFeedback: (() -> Void)? {
+        feedbackGate == nil ? nil : { [weak self] in self?.showFeedback() }
+    }
+
+    func showFeedback() {
+        guard let feedbackGate else { return }
+        #if targetEnvironment(macCatalyst)
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        let system = "Mac, macOS \(version.majorVersion).\(version.minorVersion)"
+        #else
+        let device = UIDevice.current
+        let system = "\(device.model), \(device.systemName) \(device.systemVersion)"
+        #endif
+        feedback = FeedbackViewModel(
+            gate: feedbackGate,
+            appVersion: "\(Self.version) (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))",
+            system: system
+        )
+    }
+
+    private static var version: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+    }
+
     private static func makeTrackingGate() -> (any TrackingPermissionGate)? {
         #if targetEnvironment(macCatalyst)
         nil
@@ -253,6 +289,10 @@ final class AppCoordinator {
             attachmentCache: attachmentCache,
             shareInbox: shareInbox,
             browserAccessGate: browserAccess,
+            isScreenClear: { [weak self] in self?.visibleSearch != nil && OpenScreens.areNone },
+            rating: AskForRatingUseCase(
+                store: UserDefaultsRatingHistoryStore(), prompt: AppStoreRatingPrompt(), version: Self.version
+            ),
             onBack: onBack
         )
     }

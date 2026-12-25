@@ -8,6 +8,14 @@ import UIKit
 /// full-screen viewer that view is out of its window, and SwiftUI doesn't
 /// update it until the viewer is gone.
 enum OpenScreens {
+    /// Whether the app is in front with no sheet, viewer or dialog open.
+    static var areNone: Bool {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }.first { $0.activationState == .foregroundActive }
+        guard let scene else { return false }
+        return scene.windows.allSatisfy { $0.rootViewController?.presentedViewController == nil }
+    }
+
     /// Closes them, with everything on top of them. A question of the ad
     /// network's stays: it has to be answered.
     ///
