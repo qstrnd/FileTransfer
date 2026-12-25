@@ -93,6 +93,14 @@ struct BrowserAccessSheet: View {
                 codeText(address)
             }
             Spacer(minLength: 0)
+            ShareLink(item: address.link) {
+                Image(systemName: "square.and.arrow.up")
+                    .font(.body.weight(.medium))
+                    .frame(width: 30, height: 30)
+            }
+            .buttonStyle(.glass)
+            .buttonBorderShape(.circle)
+            .accessibilityLabel(Text("Share link"))
         }
         .padding(14)
         .card()
@@ -222,15 +230,19 @@ struct BrowserAccessSheet: View {
             .font(.footnote)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.center)
-            Button(role: .destructive) { viewModel.stopSharing() } label: {
-                Text("Stop sharing")
-                    .font(.headline)
-                    .foregroundStyle(.red)
-                    .frame(maxWidth: .infinity)
+            // Until someone joins there is nothing to stop: the page closes by
+            // itself, or stays because the switch above says so.
+            if !viewModel.visitors.isEmpty {
+                Button(role: .destructive) { viewModel.stopSharing() } label: {
+                    Text("Stop sharing")
+                        .font(.headline)
+                        .foregroundStyle(.red)
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.capsule)
+                .controlSize(.extraLarge)
             }
-            .buttonStyle(.glass)
-            .buttonBorderShape(.capsule)
-            .controlSize(.extraLarge)
         }
     }
 
