@@ -1,4 +1,5 @@
 import Foundation
+import ShareHandoff
 import UniformTypeIdentifiers
 
 /// Copies what another app shared (photos, videos, files, links, text) into a

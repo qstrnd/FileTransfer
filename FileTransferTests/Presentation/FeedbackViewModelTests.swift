@@ -1,6 +1,8 @@
+@testable import FeedbackFeature
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 @MainActor
 private final class SpyFeedbackGate: FeedbackGate {

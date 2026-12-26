@@ -1,6 +1,8 @@
+@testable import CoreRating
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 @MainActor
 private final class MemoryStore: RatingHistoryStore {
@@ -35,7 +37,7 @@ struct AskForRatingUseCaseTests {
         let useCase = makeUseCase()
         // Quiet, then something opens, then quiet for good.
         var checks = 0
-        useCase.transferSucceeded { checks += 1; return checks != 3 }
+        useCase.succeeded { checks += 1; return checks != 3 }
         await useCase.waiting?.value
         #expect(prompt.askCount == 1)
         #expect(checks == 3 + AskForRatingUseCase.quietChecks)
@@ -44,28 +46,28 @@ struct AskForRatingUseCaseTests {
 
     @Test func givesUpWhenTheScreenStaysBusyAndTriesAfterTheNextSuccess() async {
         let useCase = makeUseCase()
-        useCase.transferSucceeded { false }
+        useCase.succeeded { false }
         await useCase.waiting?.value
         #expect(prompt.askCount == 0)
         #expect(store.history?.lastRequest == nil)
 
-        useCase.transferSucceeded { true }
+        useCase.succeeded { true }
         await useCase.waiting?.value
         #expect(prompt.askCount == 1)
     }
 
     @Test func aFailureWhileWaitingStopsIt() async {
         let useCase = makeUseCase()
-        useCase.transferSucceeded { true }
+        useCase.succeeded { true }
         let waiting = useCase.waiting
-        useCase.transferFailed()
+        useCase.failed()
         await waiting?.value
         #expect(prompt.askCount == 0)
     }
 
     @Test func staysSilentUntilItsTime() {
         let useCase = makeUseCase(successes: 2)
-        useCase.transferSucceeded { true }
+        useCase.succeeded { true }
         #expect(useCase.waiting == nil)
         #expect(store.history?.successes == 3)
     }

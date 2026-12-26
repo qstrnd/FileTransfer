@@ -1,8 +1,13 @@
+@testable import AdsFeature
+@testable import CoreUI
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import SnapshotTesting
 import SwiftUI
 import Testing
+@testable import TransferFeature
 import UIKit
-@testable import FileTransfer
 
 /// The device screen in landscape at the size, safe area and size classes of
 /// the smallest, a regular and the largest iPhone, and a closed iPhone Duo. One

@@ -1,6 +1,7 @@
-import Testing
-import UniformTypeIdentifiers
 @testable import FileTransfer
+import Testing
+@testable import TransferFeature
+import UniformTypeIdentifiers
 
 struct MediaItemLoaderTests {
 

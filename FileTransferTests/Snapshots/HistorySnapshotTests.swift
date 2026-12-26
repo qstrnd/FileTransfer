@@ -1,7 +1,9 @@
+@testable import Domain
+@testable import FileTransfer
 import SnapshotTesting
 import Testing
+@testable import TransferFeature
 import UIKit
-@testable import FileTransfer
 
 /// Every kind of history row, in the real history list. The list is as tall as
 /// its rows, so one picture holds them all.

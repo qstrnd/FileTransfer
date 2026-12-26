@@ -1,6 +1,7 @@
-import Foundation
-import Testing
 @testable import FileTransfer
+import Foundation
+@testable import HowItWorksFeature
+import Testing
 
 struct StoryPlaybackTests {
     private let start = Date(timeIntervalSinceReferenceDate: 0)

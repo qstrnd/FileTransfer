@@ -1,6 +1,7 @@
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 struct DeliveryProgressTests {
     private let start = ContinuousClock.now

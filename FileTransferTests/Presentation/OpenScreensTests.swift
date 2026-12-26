@@ -1,7 +1,9 @@
+@testable import Domain
+@testable import FileTransfer
 import QuickLook
 import Testing
+@testable import TransferFeature
 import UIKit
-@testable import FileTransfer
 
 /// What happens to the screens above the app when something is shared to it,
 /// also from the app itself.
@@ -18,6 +20,9 @@ struct OpenScreensTests {
 
     private func withCurtain(_ body: (TransferCurtainViewController) async throws -> Void) async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        // On a simulator that has just started, the app may not be in front
+        // yet, and UIKit doesn't finish presenting anything until it is.
+        try #require(await poll { scene.activationState == .foregroundActive }, "The test app never came to the front")
         let window = UIWindow(windowScene: scene)
         let curtain = TransferCurtainViewController()
         window.rootViewController = curtain

@@ -1,6 +1,9 @@
-import Foundation
-import Testing
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import ShareHandoff
+import Testing
+@testable import TransferFeature
 
 /// The App Group store and the use case over it, on a temporary folder: what
 /// the app offers, and that the App Group copy is gone after send or discard.

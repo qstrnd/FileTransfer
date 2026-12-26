@@ -5,8 +5,8 @@ name: Tests
 on:
   push:
     branches: [main]
+  # Also for pull requests on top of another branch.
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 concurrency:
@@ -27,6 +27,11 @@ jobs:
         run: |
           sudo xcode-select -s /Applications/Xcode_27.3.app
           xcodebuild -version
+
+      - name: Test the Core packages
+        run: |
+          swift test --package-path Packages/CoreUtilities
+          swift test --package-path Packages/CoreNetworking
 
       - name: Select simulator
         id: simulator

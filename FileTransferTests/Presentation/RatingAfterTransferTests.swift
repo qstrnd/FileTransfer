@@ -1,6 +1,10 @@
-import Foundation
-import Testing
+@testable import CoreRating
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import Storage
+import Testing
+@testable import TransferFeature
 
 @MainActor
 private final class DueStore: RatingHistoryStore {
@@ -39,6 +43,7 @@ struct RatingAfterTransferTests {
             networkPathMonitor: ScenarioNetworkPathMonitor(),
             connectionHistory: world.connectionHistory,
             historyStore: world.historyStore,
+            attachmentCache: TransferAttachmentCache(),
             haptics: ScenarioHaptics(),
             settingsDefaults: world.settingsDefaults,
             isScreenClear: isScreenClear,

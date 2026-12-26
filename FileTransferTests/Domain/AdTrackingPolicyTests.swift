@@ -1,5 +1,6 @@
-import Testing
+@testable import AdsFeature
 @testable import FileTransfer
+import Testing
 
 struct AdTrackingPolicyTests {
     @Test(arguments: [nil, 0])

@@ -1,7 +1,9 @@
 import AVKit
-import Testing
-import UIKit
+@testable import Domain
 @testable import FileTransfer
+import Testing
+@testable import TransferFeature
+import UIKit
 
 /// One test, since the audio session is shared by the whole app.
 @MainActor

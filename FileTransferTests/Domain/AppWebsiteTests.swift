@@ -1,6 +1,7 @@
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 /// The folders are fixed by the web site (qstrnd.github.io): a wrong one would
 /// open a missing page.

@@ -97,13 +97,14 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 ### Built but switched off
 
-This is in the code but disabled in `Core/Domain/TransferFeatureFlags.swift`:
+This is in the code but disabled in `Packages/FileTransferKit/Sources/Domain/TransferFeatureFlags.swift`:
 
 - **Contact sharing**: suspended and no longer supported.
 
 ## Development
 
 - Requires Xcode 27 and iOS 26 or later. Open `FileTransfer.xcodeproj` and run the `FileTransfer` scheme.
+- The code is split into Swift packages: reusable Core modules, the domain, services and one module per feature. [docs/modules.md](docs/modules.md) has the map.
 - Architecture rules (MVVM with ports and adapters, layer boundaries, colors, concurrency) are in [AGENTS.md](AGENTS.md). Read them before changing code.
 - CI runs the unit tests on every pull request and push to `main`, with Xcode 27.3, and must pass before merging. `scripts/test.sh` runs the same tests locally when that's quicker.
 - **Snapshot tests**: `scripts/snapshots.sh` compares every screen state with reference images, on two dedicated iOS 27.3 simulators the script creates:

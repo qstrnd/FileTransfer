@@ -1,6 +1,7 @@
+@testable import AdsFeature
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 struct AdRefreshPolicyTests {
     private let now = Date(timeIntervalSince1970: 1_000_000)

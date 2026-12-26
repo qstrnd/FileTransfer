@@ -1,6 +1,6 @@
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 /// Guards the compiled String Catalog: every shipped language is bundled, and
 /// plural rules resolve per language (Russian one/few/many, no plurals in CJK).

@@ -1,6 +1,9 @@
-import Testing
-import Foundation
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import Storage
+import Testing
+@testable import TransferFeature
 
 @MainActor
 struct QuickResendUseCaseTests {

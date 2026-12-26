@@ -1,4 +1,5 @@
 import ActivityKit
+import LiveActivity
 import SwiftUI
 import WidgetKit
 

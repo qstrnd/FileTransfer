@@ -1,6 +1,11 @@
-import Foundation
-import Testing
+@testable import CoreUtilities
+@testable import DataExchange
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import Storage
+import Testing
+@testable import TransferFeature
 
 // MARK: - Fakes
 

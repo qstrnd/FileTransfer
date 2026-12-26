@@ -1,7 +1,9 @@
+@testable import CoreUtilities
 import CryptoKit
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 struct TransferRetryPolicyTests {
 

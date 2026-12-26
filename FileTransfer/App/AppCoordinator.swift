@@ -1,7 +1,18 @@
+import AdsFeature
+import CoreRating
+import CoreSystem
+import CoreSystemInterfaces
+import DataExchange
+import Domain
+import FeedbackFeature
 import Foundation
+import HowItWorksFeature
 import Observation
+import ShareHandoff
+import Storage
 import SwiftData
 import SwiftUI
+import TransferFeature
 
 @MainActor
 @Observable
@@ -68,7 +79,7 @@ final class AppCoordinator {
         historyStore: TransferHistoryStore? = nil,
         adBanner: AdBannerViewModel? = nil,
         trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
-        localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker() },
+        localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker(serviceType: HTTPFileTransferServer.bonjourServiceType) },
         // TODO: Pass a service that posts to the feedback API once there is one.
         // Until then "Send Feedback" opens the app's web page instead of the form.
         feedbackGate: (any FeedbackGate)? = nil,
@@ -89,7 +100,7 @@ final class AppCoordinator {
         } else {
             let server = BrowserAccessServer(history: { history.records }, thumbnails: HistoryThumbnailService())
             browserAccess = server
-            self.service = BrowserAwareNearbyService(nearby: HybridNearbyService(), browser: server)
+            self.service = BrowserAwareNearbyService(nearby: HybridNearbyService(unfinishedSends: UnfinishedSendStore()), browser: server)
         }
         let live = Self.makeAds()
         self.adBanner = adBanner ?? live.banner
@@ -283,11 +294,15 @@ final class AppCoordinator {
             name: name,
             deviceID: identityStore.deviceID,
             service: service,
+            localNetworkAccessGate: localNetworkGate(),
+            networkPathMonitor: SystemNetworkPathMonitor(),
             connectionHistory: connectionHistory,
             historyStore: historyStore,
             attachmentCache: attachmentCache,
+            haptics: HapticFeedbackService.shared,
             shareInbox: shareInbox,
             browserAccessGate: browserAccess,
+            linkHandler: SystemLinkHandler(),
             isScreenClear: { [weak self] in self?.visibleSearch != nil && OpenScreens.areNone },
             rating: AskForRatingUseCase(
                 store: UserDefaultsRatingHistoryStore(), prompt: AppStoreRatingPrompt(), version: Self.version

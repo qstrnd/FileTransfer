@@ -1,7 +1,12 @@
-import Testing
-import Foundation
-import SwiftUI
+@testable import CoreSystemInterfaces
+@testable import CoreUI
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import Storage
+import SwiftUI
+import Testing
+@testable import TransferFeature
 
 // MARK: - Spies
 
@@ -86,7 +91,7 @@ struct QuickResendAndLinkTests {
             localNetworkAccessGate: AlwaysConfirmedLocalNetwork(),
             networkPathMonitor: IdlePathMonitor(),
             connectionHistory: history,
-            historyStore: .preview,
+            historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(),
             toastCenter: toasts,
             haptics: SilentHaptics(),
             settingsDefaults: UserDefaults(suiteName: "QuickResendAndLinkTests.\(UUID().uuidString)")!,

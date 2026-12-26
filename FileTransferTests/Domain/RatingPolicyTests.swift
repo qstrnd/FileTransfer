@@ -1,6 +1,7 @@
+@testable import CoreRating
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 struct RatingPolicyTests {
     private let calendar: Calendar = {

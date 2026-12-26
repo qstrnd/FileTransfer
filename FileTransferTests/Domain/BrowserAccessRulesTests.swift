@@ -1,76 +1,12 @@
+@testable import CoreNetworking
+@testable import CoreUtilities
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
 
 @MainActor
 struct BrowserAccessRulesTests {
-
-    // MARK: - Pairing code
-
-    @Test func fiveWrongCodesChangeTheCodeAndLockEveryoneOut() {
-        var code = PairingCode()
-        let first = code.value
-        let wrong = first == "0000" ? "1111" : "0000"
-        let now = Date(timeIntervalSince1970: 1_000)
-        for _ in 1..<PairingCode.attemptsBeforeLock { #expect(code.check(wrong, now: now) == .wrong) }
-        #expect(code.check(wrong, now: now) == .locked(seconds: 30))
-        // Even the right code waits, or guessing on would tell when it's hit.
-        #expect(code.check(code.value, now: now.addingTimeInterval(10)) == .locked(seconds: 20))
-        #expect(code.check(code.value, now: now.addingTimeInterval(31)) == .accepted)
-    }
-
-    @Test func locksGetLongerUpToALimit() {
-        var code = PairingCode()
-        var now = Date(timeIntervalSince1970: 1_000)
-        var waits: [Int] = []
-        for _ in 0..<7 {
-            for _ in 0..<PairingCode.attemptsBeforeLock {
-                if case .locked(let seconds) = code.check("no", now: now) { waits.append(seconds) }
-            }
-            now.addTimeInterval(PairingCode.longestLock + 1)
-        }
-        #expect(waits == [30, 60, 120, 240, 480, 600, 600])
-    }
-
-    @Test func tokensMatchOnlyWhenEqual() {
-        let token = AccessToken.make(length: 16)
-        #expect(token.count == 16)
-        #expect(AccessToken.matches(token, token))
-        #expect(!AccessToken.matches(token, AccessToken.make(length: 16)))
-        #expect(!AccessToken.matches(String(token.dropLast()), token))
-        #expect(!AccessToken.matches("", ""))
-    }
-
-    // MARK: - Address
-
-    @Test func prefersWifiThenHotspotAndNeverCellularOrVPN() {
-        let cellular = LocalAddress(interface: "pdp_ip0", host: "10.1.1.1")
-        let vpn = LocalAddress(interface: "utun3", host: "10.8.0.2")
-        let hotspot = LocalAddress(interface: "bridge100", host: "172.20.10.1")
-        let wifi = LocalAddress(interface: "en0", host: "192.168.1.24")
-        let unassigned = LocalAddress(interface: "en0", host: "169.254.3.4")
-        #expect(LocalAddress.reachable(from: [cellular, vpn, hotspot, wifi]) == wifi)
-        #expect(LocalAddress.reachable(from: [cellular, vpn, hotspot, unassigned]) == hotspot)
-        #expect(LocalAddress.reachable(from: [cellular, vpn, unassigned]) == nil)
-    }
-
-    // MARK: - Range
-
-    @Test(arguments: [
-        (nil, ByteRange.Answer.whole),
-        ("bytes=0-99", .part(0..<100)),
-        ("bytes=900-", .part(900..<1_000)),
-        ("bytes=-50", .part(950..<1_000)),
-        ("bytes=900-5000", .part(900..<1_000)),
-        ("bytes=1000-", .unsatisfiable),
-        ("bytes=5-2", .whole),
-        ("bytes=0-1,5-6", .whole),
-        ("bytes=x-", .whole),
-        ("bytes=0-9223372036854775807", .part(0..<1_000)),
-    ] as [(String?, ByteRange.Answer)])
-    func range(_ header: String?, _ expected: ByteRange.Answer) {
-        #expect(ByteRange.parse(header, size: 1_000) == expected)
-    }
 
     // MARK: - Browser names
 

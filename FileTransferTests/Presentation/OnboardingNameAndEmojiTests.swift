@@ -1,6 +1,8 @@
-import Testing
 import CoreGraphics
+@testable import CoreUI
 @testable import FileTransfer
+@testable import OnboardingFeature
+import Testing
 
 struct OnboardingNameCapitalizationTests {
 

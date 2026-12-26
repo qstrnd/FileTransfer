@@ -1,6 +1,9 @@
-import Foundation
-import Testing
+@testable import CoreUtilities
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import ShareHandoff
+import Testing
 
 struct TransferHTTPHeadersTests {
 

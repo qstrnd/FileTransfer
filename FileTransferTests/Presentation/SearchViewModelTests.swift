@@ -1,7 +1,13 @@
-import Testing
-import Foundation
-import SwiftUI
+@testable import CoreSystemInterfaces
+@testable import CoreUI
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import ShareHandoff
+@testable import Storage
+import SwiftUI
+import Testing
+@testable import TransferFeature
 
 // MARK: - Spy
 
@@ -114,7 +120,7 @@ struct SearchViewModelTests {
             localNetworkAccessGate: SpyLocalNetworkAccessGate(),
             networkPathMonitor: SpyNetworkPathMonitor(),
             connectionHistory: history,
-            historyStore: .preview,
+            historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(),
             haptics: SpyHapticsGate(),
             settingsDefaults: isolatedDefaults(),
             onBack: {}
@@ -134,7 +140,7 @@ struct SearchViewModelTests {
             localNetworkAccessGate: SpyLocalNetworkAccessGate(),
             networkPathMonitor: SpyNetworkPathMonitor(),
             connectionHistory: history,
-            historyStore: .preview,
+            historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(),
             toastCenter: toastCenter,
             haptics: SpyHapticsGate(),
             settingsDefaults: isolatedDefaults(),
@@ -331,7 +337,7 @@ struct SearchViewModelTests {
             localNetworkAccessGate: SpyLocalNetworkAccessGate(),
             networkPathMonitor: SpyNetworkPathMonitor(),
             connectionHistory: InMemoryConnectionHistoryStore(),
-            historyStore: .preview,
+            historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(),
             haptics: SpyHapticsGate(),
             settingsDefaults: isolatedDefaults(),
             shareInbox: inbox,

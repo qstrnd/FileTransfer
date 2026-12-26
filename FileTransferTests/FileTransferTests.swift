@@ -1,52 +1,53 @@
-import Testing
+@testable import CoreUI
 @testable import FileTransfer
+import Testing
 
 struct OnboardingViewModelTests {
 
     // MARK: - isValidEmoji
 
     @Test func singleEmoji_isValid() {
-        #expect(OnboardingViewModel.isValidEmoji("🐟"))
-        #expect(OnboardingViewModel.isValidEmoji("🦁"))
-        #expect(OnboardingViewModel.isValidEmoji("🌟"))
-        #expect(OnboardingViewModel.isValidEmoji("💻"))
-        #expect(OnboardingViewModel.isValidEmoji("📱"))
+        #expect("🐟".isSingleEmoji)
+        #expect("🦁".isSingleEmoji)
+        #expect("🌟".isSingleEmoji)
+        #expect("💻".isSingleEmoji)
+        #expect("📱".isSingleEmoji)
     }
 
     @Test func zwjSequence_isValid() {
-        #expect(OnboardingViewModel.isValidEmoji("👨‍👩‍👧‍👦")) // family ZWJ
-        #expect(OnboardingViewModel.isValidEmoji("👩‍💻"))       // woman technologist
+        #expect("👨‍👩‍👧‍👦".isSingleEmoji) // family ZWJ
+        #expect("👩‍💻".isSingleEmoji)       // woman technologist
     }
 
     @Test func keycapEmoji_isValid() {
-        #expect(OnboardingViewModel.isValidEmoji("1️⃣"))  // digit + variation + combining
-        #expect(OnboardingViewModel.isValidEmoji("#️⃣"))
+        #expect("1️⃣".isSingleEmoji)  // digit + variation + combining
+        #expect("#️⃣".isSingleEmoji)
     }
 
     @Test func emojiWithVariationSelector_isValid() {
-        #expect(OnboardingViewModel.isValidEmoji("©️")) // copyright + variation selector
-        #expect(OnboardingViewModel.isValidEmoji("☀️"))
+        #expect("©️".isSingleEmoji) // copyright + variation selector
+        #expect("☀️".isSingleEmoji)
     }
 
     @Test func plainText_isInvalid() {
-        #expect(!OnboardingViewModel.isValidEmoji("a"))
-        #expect(!OnboardingViewModel.isValidEmoji("hello"))
-        #expect(!OnboardingViewModel.isValidEmoji("A"))
+        #expect(!"a".isSingleEmoji)
+        #expect(!"hello".isSingleEmoji)
+        #expect(!"A".isSingleEmoji)
     }
 
     @Test func bareDigit_isInvalid() {
         // "1" has isEmoji = true but no presentation and no modifiers → rejected
-        #expect(!OnboardingViewModel.isValidEmoji("1"))
-        #expect(!OnboardingViewModel.isValidEmoji("0"))
-        #expect(!OnboardingViewModel.isValidEmoji("#"))
+        #expect(!"1".isSingleEmoji)
+        #expect(!"0".isSingleEmoji)
+        #expect(!"#".isSingleEmoji)
     }
 
     @Test func emptyString_isInvalid() {
-        #expect(!OnboardingViewModel.isValidEmoji(""))
+        #expect(!"".isSingleEmoji)
     }
 
     @Test func whitespace_isInvalid() {
-        #expect(!OnboardingViewModel.isValidEmoji(" "))
-        #expect(!OnboardingViewModel.isValidEmoji("\n"))
+        #expect(!" ".isSingleEmoji)
+        #expect(!"\n".isSingleEmoji)
     }
 }

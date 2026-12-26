@@ -1,7 +1,9 @@
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
+@testable import TransferFeature
 import UIKit
-@testable import FileTransfer
 
 @MainActor
 struct HistoryCellTests {

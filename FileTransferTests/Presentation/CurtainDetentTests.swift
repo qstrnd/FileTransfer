@@ -1,6 +1,7 @@
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 /// Where the transfer curtain settles when a drag ends. Offsets grow downward:
 /// expanded 0, collapsed (middle) 400, minimized 560.

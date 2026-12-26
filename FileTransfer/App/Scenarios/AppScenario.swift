@@ -1,5 +1,9 @@
 #if DEBUG
+import CoreUtilities
+import Domain
 import Foundation
+import HowItWorksFeature
+import TransferFeature
 
 /// A fixed, scripted state of the app: who this device is, which devices are
 /// nearby and connected, what the history holds, and what happens after
