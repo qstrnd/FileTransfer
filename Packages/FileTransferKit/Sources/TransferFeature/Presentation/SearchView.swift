@@ -114,9 +114,14 @@ public struct SearchView: View {
             } else {
                 portraitLayout(maxSheetWidth: portraitMaxSheetWidth,
                                sideColumnWidth: Self.sideColumnWidth(geo.safeAreaInsets.trailing))
+                    .overlay(alignment: .top) {
+                        // In the free strip above the hero, between the corners' buttons.
+                        sendsCapsule(maxWidth: geo.size.width - 2 * 72)
+                    }
             }
         }
-        .background(ToastHost())
+        .background(ToastHost(topInset: viewModel.sendStatuses.isEmpty ? 0 : SendsCapsule.height + 6))
+        .onChange(of: viewModel.sends.all.isEmpty) { viewModel.closeSendsWhenEmpty() }
         .background(PinnedWindow(
             content: InvitationAlert(
                 peer: viewModel.pendingInvitationFrom,
@@ -181,37 +186,6 @@ public struct SearchView: View {
             isVisible: viewModel.receivedFiles != nil,
             isInteractive: true,
             hideDelay: 0.2
-        ))
-        .background(PinnedWindow(
-            content: SendingTransferAlert(
-                transfer: viewModel.outgoingMediaTransfer?.sendingStatus(canRetry: viewModel.canRetryMediaTransfer),
-                onCancel: { viewModel.cancelMediaTransfer() },
-                onRetry: { viewModel.retryMediaTransfer() },
-                onClose: { viewModel.dismissMediaTransfer() }
-            ),
-            isVisible: viewModel.outgoingMediaTransfer != nil,
-            isInteractive: viewModel.outgoingMediaTransfer != nil,
-            hideDelay: 0.45
-        ))
-        .background(PinnedWindow(
-            content: SendingTransferAlert(
-                transfer: viewModel.outgoingFileTransfer?.sendingStatus(canRetry: viewModel.canRetryFileTransfer),
-                onCancel: { viewModel.cancelFileTransfer() },
-                onRetry: { viewModel.retryFileTransfer() },
-                onClose: { viewModel.dismissFileTransfer() }
-            ),
-            isVisible: viewModel.outgoingFileTransfer != nil,
-            isInteractive: viewModel.outgoingFileTransfer != nil,
-            hideDelay: 0.45
-        ))
-        .background(PinnedWindow(
-            content: SendingTransferAlert(
-                transfer: viewModel.outgoingContactTransfer?.sendingStatus,
-                onCancel: { viewModel.abortContactTransfer() }
-            ),
-            isVisible: viewModel.outgoingContactTransfer != nil,
-            isInteractive: viewModel.outgoingContactTransfer != nil,
-            hideDelay: 0.45
         ))
         .background(PinnedWindow(
             content: PasteboardShareAlert(
@@ -427,6 +401,19 @@ public struct SearchView: View {
         }
     }
 
+    // MARK: - Sends
+
+    private func sendsCapsule(maxWidth: CGFloat, opensUpwards: Bool = false, isCompact: Bool = false) -> some View {
+        @Bindable var viewModel = viewModel
+        return SendsCapsule(
+            sends: viewModel.sendStatuses, isExpanded: $viewModel.showsSends, opensUpwards: opensUpwards,
+            isCompact: isCompact, maxWidth: maxWidth,
+            onCancel: { viewModel.cancelSend($0) }, onRetry: { viewModel.retrySend($0) }, onClose: { viewModel.closeSend($0) }
+        )
+        .padding(.horizontal, 12)
+        .padding(.vertical, isCompact ? 0 : 6)
+    }
+
     // MARK: - Layouts
 
     /// Shown in place of the peer grid while no peers are discovered: the
@@ -543,14 +530,17 @@ public struct SearchView: View {
         .overlay(alignment: .topLeading) {
             Group {
                 if style == .phone {
-                    HStack(spacing: Self.barButtonSpacing) {
-                        if let browserAccess = viewModel.browserAccess {
-                            BrowserAccessButton(viewModel: browserAccess, size: Self.barButtonSize)
+                    // The open list of sends takes the whole bar.
+                    if !viewModel.showsSends || viewModel.sendStatuses.isEmpty {
+                        HStack(spacing: Self.barButtonSpacing) {
+                            if let browserAccess = viewModel.browserAccess {
+                                BrowserAccessButton(viewModel: browserAccess, size: Self.barButtonSize)
+                            }
+                            menuButton(insetFromCorner: false)
                         }
-                        menuButton(insetFromCorner: false)
+                        .padding(.top, LandscapeStyle.phoneTopMargin)
+                        .padding(.trailing, 14)
                     }
-                    .padding(.top, LandscapeStyle.phoneTopMargin)
-                    .padding(.trailing, 14)
                 } else if !menuInSideColumn {
                     menuButton
                 }
@@ -574,6 +564,9 @@ public struct SearchView: View {
         // The home indicator's inset is already a margin, so none is added to it.
         let bottomMargin = max(12, safeAreaBottom)
         let showsAd = adBanner?.showsBanner == true
+        // Above the hero where there's room, on a phone in the bar, otherwise
+        // below the peers.
+        let sendsHeight = style != .heroOverCurtain || viewModel.sendStatuses.isEmpty ? 0 : SendsCapsule.height + 12
         return VStack(spacing: 0) {
             switch style {
             case .wide:
@@ -593,7 +586,7 @@ public struct SearchView: View {
                 } else {
                     FittedPeerGrid(
                         viewModel: viewModel,
-                        bottomInset: bottomMargin + (showsAd ? AdBannerView.height + 12 : 0),
+                        bottomInset: bottomMargin + (showsAd ? AdBannerView.height + 12 : 0) + sendsHeight,
                         topInset: menuAbovePeers ? 56 : 8
                     )
                     .transition(.opacity)
@@ -603,11 +596,25 @@ public struct SearchView: View {
             .animation(.easeInOut(duration: 0.35), value: viewModel.discoveredPeers.isEmpty)
         }
         .overlay(alignment: .bottom) {
-            if let adBanner {
-                AdBannerView(viewModel: adBanner, card: adCard)
-                    .frame(maxWidth: 520)
-                    .padding(.horizontal, adMargin)
-                    .padding(.bottom, bottomMargin)
+            VStack(spacing: 6) {
+                if style == .heroOverCurtain { sendsCapsule(maxWidth: .infinity, opensUpwards: true) }
+                if let adBanner {
+                    AdBannerView(viewModel: adBanner, card: adCard)
+                        .frame(maxWidth: 520)
+                        .padding(.horizontal, adMargin)
+                }
+            }
+            .padding(.bottom, bottomMargin)
+        }
+        .overlay(alignment: .top) {
+            if style == .wide { sendsCapsule(maxWidth: 360) }
+        }
+        .overlay(alignment: .topLeading) {
+            if style == .phone {
+                sendsCapsule(maxWidth: .infinity, isCompact: true)
+                    // In place of the name; open, over the whole bar.
+                    .padding(.leading, viewModel.showsSends ? 0 : 52)
+                    .padding(.top, LandscapeStyle.phoneTopMargin)
             }
         }
         .ignoresSafeArea(.container, edges: .bottom)
@@ -624,6 +631,7 @@ public struct SearchView: View {
                 Text(viewModel.name).font(.caption2).lineLimit(2)
             }
             .foregroundStyle(.secondary)
+            .opacity(viewModel.sendStatuses.isEmpty ? 1 : 0)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.leading, 16)

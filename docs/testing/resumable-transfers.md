@@ -10,7 +10,7 @@ Use a video of 1 GB or more, so there's time to interrupt it.
 |---|---|---|
 | 1 | Send the video. Turn off Wi-Fi and Bluetooth on the receiver at about a third, and on again after 20 seconds. | The sender says "Paused", then goes on from a third. The video arrives and plays. |
 | 2 | Swipe the receiving app away midway, then open it and connect. | As above. |
-| 3 | Swipe the sending app away midway, then open it and connect. | The sending alert comes back by itself, about where it was. |
+| 3 | Swipe the sending app away midway, then open it and connect. | The sending capsule comes back by itself, about where it was. |
 | 4 | Lock the sender midway for 5 minutes. | iOS shows its progress on the Lock Screen and the transfer goes on. If iOS stops it, it continues on unlocking. |
 | 5 | Lock the receiver midway for 5 minutes. | As above. |
 | 6 | Leave both apps open and don't touch them. | Neither screen turns off before the transfer is done. |

@@ -116,7 +116,16 @@ final class ScenarioWorld {
                 let items = ScenarioFiles.photos(count, in: folder).map {
                     MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: $0.deletingPathExtension().lastPathComponent)
                 }
+                let count = historyStore.records.count
                 viewModel.sendMedia(items)
+                await waitUntil { historyStore.records.count > count }
+            case .sendFile(let name, let to):
+                let url = ScenarioFiles.folder("outgoing").appending(path: name)
+                try? Data(name.utf8).write(to: url)
+                // The next send's row must come after this one's.
+                let count = historyStore.records.count
+                viewModel.sendFiles([url], to: peers[to])
+                await waitUntil { historyStore.records.count > count }
             case .turnHistoryOff:
                 viewModel.settings.historyRetention = .disabled
             case .quickResend:

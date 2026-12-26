@@ -77,7 +77,11 @@ final class ScenarioNearbyService: NearbySessionService {
         _ files: [FileToSend], to peer: Peer,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress] {
-        files.map { _ in stalledProgress() }
+        // The last of several sends failed.
+        if scenario.id == .sendingSeveral, peer == scenario.peers[1] {
+            files.forEach { _ in onItemCompleted(.failure(.peerUnreachable)) }
+        }
+        return files.map { _ in stalledProgress() }
     }
 
     private func stalledProgress() -> Progress {

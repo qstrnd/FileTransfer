@@ -1,41 +1,23 @@
-import CoreSystemInterfaces
 import Domain
 import Foundation
-import Observation
 import OSLog
 
 private let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "SendMedia")
 
 /// Sends photos and videos: flattens MediaItems (including Live Photo pairs)
 /// into a file list, sends it to every connected peer, and caches attachment
-/// copies for history. Progress, Cancel and Retry are `OutgoingBatchSender`'s.
-@Observable
+/// copies for history. Progress, Cancel and Retry are `OutgoingSends`'.
 @MainActor
 final class SendMediaUseCase {
 
-    var outgoingTransfer: OutgoingBatchTransfer? { sender.transfer }
-    var retryablePeerIDs: Set<Peer.ID> { sender.retryablePeerIDs }
-    /// See `OutgoingBatchSender.onEnd`.
-    var onEnd: (Bool) -> Void {
-        get { sender.onEnd }
-        set { sender.onEnd = newValue }
-    }
-
     private let session: any NearbySessionService
     private let attachmentCache: any AttachmentCacheGate
-    private let sender: OutgoingBatchSender
+    private let sends: OutgoingSends
 
-    init(
-        session: any NearbySessionService,
-        history: any TransferHistoryGate,
-        attachmentCache: any AttachmentCacheGate,
-        haptics: any HapticsGate
-    ) {
+    init(session: any NearbySessionService, sends: OutgoingSends, attachmentCache: any AttachmentCacheGate) {
         self.session = session
+        self.sends = sends
         self.attachmentCache = attachmentCache
-        self.sender = OutgoingBatchSender(
-            history: history, attachmentCache: attachmentCache, haptics: haptics, log: log
-        )
     }
 
     // MARK: - Intents
@@ -76,10 +58,12 @@ final class SendMediaUseCase {
         }
         let recordID = UUID()
 
-        sender.start(
+        sends.start(
+            detail,
             to: peers,
             itemsPerPeer: files.count,
             recordID: recordID,
+            log: log,
             makeRecord: { [attachmentCache] in
                 let cachedURLs = await attachmentCache.cache(srcURLs, names: names, forRecord: recordID)
                 return TransferRecord(
@@ -97,8 +81,4 @@ final class SendMediaUseCase {
             }
         )
     }
-
-    func cancel() { sender.cancel() }
-    func retry(connected: [Peer]) { sender.retry(connected: connected) }
-    func dismiss() { sender.dismiss() }
 }

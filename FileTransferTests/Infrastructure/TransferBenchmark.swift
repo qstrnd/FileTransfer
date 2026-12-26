@@ -101,6 +101,8 @@ struct TransferBenchmark {
         /// Everything over the connection between the two, as when they share no
         /// network.
         var isDirect = false
+        /// A small file is sent a second later. How long does it take?
+        var isJoined = false
         var testDescription: String { name }
     }
     nonisolated static let loads = all.filter { load in
@@ -114,6 +116,7 @@ struct TransferBenchmark {
         Load(name: "1000 files of 50 KB, Wi-Fi", files: 1000, bytes: 50 << 10, wifi: true),
         Load(name: "300 photos of 3 MB, no Wi-Fi in common", files: 300, bytes: 3 << 20, wifi: false, isDirect: true),
         Load(name: "1 film of 1 GB, no Wi-Fi in common", files: 1, bytes: 1 << 30, wifi: false, isDirect: true),
+        Load(name: "300 photos, joined by a small file, Wi-Fi", files: 300, bytes: 3 << 20, wifi: true, isJoined: true),
     ]
 
     @Test(arguments: loads) func measure(_ load: Load) async throws {
@@ -144,14 +147,25 @@ struct TransferBenchmark {
         let start = ContinuousClock.now
         var done = 0
         _ = fox.service.sendFiles(files, to: owl.peer) { _ in done += 1 }
-        await wait { done == load.files && owl.received.count == load.files }
+        if load.isJoined {
+            try await Task.sleep(for: .seconds(1))
+            let url = URL.temporaryDirectory.appending(path: "bench_\(UUID().uuidString).bin")
+            try Self.random(50 << 10).write(to: url)
+            defer { try? FileManager.default.removeItem(at: url) }
+            let start = ContinuousClock.now
+            var isThere = false
+            _ = fox.service.sendFiles([FileToSend(url: url, name: "small", index: 0, total: 1)], to: owl.peer) { _ in isThere = true }
+            await wait { isThere }
+            print(String(format: "BENCH the small file took %.2f s", (.now - start) / .seconds(1)))
+        }
+        await wait { done == load.files && owl.received.count >= load.files }
         let time = ContinuousClock.now - start
         stall.stop()
         let megabytes = Double(load.files * load.bytes) / 1e6
         print(String(format: "BENCH %@ | %.2f s | %.0f MB/s | first byte %.0f ms | main thread busy up to %.0f ms",
                      load.name, time / .seconds(1), megabytes / (time / .seconds(1)),
                      ((owl.firstByte ?? start) - start) / .milliseconds(1), stall.longest / .milliseconds(1)))
-        #expect(owl.received.count == load.files)
+        #expect(owl.received.count >= load.files)
     }
 
     private static func random(_ count: Int) -> Data {

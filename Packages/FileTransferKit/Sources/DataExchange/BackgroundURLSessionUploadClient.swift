@@ -46,8 +46,8 @@ public final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         config.isDiscretionary = false
         config.sessionSendsLaunchEvents = TransferFeatureFlags.backgroundTransferAndLiveActivity
         config.allowsCellularAccess = false
-        // Measured: fewer leave pauses between small files, more slow each other down.
-        config.httpMaximumConnectionsPerHost = 6
+        // `UploadTurns` decides how many of them are used.
+        config.httpMaximumConnectionsPerHost = 2 * UploadTurns.atOnce
         // LAN peers should fail fast so the retry policy governs recovery,
         // not the session's own connectivity waiting.
         config.waitsForConnectivity = false

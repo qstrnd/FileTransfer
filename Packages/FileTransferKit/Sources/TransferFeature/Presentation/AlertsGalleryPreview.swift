@@ -205,26 +205,4 @@ Let me know what works and I'll send a calendar invite.
         InvitationAlert(peer: Peer(displayName: "🦙 Happy Llama"), onAccept: {}, onDecline: {})
     }
 }
-
-// MARK: - Sending (in progress / complete)
-
-#Preview("Alert — sending (in progress)") {
-    ZStack {
-        Color(.systemGroupedBackground).ignoresSafeArea()
-        SendingTransferAlert(
-            transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: false, progress: 0.42),
-            onCancel: {}
-        )
-    }
-}
-
-#Preview("Alert — sending (complete)") {
-    ZStack {
-        Color(.systemGroupedBackground).ignoresSafeArea()
-        SendingTransferAlert(
-            transfer: SendingTransferStatus(id: UUID(), totalItems: 5, peerCount: 2, isComplete: true, progress: 1),
-            onCancel: {}
-        )
-    }
-}
 #endif

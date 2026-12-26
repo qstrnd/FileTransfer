@@ -1,7 +1,7 @@
 import Domain
 import Foundation
 
-/// What the sending alert shows for one attempt at sending a batch of photos
+/// What the screen shows for one attempt at sending a batch of photos
 /// or files to one or more devices.
 nonisolated struct OutgoingBatchTransfer: Identifiable {
     let id = UUID()
@@ -11,6 +11,8 @@ nonisolated struct OutgoingBatchTransfer: Identifiable {
     private(set) var completions: Int = 0
     private(set) var failures: Int = 0
     var progress: Double = 0
+    /// Of all items for all devices; 0 while unknown.
+    var totalBytes: Double = 0
     /// Nothing moves until a device is back.
     var isPaused = false
     /// A device had no room for an item.
