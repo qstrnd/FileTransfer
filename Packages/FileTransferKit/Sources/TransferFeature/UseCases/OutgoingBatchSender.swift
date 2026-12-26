@@ -8,21 +8,26 @@ import OSLog
 /// several devices, follow it until every item has an outcome, and let the
 /// user cancel it or retry the devices it failed for.
 ///
-/// - Success: the alert shows "Sent!" briefly and closes on its own.
-/// - Failure: the alert stays until the user taps Retry or Close. Retry sends
+/// - Success: it shows "Sent!" briefly and closes on its own.
+/// - Failure: it stays until the user taps Retry or Close. Retry sends
 ///   the whole batch again to the devices that didn't get all of it, since
 ///   receivers drop a batch that arrives incomplete.
 /// - Cancel: stops every item still in flight. The history record goes too,
 ///   unless some device had already received the whole batch.
 @Observable
 @MainActor
-final class OutgoingBatchSender {
+final class OutgoingBatchSender: Identifiable {
     typealias ItemCompletion = @MainActor (Result<Void, TransferSendError>) -> Void
     /// Sends the batch to one device and returns the progress of each item it
     /// started. An empty array means nothing could be sent to that device.
     typealias Send = @MainActor (Peer, @escaping ItemCompletion) -> [Progress]
 
-    /// The attempt the sending alert shows; nil when there's no alert.
+    let id = UUID()
+    /// What is sent, as the history names it.
+    let title: String?
+    /// The devices of the current attempt.
+    private(set) var recipients: [Peer] = []
+    /// The attempt on screen; nil when there's nothing to show.
     private(set) var transfer: OutgoingBatchTransfer?
     /// Devices a Retry would send to: the batch failed for them and they
     /// haven't received it in an earlier attempt.
@@ -30,6 +35,8 @@ final class OutgoingBatchSender {
     /// Called when an attempt ends: true when every device got everything,
     /// false when something failed or the user cancelled.
     @ObservationIgnored var onEnd: (Bool) -> Void = { _ in }
+    /// Called when there's nothing more to show: sent, cancelled or closed.
+    @ObservationIgnored var onClose: () -> Void = {}
 
     private let history: any TransferHistoryGate
     private let attachmentCache: any AttachmentCacheGate
@@ -48,11 +55,13 @@ final class OutgoingBatchSender {
     private var recordDiscarded = false
 
     init(
+        title: String? = nil,
         history: any TransferHistoryGate,
         attachmentCache: any AttachmentCacheGate,
         haptics: any HapticsGate,
         log: Logger
     ) {
+        self.title = title
         self.history = history
         self.attachmentCache = attachmentCache
         self.haptics = haptics
@@ -79,9 +88,10 @@ final class OutgoingBatchSender {
         self.recordID = recordID
         recordAdded = false
         recordDiscarded = false
-        recordTask = Task { [weak self] in
+        // Holds on to self: copying large attachments can outlast the send.
+        recordTask = Task {
             let record = await makeRecord()
-            guard let self, self.recordID == recordID else { return }
+            guard self.recordID == recordID else { return }
             if recordDiscarded {
                 attachmentCache.delete(recordID: recordID)
             } else {
@@ -103,12 +113,13 @@ final class OutgoingBatchSender {
         guard !started.isEmpty else { return }
         ledger = OutgoingBatchLedger(itemsPerPeer: started.count)
         _ = ledger.begin([peer.id])
+        recipients = [peer]
         transfer = OutgoingBatchTransfer(totalItems: started.count, peerCount: 1)
         progresses = started
         startPolling()
     }
 
-    /// Stops every item still in flight and closes the alert.
+    /// Stops every item still in flight and closes.
     func cancel() {
         guard let transfer else { return }
         if !transfer.isComplete { onEnd(false) }
@@ -128,7 +139,7 @@ final class OutgoingBatchSender {
         run(peers)
     }
 
-    /// Closes a finished alert (the failure state's Close).
+    /// Closes a failed send (its Close button).
     func dismiss() {
         finish(discardingUndelivered: false)
     }
@@ -140,6 +151,7 @@ final class OutgoingBatchSender {
         dismissTask?.cancel()
         let attempt = ledger.begin(peers.map(\.id))
         retryablePeerIDs = []
+        recipients = peers
         transfer = OutgoingBatchTransfer(totalItems: ledger.itemsPerPeer, peerCount: peers.count)
         progresses = []
         startPolling()
@@ -192,6 +204,7 @@ final class OutgoingBatchSender {
         pollingTask = nil
         dismissTask?.cancel()
         dismissTask = nil
+        let wasShown = transfer != nil
         transfer = nil
         progresses = []
         retryablePeerIDs = []
@@ -199,6 +212,7 @@ final class OutgoingBatchSender {
         if discardingUndelivered, ledger.delivered.isEmpty, let recordID {
             discardRecord(recordID)
         }
+        if wasShown { onClose() }
     }
 
     /// Removes the batch's history record, now or once it has been built.
@@ -219,6 +233,7 @@ final class OutgoingBatchSender {
                 let total = progresses.reduce(0.0) { $0 + Double($1.totalUnitCount) }
                 let completed = progresses.reduce(0.0) { $0 + Double($1.completedUnitCount) }
                 if total > 0 { transfer?.progress = completed / total }
+                if transfer?.totalBytes != total { transfer?.totalBytes = total }
                 let open = progresses.filter { !$0.isFinished && !$0.isCancelled }
                 let isPaused = !open.isEmpty && open.allSatisfy(\.isPaused)
                 if transfer?.isPaused != isPaused { transfer?.isPaused = isPaused }

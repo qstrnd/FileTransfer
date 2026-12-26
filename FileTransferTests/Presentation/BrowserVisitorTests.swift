@@ -144,7 +144,7 @@ struct BrowserVisitorTests {
         viewModel.sendMedia([MediaItem(fileURL: still, livePhotoVideoURL: video, fileName: "IMG_1")])
         #expect(gate.shared.first?.files == [BrowserUploadedFile(url: still, name: "IMG_1.heic")])
         #expect(gate.shared.first?.asPhotos == true)
-        viewModel.cancelMediaTransfer()
+        viewModel.sends.all.forEach { $0.cancel() }
     }
 
     @Test func whatVisitorsSendShowsLikeAnythingElse() async {

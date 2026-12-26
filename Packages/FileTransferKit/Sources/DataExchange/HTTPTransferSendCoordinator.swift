@@ -27,7 +27,7 @@ import OSLog
 final class HTTPTransferSendCoordinator: HTTPTransferSending {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HTTPTransfer")
 
-    private let uploadGate: any FileUploadGate
+    private let uploadGate: UploadTurns
     private let checksummer: any Checksumming
     private let retryPolicy: TransferRetryPolicy
     private let endpointResolver: any PeerEndpointResolving
@@ -59,13 +59,13 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         self.store = store
         self.checkEvery = checkEvery
         self.authorizer = authorizer
-        self.uploadGate = uploadGate
+        self.uploadGate = UploadTurns(uploadGate)
         self.endpointResolver = endpointResolver
         self.directFallback = directFallback
         self.checksummer = checksummer
         self.retryPolicy = retryPolicy
         self.activityGate = activityGate
-        uploadGate.events = self
+        self.uploadGate.events = self
     }
 
     // MARK: - Batch state
@@ -471,6 +471,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     func setInBackground(_ isInBackground: Bool) {
         self.isInBackground = isInBackground
+        uploadGate.handsOverAll = isInBackground
         guard isInBackground else { return }
         for batch in batches.values where batch.isActive {
             for item in batch.items.values { uploadNextParts(of: item, in: batch) }

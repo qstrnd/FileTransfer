@@ -67,7 +67,9 @@ struct SendFileUseCaseTests {
         let service = SpyNearbySessionService()
         let history = SpyHistoryGate()
         let cache = SpyAttachmentCache()
-        let useCase = SendFileUseCase(session: service, history: history, attachmentCache: cache, haptics: SpyHapticsGate())
+        let useCase = SendFileUseCase(
+            session: service, sends: OutgoingSends(history: history, attachmentCache: cache, haptics: SpyHapticsGate()),
+            attachmentCache: cache)
         return (useCase, service, history, cache)
     }
 

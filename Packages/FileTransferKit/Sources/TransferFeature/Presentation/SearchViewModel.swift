@@ -52,8 +52,10 @@ public final class SearchViewModel {
             if receivedMedia == nil, oldValue != nil { showNextReceived() }
         }
     }
-    /// Forwarded from SendMediaUseCase — observed transitively through @Observable.
-    var outgoingMediaTransfer: OutgoingBatchTransfer? { sendMediaUseCase.outgoingTransfer }
+    /// Photos and files on their way, oldest first.
+    let sends: OutgoingSends
+    /// The list of sends is open. Opens by itself for one that failed.
+    var showsSends = false
     /// Forwarded from SendContactUseCase — observed transitively through @Observable.
     var outgoingContactTransfer: OutgoingContactTransfer? { sendContactUseCase.outgoingTransfer }
     /// Incoming file transfers in progress, oldest first; updated as files arrive.
@@ -70,20 +72,9 @@ public final class SearchViewModel {
     @ObservationIgnored private var waitingToShow: [() -> Void] = []
     /// How much of each item that is arriving is here, by transfer and item.
     private var arrivingItems: [String: [String: Double]] = [:]
-    /// Forwarded from SendFileUseCase — observed transitively through @Observable.
-    var outgoingFileTransfer: OutgoingBatchTransfer? { sendFileUseCase.outgoingTransfer }
     /// Set when a contact payload arrives; cleared when the user dismisses the alert.
     var receivedContact: ReceivedContactTransfer? {
         didSet { closeInHistory(oldValue?.id, unless: receivedContact?.id) }
-    }
-    /// Whether the failed photo send can be retried: it failed for a device
-    /// that is still connected.
-    var canRetryMediaTransfer: Bool {
-        connectedPeers.contains { sendMediaUseCase.retryablePeerIDs.contains($0.id) }
-    }
-    /// Whether the failed file send can be retried — see `canRetryMediaTransfer`.
-    var canRetryFileTransfer: Bool {
-        connectedPeers.contains { sendFileUseCase.retryablePeerIDs.contains($0.id) }
     }
     /// Incoming batches the sender gave up on. Items of them that still
     /// arrive (an upload that finished as the cancel went out) are dropped.
@@ -269,13 +260,10 @@ public final class SearchViewModel {
         self.toastCenter = toastCenter
         self.haptics = haptics
         self.onBack = onBack
-        self.sendMediaUseCase = SendMediaUseCase(
-            session: service, history: historyStore, attachmentCache: attachmentCache, haptics: haptics
-        )
+        self.sends = OutgoingSends(history: historyStore, attachmentCache: attachmentCache, haptics: haptics)
+        self.sendMediaUseCase = SendMediaUseCase(session: service, sends: sends, attachmentCache: attachmentCache)
         self.sendContactUseCase = SendContactUseCase(session: service, history: historyStore)
-        self.sendFileUseCase = SendFileUseCase(
-            session: service, history: historyStore, attachmentCache: attachmentCache, haptics: haptics
-        )
+        self.sendFileUseCase = SendFileUseCase(session: service, sends: sends, attachmentCache: attachmentCache)
         self.shareHandoffUseCase = ShareHandoffUseCase(inbox: shareInbox)
         // Owns the retention setting and the launch-time / on-change history clean.
         self.settings = SettingsMenuViewModel(
@@ -288,8 +276,7 @@ public final class SearchViewModel {
             BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults)
         }
         sessionAdapter.events = self
-        sendMediaUseCase.onEnd = { [weak self] in self?.transferEnded(successfully: $0) }
-        sendFileUseCase.onEnd = { [weak self] in self?.transferEnded(successfully: $0) }
+        sends.onEnd = { [weak self] in self?.sendEnded(successfully: $0) }
         // A path change (e.g. Airplane Mode toggled from Control Center, which
         // never backgrounds the app) is a hint to recheck — not a verdict by
         // itself, so this just re-runs the same probe `checkLocalNetworkAccess` does.
@@ -383,11 +370,7 @@ public final class SearchViewModel {
     }
 
     /// True while an outgoing media/file send is still in progress.
-    private var hasActiveOutgoingTransfer: Bool {
-        if let media = outgoingMediaTransfer, !media.isComplete { return true }
-        if let file = outgoingFileTransfer, !file.isComplete { return true }
-        return false
-    }
+    private var hasActiveOutgoingTransfer: Bool { sends.isAnyUnfinished }
 
     private func performBackgroundStop() {
         // Clear state first so the .notConnected callbacks that service.stop()
@@ -592,10 +575,36 @@ public final class SearchViewModel {
         sendMediaUseCase.send(items, to: peers)
     }
 
-    /// Stops the photo send in flight. Connections stay up.
-    func cancelMediaTransfer() { sendMediaUseCase.cancel() }
-    func retryMediaTransfer() { sendMediaUseCase.retry(connected: connectedPeers) }
-    func dismissMediaTransfer() { sendMediaUseCase.dismiss() }
+    // MARK: - Sends under way
+
+    var sendStatuses: [SendingTransferStatus] {
+        sends.all.compactMap { $0.status(connected: connectedPeers) } + [outgoingContactTransfer?.sendingStatus].compactMap(\.self)
+    }
+
+    /// Stops a send in flight. Connections, and other sends, stay up.
+    func cancelSend(_ id: UUID) {
+        if id == outgoingContactTransfer?.id { return abortContactTransfer() }
+        sends[id]?.cancel()
+        closeSendsWhenEmpty()
+    }
+
+    func retrySend(_ id: UUID) { sends[id]?.retry(connected: connectedPeers) }
+
+    func closeSend(_ id: UUID) {
+        sends[id]?.dismiss()
+        closeSendsWhenEmpty()
+    }
+
+    /// So the next send starts with a closed list again.
+    func closeSendsWhenEmpty() {
+        if sends.all.isEmpty { showsSends = false }
+    }
+
+    private func sendEnded(successfully: Bool) {
+        transferEnded(successfully: successfully)
+        // Not for one the user cancelled.
+        if sends.all.contains(where: { $0.transfer?.isComplete == true && $0.transfer?.hasFailed == true }) { showsSends = true }
+    }
 
     func sendContacts(_ contacts: [CNContact]) {
         sendContactUseCase.send(contacts, to: connectedPeers)
@@ -680,9 +689,6 @@ public final class SearchViewModel {
     }
 
     /// Stops the file send in flight. Connections stay up.
-    func cancelFileTransfer() { sendFileUseCase.cancel() }
-    func retryFileTransfer() { sendFileUseCase.retry(connected: connectedPeers) }
-    func dismissFileTransfer() { sendFileUseCase.dismiss() }
 
     /// Sends a history record again, to the currently connected devices (the ⋯
     /// menu's "Send to 2 devices"): a message as text, photos through the media
@@ -765,7 +771,7 @@ public final class SearchViewModel {
     public func refreshSharedItems() {
         let previous = pendingSharedItems?.id
         shareHandoffUseCase.refresh(
-            sendOnScreen: outgoingMediaTransfer != nil || outgoingFileTransfer != nil
+            sendOnScreen: !sends.all.isEmpty
         )
         if let id = pendingSharedItems?.id, id != previous { closeScreens() }
     }
@@ -925,16 +931,13 @@ public final class SearchViewModel {
     // MARK: - Transfer-aware disconnect deferral
 
     /// True while any transfer involving `peer` is running: an incoming
-    /// media/file transfer from them, or any outgoing batch (sends are
-    /// batched per-batch, not per-peer, so any in-flight send counts).
+    /// media/file transfer from them, or a send they are among the devices of.
     private func hasActiveTransfer(with peer: Peer) -> Bool {
         if receivingMediaTransfers.contains(where: { !$0.isComplete && $0.senderID == peer.id }) { return true }
         if receivingFileTransfers.contains(where: { !$0.isComplete && $0.senderID == peer.id }) { return true }
         // A paused one waits for the peer to connect again, which it can't while
         // it counts as connected.
-        if let outgoing = outgoingMediaTransfer, !outgoing.isComplete, !outgoing.isPaused { return true }
-        if let outgoing = outgoingFileTransfer, !outgoing.isComplete, !outgoing.isPaused { return true }
-        return false
+        return sends.isAnyMoving(to: peer)
     }
 
     /// Applies deferred disconnects for peers whose transfers have finished.
@@ -1525,7 +1528,7 @@ extension SearchViewModel: PeerSessionEvents {
 
     /// Nothing is being sent, received, shown or asked.
     public var isQuiet: Bool {
-        outgoingMediaTransfer == nil && outgoingFileTransfer == nil && outgoingContactTransfer == nil
+        sends.all.isEmpty && outgoingContactTransfer == nil
             && receivingMediaTransfers.isEmpty && receivingFileTransfers.isEmpty
             && browserAccess?.receivingProgress == nil
             && receivedMessage == nil && receivedMedia == nil && receivedFiles == nil && receivedContact == nil
@@ -1540,12 +1543,7 @@ extension SearchViewModel: PeerSessionEvents {
     /// closed. Goes on by itself; Cancel is on screen.
     public func unfinishedSendsFound(to peer: Peer) {
         log.info("going on with unfinished sends")
-        if outgoingFileTransfer == nil, outgoingMediaTransfer == nil {
-            sendFileUseCase.resumeUnfinished(to: peer)
-        } else {
-            // The alert shows another send; this one goes on without.
-            _ = service.resumeSends(to: peer) { _ in }
-        }
+        sendFileUseCase.resumeUnfinished(to: peer)
     }
 
     // MARK: - Interrupted transfers

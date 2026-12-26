@@ -66,6 +66,13 @@ struct LandscapeSnapshotTests {
         try await assertScreen(phone, scenario: .sharedItems, peerCount: 4, showsAd: true, named: "\(phone.rawValue)-shared-ad")
     }
 
+    /// The list of sends opens over the peers and leaves the curtain free.
+    @Test(arguments: Phone.allCases)
+    func sends(_ phone: Phone) async throws {
+        try await assertScreen(phone, scenario: .sending, peerCount: 4, showsAd: true, named: "\(phone.rawValue)-sending-ad")
+        try await assertScreen(phone, scenario: .sendingSeveral, peerCount: 4, showsAd: true, named: "\(phone.rawValue)-sending-several-ad")
+    }
+
     private func assertScreen(
         _ phone: Phone, scenario: AppScenario.ID = .connected, peerCount: Int, showsAd: Bool, named name: String
     ) async throws {

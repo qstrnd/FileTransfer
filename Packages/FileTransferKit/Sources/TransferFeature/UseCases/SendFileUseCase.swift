@@ -1,41 +1,23 @@
-import CoreSystemInterfaces
 import Domain
 import Foundation
-import Observation
 import OSLog
 
 private let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "SendFile")
 
 /// Sends documents to every connected peer, keeping their original names,
 /// and caches copies for history. Progress, Cancel and Retry are
-/// `OutgoingBatchSender`'s.
-@Observable
+/// `OutgoingSends`'.
 @MainActor
 final class SendFileUseCase {
 
-    var outgoingTransfer: OutgoingBatchTransfer? { sender.transfer }
-    var retryablePeerIDs: Set<Peer.ID> { sender.retryablePeerIDs }
-    /// See `OutgoingBatchSender.onEnd`.
-    var onEnd: (Bool) -> Void {
-        get { sender.onEnd }
-        set { sender.onEnd = newValue }
-    }
-
     private let session: any NearbySessionService
     private let attachmentCache: any AttachmentCacheGate
-    private let sender: OutgoingBatchSender
+    private let sends: OutgoingSends
 
-    init(
-        session: any NearbySessionService,
-        history: any TransferHistoryGate,
-        attachmentCache: any AttachmentCacheGate,
-        haptics: any HapticsGate
-    ) {
+    init(session: any NearbySessionService, sends: OutgoingSends, attachmentCache: any AttachmentCacheGate) {
         self.session = session
+        self.sends = sends
         self.attachmentCache = attachmentCache
-        self.sender = OutgoingBatchSender(
-            history: history, attachmentCache: attachmentCache, haptics: haptics, log: log
-        )
     }
 
     func send(_ urls: [URL], to peers: [Peer]) {
@@ -54,10 +36,12 @@ final class SendFileUseCase {
         let names: [String?] = cleanNames
         let recordID = UUID()
 
-        sender.start(
+        sends.start(
+            detail,
             to: peers,
             itemsPerPeer: files.count,
             recordID: recordID,
+            log: log,
             makeRecord: { [attachmentCache] in
                 let cachedURLs = await attachmentCache.cache(srcURLs, names: names, forRecord: recordID)
                 return TransferRecord(
@@ -78,14 +62,10 @@ final class SendFileUseCase {
 
     /// Goes on with what an earlier launch of the app didn't finish sending to `peer`.
     func resumeUnfinished(to peer: Peer) {
-        sender.resume(to: peer) { [session] peer, onItemCompleted in
+        sends.resume(to: peer, log: log) { [session] peer, onItemCompleted in
             session.resumeSends(to: peer, onItemCompleted: onItemCompleted)
         }
     }
-
-    func cancel() { sender.cancel() }
-    func retry(connected: [Peer]) { sender.retry(connected: connected) }
-    func dismiss() { sender.dismiss() }
 
     // MARK: - Private
 

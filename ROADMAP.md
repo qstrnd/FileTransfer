@@ -24,6 +24,8 @@ Nothing below matters if a transfer fails. These close the known gaps.
 
 ~~**Faster transfers.** Every file opened a connection of its own, and the main thread computed checksums.~~ Done and measured on one Mac over an imitated 100 MB/s Wi-Fi: 1000 small files take 2.5 s instead of 30, 300 photos 10 s instead of 13.5; one large file was already limited by the network. Left: the same on real devices.
 
+~~**Several sends at once.** A sending alert covered the app until everything had arrived.~~ Done: sends run side by side and take turns, and a small capsule follows them. Measured like the item above: a 50 KB file sent while 300 photos were on their way took 0.2 s instead of 9.
+
 ## Next: share from where people already are
 
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.

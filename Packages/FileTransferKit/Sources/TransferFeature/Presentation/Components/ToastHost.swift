@@ -15,6 +15,9 @@ import UIKit
 /// on the root view); every `ToastPresenting.show(...)` call anywhere in the
 /// app is rendered by this single host.
 struct ToastHost: UIViewRepresentable {
+    /// Space at the top of an upright screen that something else uses.
+    var topInset: CGFloat = 0
+
     // Reading `ToastCenter.shared.current` here creates the Observation
     // dependency that makes SwiftUI call `updateUIView` whenever a toast changes.
     private var current: ToastCenter.Toast? { ToastCenter.shared.current }
@@ -27,6 +30,7 @@ struct ToastHost: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
+        context.coordinator.move(to: topInset)
         if let current {
             context.coordinator.show(current, anchoredTo: uiView)
         } else {
@@ -40,6 +44,22 @@ struct ToastHost: UIViewRepresentable {
         private var window: UIWindow?
         private var host: UIHostingController<AnyView>?
         private var shownID: AnyHashable?
+        private var topInset: CGFloat = 0
+
+        private func top(of window: UIWindow, safeAreaTop: CGFloat) -> CGFloat {
+            let bounds = window.windowScene?.screen.bounds.size ?? .zero
+            return safeAreaTop + (bounds.height > bounds.width ? topInset : 0)
+        }
+
+        /// Also moves a toast that's on screen.
+        func move(to topInset: CGFloat) {
+            guard topInset != self.topInset else { return }
+            let before = window.map { top(of: $0, safeAreaTop: 0) } ?? 0
+            self.topInset = topInset
+            guard let window else { return }
+            let distance = top(of: window, safeAreaTop: 0) - before
+            UIView.animate(withDuration: 0.3) { window.center.y += distance }
+        }
 
         func show(_ toast: ToastCenter.Toast, anchoredTo view: UIView) {
             // Same toast still showing (e.g. a progress capsule ticking up) —
@@ -60,7 +80,7 @@ struct ToastHost: UIViewRepresentable {
             window.windowLevel = .toast
             window.backgroundColor = .clear
             window.isUserInteractionEnabled = false   // pass every gesture through
-            window.frame = CGRect(x: 0, y: safeAreaTop, width: screenWidth, height: windowHeight)
+            window.frame = CGRect(x: 0, y: top(of: window, safeAreaTop: safeAreaTop), width: screenWidth, height: windowHeight)
             window.transform = CGAffineTransform(translationX: 0, y: -(safeAreaTop + windowHeight + 20))
             window.alpha = 0
 

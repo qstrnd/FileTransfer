@@ -44,6 +44,8 @@ nonisolated struct AppScenario: Sendable {
         case sending
         /// Photos on their way to devices that are gone for the moment.
         case sendingPaused
+        /// A film, photos and a file on their way at once, one of them failed.
+        case sendingSeveral
         /// "Send to <last device>" just connected and asks what to send.
         case quickResend
         /// History was just turned off: delete the past transfers too?
@@ -73,6 +75,7 @@ nonisolated struct AppScenario: Sendable {
         /// This device sends photos to every connected device. The send
         /// stops part way, so the progress UI stays on screen.
         case sendPhotos(count: Int)
+        case sendFile(name: String, to: Int)
         /// This device picks Off under Keep History in the ⋯ menu.
         case turnHistoryOff
         /// This device taps "Send to <last device>" in the ⋯ menu.
@@ -206,6 +209,11 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0, 1]; history = longHistory
             events = [.sendPhotos(count: 5)]
+        case .sendingSeveral:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]; history = longHistory
+            events = [.sendFile(name: text.itineraryFile, to: 0), .sendPhotos(count: 5), .sendFile(name: text.slidesFile, to: 1)]
         case .quickResend:
             self.me = me
             self.peers = peers
