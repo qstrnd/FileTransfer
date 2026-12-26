@@ -25,4 +25,9 @@ public nonisolated enum TransferFeatureFlags {
     /// "Send to <last device>" in the ⋯ menu. SUSPENDED: the entry was unclear
     /// among the settings there, so it is hidden while this is off.
     public static let quickResend = false
+
+    /// Trusted devices: comparing a code on both screens, the checkmark, and
+    /// connecting only to devices that were compared. SUSPENDED: nothing of it
+    /// shows while this is off, and devices trusted before count as known ones.
+    public static let trustedDevices = false
 }

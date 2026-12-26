@@ -111,10 +111,6 @@ final class ScenarioNearbyService: NearbySessionService {
         }
     }
 
-    func deliverCode(_ code: String, with peer: Peer) {
-        delegate?.didCompareKeys(with: peer, code: code)
-    }
-
     func deliverInvitation(from peer: Peer) {
         delegate?.didReceiveInvitation(from: peer)
     }

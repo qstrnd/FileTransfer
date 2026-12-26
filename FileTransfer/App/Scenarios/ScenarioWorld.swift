@@ -119,8 +119,6 @@ final class ScenarioWorld {
                 service.unanswered.insert(peers[to].id)
                 sharePhotos(count, for: ShareRecipient(deviceID: peers[to].deviceID!, displayName: peers[to].displayName))
                 viewModel.refreshSharedItems()
-            case .compareCode(let with, let code):
-                service.deliverCode(code, with: peers[with])
             case .askToDisconnect(let from):
                 viewModel.askToDisconnect(from: [peers[from]])
             case .openKnownDevices:

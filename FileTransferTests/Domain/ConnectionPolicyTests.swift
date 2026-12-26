@@ -71,6 +71,15 @@ struct ConnectionPolicyTests {
         #expect(!ConnectionPolicy.connectsByItself(to: found, choice: .off, history: history))
     }
 
+    /// Whoever let only trusted devices in doesn't get more connections now
+    /// that there are none.
+    @Test func withoutTrustedDevices_onlyTrustedCountsAsOff() {
+        #expect(AutoConnect.available == (TransferFeatureFlags.trustedDevices ? [.known, .trusted, .off] : [.known, .off]))
+        #expect(AutoConnect.effective(.trusted) == (TransferFeatureFlags.trustedDevices ? .trusted : .off))
+        #expect(AutoConnect.effective(.known) == .known)
+        #expect(AutoConnect.effective(.off) == .off)
+    }
+
     @Test func trustGoesWithTheKey() {
         let history = history(key: "a")
         _ = history.trust(fish(key: "a"))

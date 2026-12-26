@@ -57,7 +57,7 @@ public final class SettingsMenuViewModel {
         // user hasn't chosen yet the key is absent (not 0), so default to 1 Month.
         let stored = defaults.object(forKey: Self.retentionKey) as? Int
         historyRetention = stored.flatMap(HistoryRetention.init(rawValue:)) ?? .month
-        autoConnect = defaults.string(forKey: Self.autoConnectKey).flatMap(AutoConnect.init(rawValue:))
+        autoConnect = defaults.string(forKey: Self.autoConnectKey).flatMap(AutoConnect.init(rawValue:)).map(AutoConnect.effective)
             ?? (defaults.object(forKey: Self.formerAutoConnectKey) as? Bool == false ? .off : .known)
         historyStore.isRecordingEnabled = historyRetention.isRecordingEnabled
         cleanHistory()

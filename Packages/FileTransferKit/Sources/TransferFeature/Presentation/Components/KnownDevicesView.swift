@@ -38,7 +38,9 @@ struct KnownDevicesView: View {
                         }
                 }
             } footer: {
-                Text("To trust a device, connect to it and compare a code on both screens. Under Auto-connect, you can let only trusted devices connect by themselves.")
+                if TransferFeatureFlags.trustedDevices {
+                    Text("To trust a device, connect to it and compare a code on both screens. Under Auto-connect, you can let only trusted devices connect by themselves.")
+                }
             }
         }
         .confirmationDialog(
@@ -80,7 +82,7 @@ struct KnownDevicesView: View {
                 .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if let connected, !isTrusted {
+            if let connected, !isTrusted, TransferFeatureFlags.trustedDevices {
                 Button("Trust") { onTrust(connected) }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
