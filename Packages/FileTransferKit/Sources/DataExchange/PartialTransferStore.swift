@@ -9,7 +9,8 @@ import OSLog
 /// nothing that was written.
 ///
 /// One folder per batch, named after its sender and ID, holds the files and a
-/// `state.json`. Thread-safe: each connection writes from its own queue, and
+/// `state.json`, plus `arrived.jsonl` with the items that were completed since
+/// that was written. Thread-safe: each connection writes from its own queue, and
 /// several can fill the same file at once.
 public nonisolated final class PartialTransferStore: @unchecked Sendable {
     private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "PartialTransfers")
@@ -45,6 +46,8 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
     /// Items whose bytes are all here and whose checksum is being computed.
     private var checking: Set<String> = []
     private var unsaved: [String: Int64] = [:]
+    /// Batches about to be written down.
+    private var due: Set<String> = []
     private static let saveEvery: Int64 = 16 << 20
 
     public static let shared = PartialTransferStore(
@@ -97,8 +100,9 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
             if info.kind != .livePhotoVideo, announced.insert(key).inserted {
                 earlier = finished(transfer, key)
             }
+            let isNew = transfers[key] == nil
             transfers[key] = transfer
-            save(key)
+            if isNew { save(key) } else { saveSoon(key) }
             return .write(url, earlier: earlier)
         }
     }
@@ -148,13 +152,15 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
             let key = Self.key(itemKey, senderID)
             checking.remove(key + itemKey)
             guard let transfer = transfers[key], let item = transfer.items[itemKey] else { return nil }
-            defer { save(key) }
             guard isRight, let result = copy(item.info, transfer, key) else {
                 transfers[key]!.items[itemKey] = nil
                 try? FileManager.default.removeItem(at: file(item.info, key))
+                save(key)
                 return nil
             }
             transfers[key]!.items[itemKey]!.isComplete = true
+            // Before the sender is told: it won't send this one again.
+            noteArrival(of: transfers[key]!.items[itemKey]!, key)
             return result
         }
     }
@@ -284,11 +290,44 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
         return Finished(info: info, sender: .init(deviceID: transfer.senderID, displayName: transfer.senderName), url: url)
     }
 
+    /// For steps the sender would only repeat, should the app end before.
+    /// Each note is about the whole batch, which can have thousands of files.
+    private func saveSoon(_ key: String) {
+        guard due.insert(key).inserted else { return }
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.lock.withLock { if self?.due.contains(key) == true { self?.save(key) } }
+        }
+    }
+
+    private func journal(_ key: String) -> URL { place(key).appending(path: "arrived.jsonl") }
+
+    /// One line, where writing down the whole batch for each of its files would
+    /// take longer than receiving them.
+    private func noteArrival(of item: PartialTransfer.Item, _ key: String) {
+        do {
+            let line = try JSONEncoder().encode(item) + Data("\n".utf8)
+            let url = journal(key)
+            if !FileManager.default.fileExists(atPath: url.path) {
+                guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+            }
+            let handle = try FileHandle(forWritingTo: url)
+            defer { try? handle.close() }
+            try handle.seekToEnd()
+            try handle.write(contentsOf: line)
+            saveSoon(key)
+        } catch {
+            save(key)
+        }
+    }
+
     private func save(_ key: String) {
+        due.remove(key)
         unsaved[key] = 0
         guard let transfer = transfers[key] else { return }
         do {
             try JSONEncoder().encode(transfer).write(to: place(key).appending(path: "state.json"), options: .atomic)
+            // Included now.
+            try? FileManager.default.removeItem(at: journal(key))
         } catch {
             Self.log.error("couldn't note progress: \(error.localizedDescription, privacy: .public)")
         }
@@ -314,7 +353,14 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
             for (itemKey, item) in transfer.items where !item.isComplete && item.received.count == item.size {
                 transfer.items[itemKey]!.received.remove(max(0, item.size - FilePart.length)..<item.size)
             }
-            transfers[Self.key(transfer.id, transfer.senderID)] = transfer
+            let key = Self.key(transfer.id, transfer.senderID)
+            let arrived = (try? Data(contentsOf: journal(key)))?.split(separator: UInt8(ascii: "\n")) ?? []
+            // A line that was cut short is of an item the sender wasn't told about.
+            for item in arrived.compactMap({ try? JSONDecoder().decode(PartialTransfer.Item.self, from: $0) }) {
+                transfer.items[item.info.itemKey] = item
+            }
+            transfers[key] = transfer
+            if !arrived.isEmpty { save(key) }
         }
         removeExpired()
     }

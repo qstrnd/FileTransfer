@@ -188,6 +188,12 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
                         item: item, bytes: bytes, of: size, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
                 }
             },
+            onNext: { [weak self] next in
+                Task { @MainActor [weak self] in
+                    guard let self, listener != nil else { return next.cancel() }
+                    handlerRefs[ObjectIdentifier(next)] = next
+                }
+            },
             onFinish: { [weak self] finished, outcome in
                 Task { @MainActor [weak self] in
                     self?.handlerFinished(finished, outcome: outcome)

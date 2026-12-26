@@ -14,7 +14,9 @@ import OSLog
 /// a connection broke off is kept in the `PartialTransferStore`, and a sender
 /// can ask which bytes are missing: `GET /v1/transfer/missing`.
 ///
-/// One instance per NWConnection. All mutable state is confined to the
+/// One instance per request. When it's done, the connection goes to a new one
+/// (`onNext`): a TLS connection per file would take longer than most photos.
+/// All mutable state is confined to the
 /// connection's serial queue; the completion callback is invoked exactly once.
 nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HTTPServer")
@@ -45,6 +47,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private let store: PartialTransferStore
     private let authorizer: any UploadAuthorizing
     private let onFinish: @Sendable (HTTPConnectionHandler, Outcome) -> Void
+    /// The handler of the connection's next request, already at work.
+    private let onNext: @Sendable (HTTPConnectionHandler) -> Void
     /// Fired once, right after the head parses and the item is accepted —
     /// before body bytes stream in — so the server can bump its in-flight
     /// count and announce the transfer's start as soon as it begins (vital for a single large file whose
@@ -76,6 +80,10 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private var idleTimer: DispatchSourceTimer?
     private var bodyStarted = false
     private var pace = ReportPace()
+    private var isFirst = true
+    private var isQuestion = false
+    /// The request is over and the next one may follow on this connection.
+    private var isReusable = false
 
     init(
         connection: NWConnection,
@@ -84,8 +92,10 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         authorizer: any UploadAuthorizing,
         onBodyStart: @escaping @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ earlier: [PartialTransferStore.Finished]?) -> Void,
         onProgress: @escaping @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64, Int64) -> Void = { _, _, _, _ in },
+        onNext: @escaping @Sendable (HTTPConnectionHandler) -> Void = { _ in },
         onFinish: @escaping @Sendable (HTTPConnectionHandler, Outcome) -> Void
     ) {
+        self.onNext = onNext
         self.connection = connection
         self.queue = queue
         self.store = store
@@ -96,6 +106,21 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     }
 
     func start() {
+        watch()
+        resetIdleTimer()
+        connection.start(queue: queue)
+        receiveHead()
+    }
+
+    /// Takes over the connection from the handler of the request before.
+    private func goOn() {
+        isFirst = false
+        watch()
+        resetIdleTimer()
+        receiveHead()
+    }
+
+    private func watch() {
         connection.stateUpdateHandler = { [weak self] state in
             guard let self else { return }
             switch state {
@@ -111,9 +136,6 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
                 break
             }
         }
-        resetIdleTimer()
-        connection.start(queue: queue)
-        receiveHead()
     }
 
     func cancel() {
@@ -128,6 +150,11 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.chunkSize) { [weak self] data, _, isComplete, error in
             guard let self, !finished else { return }
             resetIdleTimer()
+            if !isFirst, headBuffer.isEmpty, data?.isEmpty ?? true, error != nil || isComplete {
+                // The sender has nothing more.
+                finish(.answered, response: nil)
+                return
+            }
             if let error {
                 finish(.failed("receive error in head: \(error)"), response: nil)
                 return
@@ -154,7 +181,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             finish(.failed("malformed request head"), response: .badRequest)
             return
         }
-        let isQuestion = head.method == "GET" && head.path == "/v1/transfer/missing"
+        isQuestion = head.method == "GET" && head.path == "/v1/transfer/missing"
         guard isQuestion || (head.method == "PUT" && head.path == "/v1/transfer") else {
             finish(.failed("unsupported \(head.method) \(head.path)"), response: .notFound)
             return
@@ -173,7 +200,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             return
         }
         let itemKey = decoded.item.itemKey
+        let wantsClose = head.headers["connection"]?.lowercased() == "close"
         if isQuestion {
+            isReusable = !wantsClose && bodyPrefix.isEmpty
             guard let size = head.headers[TransferHTTPHeaders.size.lowercased()].flatMap(Int64.init), size >= 0 else {
                 finish(.failed("question without a size"), response: .badRequest)
                 return
@@ -198,6 +227,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             }
             self.part = part
         }
+        isReusable = !wantsClose
         fileSize = part?.size ?? length
         offset = part?.range.lowerBound ?? 0
         guard Self.hasRoom(for: fileSize - store.receivedCount(of: itemKey, from: decoded.sender.deviceID)) else {
@@ -270,6 +300,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             // Ignore any bytes past the declared length (pipelining is unsupported).
             let remaining = expectedBytes - receivedBytes
             let usable = data.count <= remaining ? data : data.prefix(Int(remaining))
+            if data.count > remaining { isReusable = false }
             do {
                 try fileHandle?.write(contentsOf: usable)
             } catch {
@@ -363,8 +394,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         }
         static let serverError    = HTTPResponse(status: 500, reason: "Internal Server Error")
 
-        var data: Data {
-            Data("HTTP/1.1 \(status) \(reason)\r\n\(header)Content-Length: 0\r\nConnection: close\r\n\r\n".utf8)
+        func data(closes: Bool) -> Data {
+            Data("HTTP/1.1 \(status) \(reason)\r\n\(header)Content-Length: 0\r\n\(closes ? "Connection: close\r\n" : "")\r\n".utf8)
         }
     }
 
@@ -376,18 +407,29 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         try? fileHandle?.close()
         fileHandle = nil
         keepPart()
+        // First, so that the app has the file by the time the sender says so.
+        report(outcome)
 
         if let response {
             // Closing at once can lose the answer, so the sender gets a moment
             // to read it and close (or, if it was refused, to stop).
             let isEarly = !bodyStarted || receivedBytes < expectedBytes
+            // Not when something of the request may still be on its way.
+            if isReusable, item == nil ? isQuestion : !isEarly {
+                connection.send(content: response.data(closes: false), completion: .contentProcessed { _ in })
+                let next = HTTPConnectionHandler(
+                    connection: connection, queue: queue, store: store, authorizer: authorizer,
+                    onBodyStart: onBodyStart, onProgress: onProgress, onNext: onNext, onFinish: onFinish)
+                next.goOn()
+                onNext(next)
+                return
+            }
             connection.send(
-                content: response.data, contentContext: isEarly ? .defaultMessage : .finalMessage, isComplete: true,
+                content: response.data(closes: true), contentContext: isEarly ? .defaultMessage : .finalMessage, isComplete: true,
                 completion: .contentProcessed { [self] _ in linger() })
         } else {
             connection.cancel()
         }
-        report(outcome)
     }
 
     private func report(_ outcome: Outcome) {
@@ -420,7 +462,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     }
 
     private func keepPart() {
-        guard bodyStarted, let item, let sender else { return }
+        guard bodyStarted, receivedBytes < expectedBytes, let item, let sender else { return }
         store.pause(item.itemKey, from: sender.deviceID)
     }
 
@@ -429,7 +471,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         let timer = DispatchSource.makeTimerSource(queue: queue)
         timer.schedule(deadline: .now() + Self.idleTimeout)
         timer.setEventHandler { [weak self] in
-            self?.finish(.failed("idle timeout"), response: nil)
+            guard let self else { return }
+            finish(!isFirst && !bodyStarted ? .answered : .failed("idle timeout"), response: nil)
         }
         timer.resume()
         idleTimer = timer

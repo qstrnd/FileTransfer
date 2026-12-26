@@ -8,13 +8,14 @@ public nonisolated struct StreamingSHA256Hasher: Checksumming {
 
     public init() {}
 
-    public func sha256Hex(of fileURL: URL) async throws -> String {
+    @concurrent public func sha256Hex(of fileURL: URL) async throws -> String {
         let handle = try FileHandle(forReadingFrom: fileURL)
         defer { try? handle.close() }
 
         var hasher = SHA256()
         while true {
-            guard let chunk = try handle.read(upToCount: Self.chunkSize), !chunk.isEmpty else { break }
+            let chunk = try autoreleasepool { try handle.read(upToCount: Self.chunkSize) }
+            guard let chunk, !chunk.isEmpty else { break }
             hasher.update(data: chunk)
             await Task.yield() // Keep long hashes cooperative.
         }

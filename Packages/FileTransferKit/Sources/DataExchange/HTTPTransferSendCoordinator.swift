@@ -159,6 +159,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var isOnHold = false
         /// Checks in a row during which nothing moved.
         var quietChecks = 0
+        var isSaveDue = false
 
         init(transferID: String, peer: Peer, endpoint: PeerEndpoint) {
             self.transferID = transferID
@@ -244,7 +245,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         save(batch)
         Self.log.info("batch \(transferID, privacy: .public) → \(peer.displayName, privacy: .public): \(items.count) item(s) via HTTP")
         startActivity(for: batch)
-        for item in items { prepare(item) }
+        prepare(items)
         activityMayHaveChanged()
         watchForStandstill()
         return items.map(\.progress)
@@ -263,10 +264,21 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         batches[batch.transferID] = batch
     }
 
-    private func prepare(_ item: Item) {
-        Task { [weak self] in
-            await self?.prepareAndUpload(itemKey: item.itemKey)
+    /// Files read at once to compute their checksums. More would only make
+    /// the first one wait.
+    private static let preparationsAtOnce = 4
+
+    /// In order, so the first file is on its way while the rest is still read.
+    private func prepare(_ items: [Item]) {
+        var waiting = items[...]
+        func next() {
+            guard let item = waiting.popFirst() else { return }
+            Task { [weak self] in
+                await self?.prepareAndUpload(itemKey: item.itemKey)
+                next()
+            }
         }
+        for _ in 0..<Self.preparationsAtOnce { next() }
     }
 
     private func startActivity(for batch: Batch) {
@@ -311,7 +323,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             // for the transfer's duration — it's a picker/export temp copy).
             if item.sha256Hex == nil {
                 item.sha256Hex = try await checksummer.sha256Hex(of: item.fileURL)
-                save(batch)
+                saveSoon(batch)
             }
         } catch {
             Self.log.error("checksum failed for \(itemKey, privacy: .public): \(error.localizedDescription, privacy: .public)")
@@ -369,7 +381,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         guard !batch.fellBackToDirect, !item.isDone else { return }
         guard item.sha256Hex != nil else {
             item.state = .preparing
-            return prepare(item)
+            return prepare([item])
         }
         // Pieces need a place to be cut to.
         guard store != nil else { return uploadWhole(item, in: batch, attempt: attempt) }
@@ -570,9 +582,17 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         }
     }
 
+    private static let questionsAtOnce = 8
+
     private func checkForStandstill(_ batch: Batch) {
         batch.quietChecks += 1
-        for item in batch.items.values { askWhetherItArrived(item, in: batch) }
+        // Of a thousand files most are still waiting for their turn, and asking
+        // for each would keep the peer busy. When nothing moves, any may be it.
+        let isQuiet = batch.quietChecks > 1
+        batch.items.values
+            .filter { isQuiet || $0.running.values.contains { $0.sent >= $0.range.count } }
+            .prefix(Self.questionsAtOnce)
+            .forEach { askWhetherItArrived($0, in: batch) }
         let isAlone = store != nil && livePass(of: batch) == nil && !isInBackground
         guard batch.quietChecks > (isAlone ? Self.quietChecksAllowedAlone : Self.quietChecksAllowed) else { return }
         batch.quietChecks = 0
@@ -621,7 +641,19 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private var cancelledSends: [UnfinishedSend] = []
     private var isRestored = false
 
+    /// For steps that cost little to repeat: the peer knows what it has. A
+    /// batch of a thousand files would otherwise be written down twice as often.
+    private func saveSoon(_ batch: Batch) {
+        guard store != nil, !batch.isSaveDue else { return }
+        batch.isSaveDue = true
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(500))
+            if batch.isSaveDue { self?.save(batch) }
+        }
+    }
+
     private func save(_ batch: Batch) {
+        batch.isSaveDue = false
         guard let store, let peerID = batch.peer.deviceID, batches[batch.transferID] != nil else { return }
         store.save(UnfinishedSend(
             id: batch.transferID, peerID: peerID, peerName: batch.peer.displayName,
@@ -886,7 +918,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             if !cancelledSends.contains(where: { $0.id == batch.transferID }) { store?.remove(batch.transferID) }
             activityMayHaveChanged()
         } else {
-            save(batch)
+            saveSoon(batch)
             notifyActivityProgress(batch)
             activityMayHaveChanged()
         }
