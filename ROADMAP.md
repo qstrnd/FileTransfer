@@ -22,6 +22,8 @@ Nothing below matters if a transfer fails. These close the known gaps.
 
 ~~**Split the code into modules.** Everything was one target, so nothing but review kept the layers apart.~~ Done: Swift packages for reusable Core modules, the domain, services and each feature; a wrong dependency no longer compiles. The map is in [docs/modules.md](docs/modules.md).
 
+~~**Faster transfers.** Every file opened a connection of its own, and the main thread computed checksums.~~ Done and measured on one Mac over an imitated 100 MB/s Wi-Fi: 1000 small files take 2.5 s instead of 30, 300 photos 10 s instead of 13.5; one large file was already limited by the network. Left: the same on real devices.
+
 ## Next: share from where people already are
 
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.

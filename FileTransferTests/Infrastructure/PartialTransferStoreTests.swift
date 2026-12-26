@@ -108,6 +108,25 @@ struct PartialTransferStoreTests {
         guard case .alreadyComplete = try begin(third, info()) else { Issue.record("took it twice"); return }
     }
 
+    /// The sender was told about each, so none may be forgotten, even when the
+    /// app ends right after, in the middle of noting the next one.
+    @Test func everyItemTheSenderWasToldAboutSurvivesARestart() throws {
+        let first = PartialTransferStore(folder: folder)
+        for index in 0..<20 { #expect(try deliver(info(index, of: 21), to: first) != nil) }
+        let place = try #require(FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).first)
+        let journal = try FileHandle(forWritingTo: place.appending(path: "arrived.jsonl"))
+        try journal.seekToEnd()
+        try journal.write(contentsOf: Data(#"{"info":{"trans"#.utf8))
+        try journal.close()
+
+        let second = PartialTransferStore(folder: folder)
+        guard case .write(_, let earlier) = try begin(second, info(20, of: 21)) else { Issue.record("refused"); return }
+        #expect(earlier?.map(\.info.index) == Array(0..<20))
+        // And the restart left nothing half written.
+        let third = PartialTransferStore(folder: folder)
+        guard case .alreadyComplete = try begin(third, info(7, of: 21)) else { Issue.record("took it twice"); return }
+    }
+
     @Test func aLivePhotoNeedsItsVideo() throws {
         let store = PartialTransferStore(folder: folder)
         _ = try deliver(info(kind: .livePhotoStill), to: store)

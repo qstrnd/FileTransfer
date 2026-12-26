@@ -19,16 +19,22 @@ struct HTTPUploadAuthorizationTests {
         let listener: NWListener
         let queue = DispatchQueue(label: "test.http")
         private var handlers: [HTTPConnectionHandler] = []
+        /// Both on `queue`.
+        private(set) var connections = 0
+        private(set) var delivered: [String] = []
 
         init(authorizer: any UploadAuthorizing, certificate: DeviceCertificate) throws {
             listener = try NWListener(using: HTTPFileTransferServer.parameters(certificate))
             let store = PartialTransferStore(folder: .temporaryDirectory.appending(path: UUID().uuidString))
             listener.newConnectionHandler = { [unowned self] connection in
+                connections += 1
                 let handler = HTTPConnectionHandler(
                     connection: connection, queue: queue, store: store, authorizer: authorizer,
                     onBodyStart: { _, _, _, _ in },
-                    onFinish: { _, outcome in
-                        if case .delivered(_, _, let url) = outcome {
+                    onNext: { [unowned self] in handlers.append($0) },
+                    onFinish: { [unowned self] _, outcome in
+                        if case .delivered(let item, _, let url) = outcome {
+                            delivered.append(item.fileName ?? "")
                             try? FileManager.default.removeItem(at: url)
                         }
                     })
@@ -109,6 +115,42 @@ struct HTTPUploadAuthorizationTests {
         let outcome = try await upload(token: auth.issueToken(for: peer), serverKey: "another key")
         guard case .transport = outcome else { Issue.record("got \(outcome)"); return }
         #expect(TransferRetryPolicy().decision(outcome: outcome, attempt: 3) == .fallbackToDirect)
+    }
+
+    /// A new TLS connection for each would take longer than most photos.
+    @Test func filesFollowEachOtherOnOneConnection() async throws {
+        let server = try LoopbackServer(authorizer: auth, certificate: certificate)
+        let port = try await server.start()
+        defer { server.listener.cancel() }
+        let client = BackgroundURLSessionUploadClient(configuration: .ephemeral)
+        let outcomes = Outcomes()
+        client.events = outcomes
+        let token = auth.issueToken(for: peer)
+        for index in 0..<5 {
+            let body = Data("hello \(index)".utf8)
+            let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
+            try body.write(to: file)
+            defer { try? FileManager.default.removeItem(at: file) }
+            let info = IncomingTransferItemInfo(
+                transferID: "t2", index: index, total: 5, payload: .file, kind: .regular,
+                fileName: "\(index).txt", fileExtension: "txt")
+            var headers = TransferHTTPHeaders.encode(
+                item: info, sender: .init(deviceID: peer, displayName: "Fox"),
+                sha256Hex: SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined())
+            headers[TransferHTTPHeaders.auth] = token
+            let outcome = await withCheckedContinuation { continuation in
+                outcomes.continuation = continuation
+                _ = client.upload(FileUploadRequest(
+                    endpoint: PeerEndpoint(host: "127.0.0.1", port: port), serverKey: certificate.fingerprint,
+                    fileURL: file, headers: headers, itemKey: "t2/\(index)/regular", expectedBytes: Int64(body.count)))
+            }
+            #expect(outcome == .delivered)
+        }
+        let (connections, delivered) = server.queue.sync { (server.connections, server.delivered) }
+        // Usually 1. URLSession opens another when it hears of an answer before
+        // it has put the connection back, which happens on a busy machine.
+        #expect(connections < 5)
+        #expect(delivered == (0..<5).map { "\($0).txt" })
     }
 
     @Test func aPlainConnectionIsRefused() async throws {
