@@ -12,17 +12,27 @@ public nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchec
 
     private let lock = NSLock()
     private var inbound: [UUID: String] = [:]
+    private var names: [UUID: String] = [:]
     private var outbound: [UUID: UploadPass] = [:]
 
     public init() {}
 
-    public func issueToken(for peerDeviceID: UUID) -> String {
+    public func issueToken(for peerDeviceID: UUID, name: String) -> String {
         let token = SymmetricKey(size: .bits256).withUnsafeBytes { bytes in
             bytes.map { String(format: "%02x", $0) }.joined()
         }
-        lock.withLock { inbound[peerDeviceID] = token }
+        lock.withLock {
+            inbound[peerDeviceID] = token
+            names[peerDeviceID] = name
+        }
         return token
     }
+
+    public func rename(_ peerDeviceID: UUID, to name: String) {
+        lock.withLock { if names[peerDeviceID] != nil { names[peerDeviceID] = name } }
+    }
+
+    public func name(of peerDeviceID: UUID) -> String? { lock.withLock { names[peerDeviceID] } }
 
     public func storeOutboundPass(_ pass: UploadPass, for peerDeviceID: UUID) {
         lock.withLock { outbound[peerDeviceID] = pass }
@@ -40,6 +50,7 @@ public nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchec
     public func revoke(peerDeviceID: UUID) {
         lock.withLock {
             inbound.removeValue(forKey: peerDeviceID)
+            names.removeValue(forKey: peerDeviceID)
             outbound.removeValue(forKey: peerDeviceID)
         }
     }
@@ -47,6 +58,7 @@ public nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchec
     public func revokeAll() {
         lock.withLock {
             inbound.removeAll()
+            names.removeAll()
             outbound.removeAll()
         }
     }

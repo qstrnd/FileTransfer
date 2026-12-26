@@ -15,9 +15,9 @@ public protocol NearbySessionServiceDelegate: AnyObject {
     func didReceiveReconnectInvitation(from peer: Peer)
     /// The sender withdrew an invitation that was still waiting for an answer.
     func didCancelInvitation(from peer: Peer)
-    /// The device answering a request proved another key than `peer` had before.
-    /// The connection is refused; `didDisconnect` follows.
-    func didFindDifferentKey(for peer: Peer)
+    /// `peer` was a stranger, listed under a temporary ID. It proved who it is
+    /// now, and everything from here on is about `known`.
+    func didIdentify(_ peer: Peer, as known: Peer)
     /// Both devices worked out the code to compare, whichever of them asked.
     /// `peer` has the key the code covers.
     func didCompareKeys(with peer: Peer, code: String)
@@ -57,7 +57,7 @@ extension NearbySessionServiceDelegate {
     public func didSayGoodbye(peer: Peer) {}
     public func didReceiveReconnectInvitation(from peer: Peer) {}
     public func didCancelInvitation(from peer: Peer) {}
-    public func didFindDifferentKey(for peer: Peer) {}
+    public func didIdentify(_ peer: Peer, as known: Peer) {}
     public func didCompareKeys(with peer: Peer, code: String) {}
     public func didAnswerComparison(_ matches: Bool, from peer: Peer) {}
     public func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {}
@@ -88,7 +88,7 @@ public protocol NearbySessionService: AnyObject {
     /// True while bytes of an incoming item are arriving on any transport.
     var isReceiving: Bool { get }
     /// Called again while running, it only announces the new name.
-    func start(displayName: String, deviceID: UUID)
+    func start(displayName: String)
     func stop()
     func connect(to peer: Peer, isReconnect: Bool)
     /// Withdraws an invitation `peer` hasn't answered yet and tells it so.

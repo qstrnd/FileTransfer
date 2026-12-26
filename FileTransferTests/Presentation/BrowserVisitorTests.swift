@@ -48,7 +48,7 @@ struct BrowserVisitorTests {
     private final class Nearby: NearbySessionService {
         var delegate: (any NearbySessionServiceDelegate)?
         var texts: [Peer] = []
-        func start(displayName: String, deviceID: UUID) {}
+        func start(displayName: String) {}
         func stop() {}
         func connect(to peer: Peer, isReconnect: Bool) {}
         func send(text: String, to peer: Peer) { texts.append(peer) }

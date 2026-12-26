@@ -8,9 +8,9 @@ import OSLog
 /// half of the hybrid data plane.
 ///
 /// Listens on a dynamic TCP port and advertises it over Bonjour as
-/// `_ftdata._tcp` with the device's stable UUID as the service instance name
-/// (and in the TXT record), which is what `BonjourPeerEndpointResolver` on the
-/// sending side matches against. Advertises only between `start()`/`stop()`,
+/// `_ftdata._tcp` under a `DeviceAnnouncement`, by which
+/// `BonjourPeerEndpointResolver` recognises it on a device that knows this one.
+/// Advertises only between `start()`/`stop()`,
 /// like the connection's own listener.
 @MainActor
 public final class HTTPFileTransferServer: FileTransferServerGate {
@@ -31,12 +31,12 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     private let defaults: UserDefaults?
     private static let portKey = "transferServerPort"
     private let authorizer: any UploadAuthorizing
-    private let certificate: DeviceCertificate
+    private let certificate: () -> DeviceCertificate?
 
     /// - Parameter defaults: remembers the port. An upload the sender's system is
     ///   still trying finds the server again when it comes back at the same one.
     public init(
-        authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: DeviceCertificate = .device,
+        authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: @autoclosure @escaping () -> DeviceCertificate? = .device,
         store: PartialTransferStore = .shared, defaults: UserDefaults? = nil
     ) {
         self.store = store
@@ -61,10 +61,10 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
 
     // MARK: - FileTransferServerGate
 
-    public func start(deviceID: UUID, displayName: String) {
-        guard listener == nil else { return }
+    public func start() {
+        guard listener == nil, let certificate = certificate() else { return }
         store.removeExpired()
-        listen(on: usualPort, deviceID: deviceID, displayName: displayName)
+        listen(on: usualPort, with: certificate)
         // Arrived in full just before the app was ended.
         for items in store.takeLeftOver() {
             guard let first = items.first else { continue }
@@ -76,19 +76,15 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         (defaults?.integer(forKey: Self.portKey)).flatMap(UInt16.init(exactly:)).flatMap { $0 > 0 ? NWEndpoint.Port(rawValue: $0) : nil }
     }
 
-    private func listen(on usualPort: NWEndpoint.Port?, deviceID: UUID, displayName: String) {
+    private func listen(on usualPort: NWEndpoint.Port?, with certificate: DeviceCertificate) {
         let parameters = Self.parameters(certificate)
         guard let listener = try? usualPort.map({ try NWListener(using: parameters, on: $0) }) ?? NWListener(using: parameters) else {
             Self.log.error("failed to create NWListener")
             return
         }
 
-        let txt = NWTXTRecord(["deviceID": deviceID.uuidString, "name": displayName])
         listener.service = NWListener.Service(
-            name: deviceID.uuidString,
-            type: Self.bonjourServiceType,
-            txtRecord: txt
-        )
+            name: DeviceAnnouncement(of: certificate.deviceID).instance, type: Self.bonjourServiceType)
 
         listener.stateUpdateHandler = { [weak self, weak listener] state in
             switch state {
@@ -103,7 +99,7 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
                 Task { @MainActor in
                     guard let self, let listener, self.listener === listener else { return }
                     listener.cancel()
-                    self.listen(on: nil, deviceID: deviceID, displayName: displayName)
+                    self.listen(on: nil, with: certificate)
                 }
             default:
                 break
@@ -118,7 +114,7 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
 
         listener.start(queue: .main)
         self.listener = listener
-        Self.log.info("server starting — deviceID=\(deviceID, privacy: .public)")
+        Self.log.info("server starting")
     }
 
     public func stop() {

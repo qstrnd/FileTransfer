@@ -28,7 +28,7 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
 
     /// The batch's transfer ID.
     public let id: String
-    public let peerID: UUID
+    public private(set) var peerID: UUID
     public let peerName: String
     public var items: [Item]
     /// Where and how the device could last be reached.
@@ -56,6 +56,13 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
         self.pass = pass
         self.isCancelled = isCancelled
         self.lastChange = lastChange
+    }
+
+    /// Earlier versions knew the device by a random ID.
+    public var withIDFromKey: UnfinishedSend {
+        var copy = self
+        if let id = pass.flatMap({ UUID(deviceKey: $0.serverKey) }) { copy.peerID = id }
+        return copy
     }
 
     public func isExpired(now: Date) -> Bool { now.timeIntervalSince(lastChange) > PartialTransfer.keptFor }

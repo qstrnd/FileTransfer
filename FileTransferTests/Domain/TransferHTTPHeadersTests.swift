@@ -7,14 +7,11 @@ import Testing
 
 struct TransferHTTPHeadersTests {
 
-    private let sender = TransferHTTPHeaders.Sender(
-        deviceID: UUID(uuidString: "6BB4B5A8-01BB-4E22-B7E2-0B0EEC5C5E0F")!,
-        displayName: "🦅 Keen Eagle"
-    )
+    private let sender = UUID(uuidString: "6BB4B5A8-01BB-4E22-B7E2-0B0EEC5C5E0F")!
     private let digest = String(repeating: "ab", count: 32)
 
-    private func roundTrip(_ item: IncomingTransferItemInfo) -> (item: IncomingTransferItemInfo, sender: TransferHTTPHeaders.Sender, sha256Hex: String)? {
-        TransferHTTPHeaders.decode(TransferHTTPHeaders.encode(item: item, sender: sender, sha256Hex: digest))
+    private func roundTrip(_ item: IncomingTransferItemInfo) -> (item: IncomingTransferItemInfo, senderID: UUID, sha256Hex: String?)? {
+        TransferHTTPHeaders.decode(TransferHTTPHeaders.encode(item: item, senderID: sender, sha256Hex: digest))
     }
 
     @Test func roundTrip_regularMedia() {
@@ -24,7 +21,7 @@ struct TransferHTTPHeadersTests {
         )
         let decoded = roundTrip(item)
         #expect(decoded?.item == item)
-        #expect(decoded?.sender == sender)
+        #expect(decoded?.senderID == sender)
         #expect(decoded?.sha256Hex == digest)
     }
 
@@ -50,7 +47,7 @@ struct TransferHTTPHeadersTests {
             payload: .media, kind: .regular, fileName: nil, fileExtension: "jpg"
         )
         let lowercased = Dictionary(
-            TransferHTTPHeaders.encode(item: item, sender: sender, sha256Hex: digest)
+            TransferHTTPHeaders.encode(item: item, senderID: sender, sha256Hex: digest)
                 .map { ($0.key.lowercased(), $0.value) },
             uniquingKeysWith: { first, _ in first }
         )
@@ -62,7 +59,7 @@ struct TransferHTTPHeadersTests {
             transferID: "aabbccdd00112233aabbccdd00112233", index: 0, total: 1,
             payload: .file, kind: .regular, fileName: "doc.pdf", fileExtension: "pdf"
         )
-        var headers = TransferHTTPHeaders.encode(item: item, sender: sender, sha256Hex: digest)
+        var headers = TransferHTTPHeaders.encode(item: item, senderID: sender, sha256Hex: digest)
         headers[TransferHTTPHeaders.nameHex] = nil
         #expect(TransferHTTPHeaders.decode(headers) == nil)
     }
@@ -72,16 +69,20 @@ struct TransferHTTPHeadersTests {
             transferID: "aabbccdd00112233aabbccdd00112233", index: 0, total: 1,
             payload: .media, kind: .regular, fileName: nil, fileExtension: "jpg"
         )
-        let valid = TransferHTTPHeaders.encode(item: item, sender: sender, sha256Hex: digest)
+        let valid = TransferHTTPHeaders.encode(item: item, senderID: sender, sha256Hex: digest)
 
         for key in [TransferHTTPHeaders.transferID, TransferHTTPHeaders.payload,
                     TransferHTTPHeaders.index, TransferHTTPHeaders.total,
-                    TransferHTTPHeaders.ext, TransferHTTPHeaders.sha256,
-                    TransferHTTPHeaders.senderID, TransferHTTPHeaders.senderNameHex] {
+                    TransferHTTPHeaders.ext, TransferHTTPHeaders.senderID] {
             var broken = valid
             broken[key] = nil
             #expect(TransferHTTPHeaders.decode(broken) == nil, "missing \(key) must be rejected")
         }
+
+        // It can follow later.
+        var later = valid
+        later[TransferHTTPHeaders.sha256] = nil
+        #expect(TransferHTTPHeaders.decode(later).map { $0.sha256Hex == nil } == true)
 
         var badDigest = valid
         badDigest[TransferHTTPHeaders.sha256] = "abc123"   // not 64 hex chars
@@ -101,7 +102,7 @@ struct TransferHTTPHeadersTests {
             transferID: "aabbccdd00112233aabbccdd00112233", index: 0, total: 1,
             payload: .media, kind: .regular, fileName: nil, fileExtension: "jpg"
         )
-        var headers = TransferHTTPHeaders.encode(item: item, sender: sender, sha256Hex: digest)
+        var headers = TransferHTTPHeaders.encode(item: item, senderID: sender, sha256Hex: digest)
         headers[TransferHTTPHeaders.kind] = "someFutureKind"
         #expect(TransferHTTPHeaders.decode(headers)?.item.kind == .regular)
     }

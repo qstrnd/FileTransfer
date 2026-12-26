@@ -9,7 +9,7 @@ import Foundation
 @MainActor
 public protocol HTTPTransferSending: AnyObject {
     /// Local identity stamped into upload headers; set when the session starts.
-    func setLocalIdentity(deviceID: UUID, displayName: String)
+    func setLocalIdentity(deviceID: UUID)
 
     /// True when no batches are in flight. Together with `onIdle` this lets
     /// the facade defer session teardown until outgoing transfers finish.

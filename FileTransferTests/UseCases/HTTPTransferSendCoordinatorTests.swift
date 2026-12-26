@@ -109,7 +109,7 @@ private struct Harness {
             store: store, checkEvery: checkEvery
         )
         authorizer.storeOutboundPass(UploadPass(token: "token", serverKey: "bob's key"), for: peer.deviceID!)
-        coordinator.setLocalIdentity(deviceID: UUID(), displayName: "🐱 Alice")
+        coordinator.setLocalIdentity(deviceID: UUID())
     }
 
     func makeTempFile(_ name: String, bytes: Int = 64) -> URL {

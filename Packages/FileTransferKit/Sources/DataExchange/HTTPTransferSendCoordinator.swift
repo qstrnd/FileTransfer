@@ -37,13 +37,17 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     /// Nil keeps sends in memory only.
     private let store: (any UnfinishedSendGate)?
 
+    /// From this size on, a file is on its way before its checksum is known.
+    /// Reading a smaller one first takes no time worth saving.
+    private let lateChecksumFrom: Int64
+
     /// Pieces of a file on their way at once. In the background the system
     /// finishes what it was given, but the app may not get to give it more.
     private static let partsAtOnce = 3
     private static let partsAtOnceInBackground = 64
     private var isInBackground = false
 
-    private var localIdentity: TransferHTTPHeaders.Sender?
+    private var localIdentity: UUID?
 
     init(
         uploadGate: any FileUploadGate,
@@ -54,9 +58,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         activityGate: (any TransferActivityGate)? = nil,
         authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
         store: (any UnfinishedSendGate)? = nil,
+        lateChecksumFrom: Int64 = 8 << 20,
         checkEvery: Duration = .seconds(2)
     ) {
         self.store = store
+        self.lateChecksumFrom = lateChecksumFrom
         self.checkEvery = checkEvery
         self.authorizer = authorizer
         self.uploadGate = UploadTurns(uploadGate)
@@ -96,6 +102,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         /// Where to read it: the batch's own copy once there is one.
         var fileURL: URL
         var sha256Hex: String?
+        /// Reading the file for its checksum.
+        var hashing: Task<Bool, Never>?
         var retryTask: Task<Void, Never>?
         var delivery = DeliveryProgress()
 
@@ -176,8 +184,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     // MARK: - HTTPTransferSending
 
-    func setLocalIdentity(deviceID: UUID, displayName: String) {
-        localIdentity = TransferHTTPHeaders.Sender(deviceID: deviceID, displayName: displayName)
+    func setLocalIdentity(deviceID: UUID) {
+        localIdentity = deviceID
         restore()
     }
 
@@ -308,43 +316,72 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     private func prepareAndUpload(itemKey: String) async {
         guard let (batch, item) = lookup(itemKey), case .preparing = item.state else { return }
-        do {
-            // The original is a temporary file, and the system may delete it
-            // before the peer is back. Without a copy the send isn't kept.
-            if let store, batch.peer.deviceID != nil, item.fileURL.lastPathComponent != item.keptName,
-               let copy = try? await store.keep(item.fileURL, as: item.keptName, for: batch.transferID) {
-                guard batches[batch.transferID] != nil else {
-                    if !cancelledSends.contains(where: { $0.id == batch.transferID }) { store.remove(batch.transferID) }
-                    return
-                }
-                item.fileURL = copy
+        // The original is a temporary file, and the system may delete it
+        // before the peer is back. Without a copy the send isn't kept.
+        if let store, batch.peer.deviceID != nil, item.fileURL.lastPathComponent != item.keptName,
+           let copy = try? await store.keep(item.fileURL, as: item.keptName, for: batch.transferID) {
+            guard batches[batch.transferID] != nil else {
+                if !cancelledSends.contains(where: { $0.id == batch.transferID }) { store.remove(batch.transferID) }
+                return
             }
-            // Checksum once per item; retries reuse it (the file is immutable
-            // for the transfer's duration — it's a picker/export temp copy).
-            if item.sha256Hex == nil {
-                item.sha256Hex = try await checksummer.sha256Hex(of: item.fileURL)
-                saveSoon(batch)
-            }
-        } catch {
-            Self.log.error("checksum failed for \(itemKey, privacy: .public): \(error.localizedDescription, privacy: .public)")
-            complete(item, in: batch, with: .failure(.sourceFileMissing))
-            return
+            item.fileURL = copy
         }
         guard case .preparing = item.state else { return }
-        uploadWhole(item, in: batch, attempt: 1)
+        if canChecksumLater(item, in: batch) {
+            uploadWhole(item, in: batch, attempt: 1)
+            guard await checksum(item, in: batch) else { return }
+            // Usually long before the last byte is there, so the peer can
+            // check the file and hand it over the moment it's complete, even
+            // when this app is suspended by then.
+            tellChecksum(of: item, in: batch)
+        } else {
+            guard await checksum(item, in: batch), case .preparing = item.state else { return }
+            uploadWhole(item, in: batch, attempt: 1)
+        }
+    }
+
+    private func canChecksumLater(_ item: Item, in batch: Batch) -> Bool {
+        item.sha256Hex == nil && store != nil && item.expectedBytes >= lateChecksumFrom
+            && (livePass(of: batch) ?? batch.pass)?.takesLateChecksum == true
+    }
+
+    /// Computes it once per item; the file doesn't change while it's sent.
+    /// Settles the item and returns false when the file is gone.
+    private func checksum(_ item: Item, in batch: Batch) async -> Bool {
+        if item.sha256Hex != nil { return true }
+        let hashing = item.hashing ?? Task {
+            do {
+                item.sha256Hex = try await checksummer.sha256Hex(of: item.fileURL)
+                saveSoon(batch)
+                return true
+            } catch {
+                Self.log.error("checksum failed for \(item.itemKey, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                stopUploads(of: item)
+                complete(item, in: batch, with: .failure(.sourceFileMissing))
+                return false
+            }
+        }
+        item.hashing = hashing
+        defer { item.hashing = nil }
+        return await hashing.value
+    }
+
+    private func tellChecksum(of item: Item, in batch: Batch) {
+        guard case .uploading = item.state, !item.running.isEmpty else { return }
+        askWhetherItArrived(item, in: batch)
     }
 
     /// What every request about the item says. Nil when it can't be sent.
     private func request(
         for item: Item, in batch: Batch, key: String, file: URL, bytes: Int64, extra: [String: String] = [:]
     ) -> FileUploadRequest? {
-        guard let localIdentity, let sha256Hex = item.sha256Hex else {
+        guard let localIdentity else {
             Self.log.error("no local identity — cannot build upload headers")
             return nil
         }
         guard let pass = livePass(of: batch) ?? batch.pass else { return nil }
         batch.pass = pass
-        var headers = TransferHTTPHeaders.encode(item: item.info, sender: localIdentity, sha256Hex: sha256Hex)
+        var headers = TransferHTTPHeaders.encode(item: item.info, senderID: localIdentity, sha256Hex: item.sha256Hex)
         headers[TransferHTTPHeaders.auth] = pass.token
         if store != nil { headers[TransferHTTPHeaders.resumes] = "1" }
         headers.merge(extra) { $1 }
@@ -381,7 +418,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         guard !batch.fellBackToDirect, !item.isDone else { return }
         guard item.sha256Hex != nil else {
             item.state = .preparing
-            return prepare([item])
+            Task { [weak self] in
+                guard let self, await checksum(item, in: batch), case .preparing = item.state else { return }
+                askAndUpload(item, in: batch, attempt: attempt)
+            }
+            return
         }
         // Pieces need a place to be cut to.
         guard store != nil else { return uploadWhole(item, in: batch, attempt: attempt) }
@@ -506,7 +547,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
                 guard !Task.isCancelled, let self, !batch.isOnHold,
                       let item = batch.items.values.first(where: \.isPaused) else { return }
                 await refreshEndpoint(of: batch)
-                guard item.sha256Hex != nil, let request = request(
+                guard await checksum(item, in: batch), let request = request(
                     for: item, in: batch, key: item.itemKey, file: item.fileURL, bytes: item.expectedBytes) else { return }
                 switch await uploadGate.missingBytes(of: request) {
                 case .failed(.rejected(status: 403)):
@@ -611,7 +652,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     /// The answer to an upload can get lost on the way, and then nothing tells
     /// that the file is there: the upload would look unfinished for a minute.
     private func askWhetherItArrived(_ item: Item, in batch: Batch) {
-        guard case .uploading = item.state, !item.running.isEmpty, !item.isAsked, let request = request(
+        guard case .uploading = item.state, !item.running.isEmpty, !item.isAsked, item.sha256Hex != nil, let request = request(
             for: item, in: batch, key: item.itemKey, file: item.fileURL, bytes: item.expectedBytes) else { return }
         item.isAsked = true
         Task { [weak self] in
@@ -952,7 +993,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     nonisolated private static func sendError(from outcome: FileUploadOutcome) -> TransferSendError {
         switch outcome {
-        case .delivered:               .peerUnreachable // unreachable in practice
+        case .delivered, .awaitingChecksum: .peerUnreachable // unreachable in practice
         case .cancelled:               .cancelled
         case .rejected(let status):    .serverRejected(status: status)
         case .transport(let message):  .connectionFailed(message)
@@ -1012,8 +1053,8 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
         case .delivered where itemKey != item.itemKey:
             item.arrived += Int64(upload.range.count)
             uploadNextParts(of: item, in: batch)
-        case .rejected(status: 416):
-            // It has a part of the file already.
+        case .awaitingChecksum, .rejected(status: 416):
+            // All there but the checksum, or a part of it from before.
             askAndUpload(item, in: batch, attempt: attempt + 1)
         case .delivered:
             item.progress.completedUnitCount = item.progress.totalUnitCount

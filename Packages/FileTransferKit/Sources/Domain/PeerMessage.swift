@@ -8,13 +8,15 @@ import Foundation
 public nonisolated enum PeerMessage: Codable, Equatable, Sendable {
     /// Opens a connection: who is asking. `isReconnect` is set when the asking
     /// device was already accepted before.
-    case hello(deviceID: UUID, name: String, isReconnect: Bool)
-    case accepted(deviceID: UUID, name: String)
+    case hello(PeerIntroduction, isReconnect: Bool)
+    case accepted(PeerIntroduction)
     case declined
     /// The asking device withdrew before it got an answer.
     case cancelled
     /// The sender is closing the connection.
     case bye
+    /// The sender goes by another name now.
+    case renamed(String)
 
     case text(String)
     case contact(Data)

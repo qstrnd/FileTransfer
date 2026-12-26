@@ -36,6 +36,15 @@ public nonisolated struct ConnectionRecord: Codable, Equatable, Sendable {
 }
 
 extension ConnectionRecord {
+    /// The same device under the ID its key gives it. Earlier versions made up
+    /// a random one.
+    public var withIDFromKey: ConnectionRecord {
+        guard let id = keyFingerprint.flatMap(UUID.init(deviceKey:)), id != deviceID else { return self }
+        return ConnectionRecord(
+            deviceID: id, displayName: displayName, lastConnected: lastConnected, lastSent: lastSent,
+            keyFingerprint: keyFingerprint, isTrusted: isTrusted)
+    }
+
     public var untrusted: ConnectionRecord {
         var copy = self
         copy.isTrusted = nil

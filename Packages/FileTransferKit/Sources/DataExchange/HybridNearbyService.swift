@@ -1,3 +1,4 @@
+import CoreNetworking
 import CoreSystem
 import CoreSystemInterfaces
 import Domain
@@ -27,6 +28,7 @@ public final class HybridNearbyService: NearbySessionService {
     /// off — no activities are requested anywhere in the stack.
     private let activityGate: (any TransferActivityGate)?
     private let uploadAuthorizer: any UploadAuthorizing
+    private let certificate: () -> DeviceCertificate?
 
     public init(
         direct: any PeerConnectionService = NetworkNearbyService(),
@@ -38,8 +40,10 @@ public final class HybridNearbyService: NearbySessionService {
         activityGate: (any TransferActivityGate)? =
             TransferFeatureFlags.backgroundTransferAndLiveActivity ? TransferActivityController() : nil,
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
-        backgroundKeeper: any BackgroundTimeGate = BackgroundActivityKeeper.forTransfers()
+        backgroundKeeper: any BackgroundTimeGate = BackgroundActivityKeeper.forTransfers(),
+        certificate: @autoclosure @escaping () -> DeviceCertificate? = .device
     ) {
+        self.certificate = certificate
         self.backgroundKeeper = backgroundKeeper
         self.uploadAuthorizer = uploadAuthorizer
         self.direct = direct
@@ -134,13 +138,28 @@ public final class HybridNearbyService: NearbySessionService {
 
     // MARK: - NearbySessionService (over the connection)
 
-    public func start(displayName: String, deviceID: UUID) {
+    /// The device's key can't be read before the first unlock after a restart.
+    /// Nothing starts until then: with another key, this would be a stranger to
+    /// everyone who knows the device.
+    private var waitForKey: Task<Void, Never>?
+
+    public func start(displayName: String) {
+        waitForKey?.cancel()
+        guard let deviceID = certificate()?.deviceID else {
+            Self.log.warning("no key yet — trying again")
+            waitForKey = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                self?.start(displayName: displayName)
+            }
+            return
+        }
         stopDeferred = false
-        direct.start(displayName: displayName, deviceID: deviceID)
+        direct.start(displayName: displayName)
         if TransferFeatureFlags.httpDataPlane {
-            server.start(deviceID: deviceID, displayName: displayName)
+            server.start()
             endpointResolver.start()
-            httpSender.setLocalIdentity(deviceID: deviceID, displayName: displayName)
+            httpSender.setLocalIdentity(deviceID: deviceID)
         }
         // Started again while running, for a new name: transfers go on.
         guard !isStarted else { return }
@@ -171,6 +190,7 @@ public final class HybridNearbyService: NearbySessionService {
     public var isReceiving: Bool { server.activeReceptionCount > 0 || direct.isReceiving }
 
     public func stop() {
+        waitForKey?.cancel()
         isStarted = false
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
             && (!httpSender.isIdle || server.isBusy)
@@ -309,7 +329,7 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     public func didReceiveInvitation(from peer: Peer)    { delegate?.didReceiveInvitation(from: peer) }
     public func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
     public func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }
-    public func didFindDifferentKey(for peer: Peer)      { delegate?.didFindDifferentKey(for: peer) }
+    public func didIdentify(_ peer: Peer, as known: Peer) { delegate?.didIdentify(peer, as: known) }
     public func didCompareKeys(with peer: Peer, code: String) { delegate?.didCompareKeys(with: peer, code: code) }
     public func didAnswerComparison(_ matches: Bool, from peer: Peer) { delegate?.didAnswerComparison(matches, from: peer) }
     public func didReceive(message: TransferMessage)     { delegate?.didReceive(message: message) }

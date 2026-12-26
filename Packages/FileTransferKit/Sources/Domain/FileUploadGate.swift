@@ -37,6 +37,8 @@ public nonisolated struct FileUploadRequest: Sendable {
 public nonisolated enum FileUploadOutcome: Sendable, Equatable {
     /// 200 (stored) or 409 (already stored — a retry after a lost response).
     case delivered
+    /// 202: all of it is there. It counts once the checksum follows.
+    case awaitingChecksum
     /// Any other HTTP status.
     case rejected(status: Int)
     /// Connection-level failure: refused, reset, timeout, unreachable.

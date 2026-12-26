@@ -28,28 +28,43 @@ struct NetworkNearbyServiceTests {
         var received: [(name: String?, data: Data)] = []
         var acceptsAll = false
 
+        @MainActor private final class Known { weak var device: Device? }
         @MainActor private final class Screen { var onChange: (Bool) -> Void = { _ in } }
 
-        init(_ name: String, id: UUID = UUID(), certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30)) {
-            self.id = id
+        var known: [UUID] = []
+        let announcement: DeviceAnnouncement
+
+        init(_ name: String, certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30)) {
             self.name = name
-            self.certificate = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+            let own = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+            self.certificate = own
+            id = own.deviceID
+            announcement = DeviceAnnouncement(of: own.deviceID)
+            let knows = Known()
             let screen = Screen()
             service = NetworkNearbyService(
-                certificate: self.certificate, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout,
+                certificate: own, knownDevices: { knows.device?.known ?? [] }, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout,
                 keepScreenOn: { screen.onChange($0) })
             screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
+            knows.device = self
             service.delegate = self
-            service.start(displayName: name, deviceID: id)
+            service.start(displayName: name)
         }
 
         var peer: Peer { Peer(displayName: name, deviceID: id) }
 
-        func finds(_ other: Device, instance: String = "a") async {
-            #expect(await NetworkNearbyServiceTests.wait { other.service.port != nil })
-            service.devicesFound([.init(
-                deviceID: other.id, name: other.name, instance: instance,
-                endpoint: .hostPort(host: "127.0.0.1", port: other.service.port ?? 1))])
+        /// - Parameter pretending: announces itself as this device.
+        func entry(pretending: Device? = nil) -> NetworkNearbyService.Found {
+            .init(
+                announcement: (pretending ?? self).announcement, name: (pretending ?? self).name,
+                endpoint: .hostPort(host: "127.0.0.1", port: service.port ?? 1))
+        }
+
+        /// Finds devices this one has met before. The peer is known by its ID.
+        func finds(_ others: Device...) async {
+            #expect(await NetworkNearbyServiceTests.wait { others.allSatisfy { $0.service.port != nil } })
+            known += others.map(\.id)
+            service.devicesFound(others.map { $0.entry() })
         }
 
         private func log(_ event: String, _ peer: Peer) { events.append("\(event) \(peer.displayName)"); peers.append(peer) }
@@ -62,7 +77,8 @@ struct NetworkNearbyServiceTests {
         func didReceiveInvitation(from peer: Peer) { log("asked", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didReceiveReconnectInvitation(from peer: Peer) { log("reconnects", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didCancelInvitation(from peer: Peer) { log("cancelled", peer) }
-        func didFindDifferentKey(for peer: Peer) { log("wrong key", peer) }
+        var identified: [(Peer, Peer)] = []
+        func didIdentify(_ peer: Peer, as known: Peer) { identified.append((peer, known)) }
         var codes: [String] = []
         func didCompareKeys(with peer: Peer, code: String) { codes.append(code); log("code", peer) }
         func didAnswerComparison(_ matches: Bool, from peer: Peer) { log(matches ? "same code" : "other code", peer) }
@@ -138,7 +154,7 @@ struct NetworkNearbyServiceTests {
         let (fox, owl) = await connectedPair()
         defer { fox.service.stop(); owl.service.stop() }
         fox.events = []; owl.events = []
-        fox.service.start(displayName: fox.name, deviceID: fox.id)
+        fox.service.start(displayName: fox.name)
         #expect(fox.events == ["found 🦉 Owl"])
         fox.service.connect(to: owl.peer, isReconnect: true)
         #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
@@ -212,72 +228,92 @@ struct NetworkNearbyServiceTests {
 
     // MARK: - Identity
 
-    @Test func aReconnectInsistsOnTheKnownKey() async {
-        let fox = Device("🦊 Fox"), impostor = Device("🦉 Owl")
-        defer { fox.service.stop(); impostor.service.stop() }
+    /// Anybody can repeat what a device announces, but not prove its key.
+    @Test func someoneElseAnsweringForAKnownDevice_isRefused() async {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl"), impostor = Device("👻 Ghost")
+        defer { for device in [fox, owl, impostor] { device.service.stop() } }
         impostor.acceptsAll = true
-        await fox.finds(impostor)
-        let expected = Peer(displayName: "🦉 Owl", deviceID: impostor.id, keyFingerprint: "the real owl's key")
-        fox.service.connect(to: expected, isReconnect: true)
+        fox.known = [owl.id]
+        #expect(await Self.wait { impostor.service.port != nil })
+        fox.service.devicesFound([impostor.entry(pretending: owl)])
+        fox.service.connect(to: owl.peer, isReconnect: true)
         #expect(await Self.wait { fox.events.last == "disconnected 🦉 Owl" })
-        #expect(fox.events == ["found 🦉 Owl", "wrong key 🦉 Owl", "disconnected 🦉 Owl"])
-        fox.service.send(text: "secret", to: expected)
+        #expect(fox.events == ["found 🦉 Owl", "lost 🦉 Owl", "disconnected 🦉 Owl"], "not offered again")
+        fox.service.send(text: "secret", to: owl.peer)
         #expect(await Self.wait { impostor.events.last == "disconnected 🦊 Fox" })
         #expect(!impostor.events.contains { $0.hasPrefix("text") })
     }
 
-    @Test func reconnectingToADeviceThatIsAsking_doesNotLetAnImpostorIn() async {
-        let fox = Device("🦊 Fox"), impostor = Device("🦉 Owl")
-        defer { fox.service.stop(); impostor.service.stop() }
-        await impostor.finds(fox)
-        impostor.service.connect(to: fox.peer, isReconnect: true)
-        #expect(await Self.wait { fox.events.last == "reconnects 🦉 Owl" })
-        // Auto-connect, while the user is still being asked.
-        let expected = Peer(displayName: "🦉 Owl", deviceID: impostor.id, keyFingerprint: "the real owl's key")
-        fox.service.connect(to: expected, isReconnect: true)
-        #expect(await Self.wait { fox.events.last == "disconnected 🦉 Owl" })
-        #expect(fox.events == ["reconnects 🦉 Owl", "wrong key 🦉 Owl", "disconnected 🦉 Owl"])
-        #expect(!impostor.events.contains { $0.hasPrefix("connected") })
-        // The request is still there for the user to answer.
-        fox.service.acceptInvitation(from: impostor.peer)
-        #expect(await Self.wait { impostor.events.last == "connected 🦊 Fox" })
+    /// Nor keep the real one from being reached.
+    @Test func theRealDeviceIsFoundBehindAnImpostor() async {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl"), impostor = Device("👻 Ghost")
+        defer { for device in [fox, owl, impostor] { device.service.stop() } }
+        owl.acceptsAll = true
+        impostor.acceptsAll = true
+        fox.known = [owl.id]
+        #expect(await Self.wait { impostor.service.port != nil && owl.service.port != nil })
+        // Announced by the owl's launch before, which someone recorded.
+        let recorded = NetworkNearbyService.Found(
+            announcement: DeviceAnnouncement(of: owl.id), name: owl.name, endpoint: impostor.entry().endpoint)
+        fox.service.devicesFound([owl.entry(), recorded])
+        fox.service.connect(to: owl.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+        #expect(fox.peers.last?.keyFingerprint == owl.certificate.fingerprint)
+        #expect(!fox.events.contains { $0.hasPrefix("disconnected") })
     }
 
-    @Test func reconnectingToADeviceThatIsAsking_withTheRightKey_connects() async {
+    @Test func aStrangerIsListedUnderATemporaryID_untilItAnswers() async throws {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.acceptsAll = true
+        #expect(await Self.wait { owl.service.port != nil })
+        fox.service.devicesFound([owl.entry()])
+        let stranger = try #require(fox.peers.last)
+        #expect(stranger.deviceID != owl.id)
+        fox.service.connect(to: stranger, isReconnect: false)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+        #expect(fox.identified.map(\.0) == [stranger] && fox.identified.map(\.1) == [owl.peer])
+        #expect(fox.peers.last == owl.peer)
+        // Recognised from now on.
+        fox.service.refreshDiscovery()
+        #expect(fox.peers.last == owl.peer)
+    }
+
+    @Test func aStrangerThatAsks_isTheOneInTheList() async throws {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
+        defer { fox.service.stop(); owl.service.stop() }
+        await fox.finds(owl)
+        #expect(await Self.wait { fox.service.port != nil })
+        owl.service.devicesFound([fox.entry()])
+        let stranger = try #require(owl.peers.last)
+        fox.service.connect(to: owl.peer, isReconnect: false)
+        #expect(await Self.wait { owl.events.last == "asked 🦊 Fox" })
+        #expect(owl.identified.map(\.0) == [stranger] && owl.peers.last == fox.peer)
+    }
+
+    @Test func aReconnectSaysSo() async {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.acceptsAll = true
+        await fox.finds(owl)
+        fox.service.connect(to: owl.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+        #expect(owl.events.first == "reconnects 🦊 Fox")
+    }
+
+    @Test func connectingToADeviceThatIsAsking_accepts() async {
         let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
         defer { fox.service.stop(); owl.service.stop() }
         await owl.finds(fox)
         owl.service.connect(to: fox.peer, isReconnect: true)
         #expect(await Self.wait { fox.events.last == "reconnects 🦉 Owl" })
-        fox.service.connect(to: Peer(displayName: "🦉 Owl", deviceID: owl.id, keyFingerprint: owl.certificate.fingerprint), isReconnect: true)
+        fox.service.connect(to: owl.peer, isReconnect: true)
         #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" && owl.events.last == "connected 🦊 Fox" })
-    }
-
-    @Test func theRightKeyReconnects() async {
-        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
-        defer { fox.service.stop(); owl.service.stop() }
-        owl.acceptsAll = true
-        await fox.finds(owl)
-        fox.service.connect(to: Peer(displayName: "🦉 Owl", deviceID: owl.id, keyFingerprint: owl.certificate.fingerprint), isReconnect: true)
-        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
-        #expect(owl.events.first == "reconnects 🦊 Fox")
-    }
-
-    @Test func aStolenIDCannotTakeOverAConnection() async {
-        let (fox, owl) = await connectedPair()
-        let thief = Device("🦊 Fox", id: fox.id)
-        defer { fox.service.stop(); owl.service.stop(); thief.service.stop() }
-        await thief.finds(owl)
-        thief.service.connect(to: owl.peer, isReconnect: true)
-        #expect(await Self.wait { thief.events.last == "disconnected 🦉 Owl" })
-        #expect(owl.events == ["asked 🦊 Fox", "connected 🦊 Fox"])
-        fox.service.send(text: "still here", to: owl.peer)
-        #expect(await Self.wait { owl.events.last == "text still here from 🦊 Fox" })
     }
 
     @Test func aDeviceThatRestartedReplacesItsOldConnection() async {
         let (fox, owl) = await connectedPair()
-        let again = Device("🦊 Fox", id: fox.id, certificate: fox.certificate)
+        let again = Device("🦊 Fox", certificate: fox.certificate)
         defer { fox.service.stop(); owl.service.stop(); again.service.stop() }
         await again.finds(owl)
         again.service.connect(to: owl.peer, isReconnect: true)
@@ -381,8 +417,8 @@ struct NetworkNearbyServiceTests {
     @Test func aNewNameReachesTheOtherDevice_overTheSameConnection() async {
         let (fox, owl) = await connectedPair()
         defer { fox.service.stop(); owl.service.stop() }
-        fox.service.start(displayName: "🐺 Wolf", deviceID: fox.id)
-        owl.service.start(displayName: "🦆 Duck", deviceID: owl.id)
+        fox.service.start(displayName: "🐺 Wolf")
+        owl.service.start(displayName: "🦆 Duck")
         #expect(await Self.wait { owl.events.last == "found 🐺 Wolf" && fox.events.last == "found 🦆 Duck" })
         fox.service.send(text: "still here", to: owl.peer)
         #expect(await Self.wait { owl.events.last == "text still here from 🐺 Wolf" })
@@ -464,12 +500,14 @@ struct NetworkNearbyServiceTests {
     @Test func aDeviceListedTwiceIsLostOnlyWhenBothEntriesGo() {
         let fox = Device("🦊 Fox"), owl = UUID()
         defer { fox.service.stop() }
-        func entry(_ instance: String, _ name: String = "🦉 Owl") -> NetworkNearbyService.Found {
-            .init(deviceID: owl, name: name, instance: instance, endpoint: .hostPort(host: "127.0.0.1", port: 1))
+        fox.known = [owl]
+        func entry(_ name: String) -> NetworkNearbyService.Found {
+            .init(announcement: DeviceAnnouncement(of: owl), name: name, endpoint: .hostPort(host: "127.0.0.1", port: 1))
         }
-        fox.service.devicesFound([entry("old")])
-        fox.service.devicesFound([entry("old"), entry("new", "🦉 New")])
-        fox.service.devicesFound([entry("new", "🦉 New")])
+        let old = entry("🦉 Owl"), new = entry("🦉 New")
+        fox.service.devicesFound([old])
+        fox.service.devicesFound([old, new])
+        fox.service.devicesFound([new])
         fox.service.devicesFound([])
         #expect(fox.events == ["found 🦉 Owl", "found 🦉 New", "lost 🦉 New"])
     }
@@ -477,7 +515,7 @@ struct NetworkNearbyServiceTests {
     @Test func aDeviceDoesNotFindItself() {
         let fox = Device("🦊 Fox")
         defer { fox.service.stop() }
-        fox.service.devicesFound([.init(deviceID: fox.id, name: "🦊 Fox", instance: "a", endpoint: .hostPort(host: "127.0.0.1", port: 1))])
+        fox.service.devicesFound([fox.entry()])
         #expect(fox.events.isEmpty)
     }
 }

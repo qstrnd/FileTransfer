@@ -27,7 +27,7 @@ nonisolated enum PeerChannel {
         // SecIdentity is a valid argument by construction.
         let identity = sec_identity_create(certificate.identity)!
         return .parameters {
-            QUIC(alpn: ["filetransfer/1"])
+            QUIC(alpn: ["filetransfer/2"])
                 .idleTimeout(60_000)
                 .initialMaxBidirectionalStreams(64)
                 .initialMaxData(16 << 20)

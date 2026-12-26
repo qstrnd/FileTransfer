@@ -30,7 +30,7 @@ struct SendProgressTests {
         var reports: [Int64] = []
         init(_ real: HTTPTransferSendCoordinator) { self.real = real }
 
-        func setLocalIdentity(deviceID: UUID, displayName: String) { real.setLocalIdentity(deviceID: deviceID, displayName: displayName) }
+        func setLocalIdentity(deviceID: UUID) { real.setLocalIdentity(deviceID: deviceID) }
         var isIdle: Bool { real.isIdle }
         var onIdle: (@MainActor () -> Void)? { get { real.onIdle } set { real.onIdle = newValue } }
         func peerReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {
@@ -49,6 +49,7 @@ struct SendProgressTests {
         let peer: Peer
         let tokens = UploadTokenAuthorizer()
         let resolver = FixedResolver()
+        private static var known: [UUID] = []
         let direct: NetworkNearbyService
         let server: HTTPFileTransferServer
         let sender: ListeningSender
@@ -56,9 +57,10 @@ struct SendProgressTests {
         var isConnected = false
 
         init(_ name: String) {
-            peer = Peer(displayName: name, deviceID: UUID())
             let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
-            direct = NetworkNearbyService(certificate: certificate, uploadAuthorizer: tokens, usesBonjour: false)
+            peer = Peer(displayName: name, deviceID: certificate.deviceID)
+            Self.known.append(certificate.deviceID)
+            direct = NetworkNearbyService(certificate: certificate, knownDevices: { Self.known }, uploadAuthorizer: tokens, usesBonjour: false)
             server = HTTPFileTransferServer(
                 authorizer: tokens, certificate: certificate,
                 store: PartialTransferStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
@@ -67,9 +69,9 @@ struct SendProgressTests {
                 endpointResolver: resolver, directFallback: direct, authorizer: tokens))
             service = HybridNearbyService(
                 direct: direct, server: server, endpointResolver: resolver,
-                httpSender: sender, activityGate: nil, uploadAuthorizer: tokens)
+                httpSender: sender, activityGate: nil, uploadAuthorizer: tokens, certificate: certificate)
             service.delegate = self
-            service.start(displayName: name, deviceID: peer.deviceID!)
+            service.start(displayName: name)
         }
 
         func didDiscover(peer: Peer) {}
@@ -97,7 +99,7 @@ struct SendProgressTests {
         #expect(await Self.wait { owl.direct.port != nil && (owl.server.port ?? 0) != 0 })
         fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: owl.server.port ?? 1)
         fox.direct.devicesFound([.init(
-            deviceID: owl.peer.deviceID!, name: owl.peer.displayName, instance: "a",
+            announcement: DeviceAnnouncement(of: owl.peer.deviceID!), name: owl.peer.displayName,
             endpoint: .hostPort(host: "127.0.0.1", port: owl.direct.port ?? 1))])
         fox.service.connect(to: owl.peer, isReconnect: false)
         #expect(await Self.wait {

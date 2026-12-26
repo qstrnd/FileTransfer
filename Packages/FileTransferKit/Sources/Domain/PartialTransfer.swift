@@ -6,7 +6,11 @@ import Foundation
 public nonisolated struct PartialTransfer: Codable, Sendable {
     public struct Item: Codable, Sendable {
         public let info: IncomingTransferItemInfo
-        public let sha256Hex: String
+        /// Nil until the sender says so: it can start before it has read all
+        /// of a large file.
+        public var sha256Hex: String?
+        /// Of the bytes as they came in, when they all came in one go.
+        public var arrivedSHA256Hex: String?
         public let size: Int64
         public var received = ByteRangeSet()
         /// All there, and its checksum was right.
@@ -14,7 +18,7 @@ public nonisolated struct PartialTransfer: Codable, Sendable {
 
         public init(
             info: IncomingTransferItemInfo,
-            sha256Hex: String,
+            sha256Hex: String?,
             size: Int64,
             received: ByteRangeSet = ByteRangeSet(),
             isComplete: Bool = false

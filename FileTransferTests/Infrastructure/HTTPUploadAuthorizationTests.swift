@@ -82,7 +82,7 @@ struct HTTPUploadAuthorizationTests {
                                             payload: .file, kind: .regular,
                                             fileName: "hello.txt", fileExtension: "txt")
         var headers = TransferHTTPHeaders.encode(
-            item: info, sender: .init(deviceID: peer, displayName: "Fox"),
+            item: info, senderID: peer,
             sha256Hex: SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined())
         if let token { headers[TransferHTTPHeaders.auth] = token }
 
@@ -102,17 +102,17 @@ struct HTTPUploadAuthorizationTests {
     }
 
     @Test func uploadWithAnotherPeersTokenIsForbidden() async throws {
-        #expect(try await upload(token: auth.issueToken(for: UUID())) == .rejected(status: 403))
+        #expect(try await upload(token: auth.issueToken(for: UUID(), name: "🦊 Fox")) == .rejected(status: 403))
     }
 
     @Test func uploadWithIssuedTokenIsAccepted() async throws {
-        #expect(try await upload(token: auth.issueToken(for: peer)) == .delivered)
+        #expect(try await upload(token: auth.issueToken(for: peer, name: "🦊 Fox")) == .delivered)
     }
 
     /// Someone else answering at the peer's address gets neither file nor token,
     /// and the failure is one that falls back to the direct connection.
     @Test func nothingIsSentToAServerWithAnotherKey() async throws {
-        let outcome = try await upload(token: auth.issueToken(for: peer), serverKey: "another key")
+        let outcome = try await upload(token: auth.issueToken(for: peer, name: "🦊 Fox"), serverKey: "another key")
         guard case .transport = outcome else { Issue.record("got \(outcome)"); return }
         #expect(TransferRetryPolicy().decision(outcome: outcome, attempt: 3) == .fallbackToDirect)
     }
@@ -125,7 +125,7 @@ struct HTTPUploadAuthorizationTests {
         let client = BackgroundURLSessionUploadClient(configuration: .ephemeral)
         let outcomes = Outcomes()
         client.events = outcomes
-        let token = auth.issueToken(for: peer)
+        let token = auth.issueToken(for: peer, name: "🦊 Fox")
         for index in 0..<5 {
             let body = Data("hello \(index)".utf8)
             let file = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).txt")
@@ -135,7 +135,7 @@ struct HTTPUploadAuthorizationTests {
                 transferID: "t2", index: index, total: 5, payload: .file, kind: .regular,
                 fileName: "\(index).txt", fileExtension: "txt")
             var headers = TransferHTTPHeaders.encode(
-                item: info, sender: .init(deviceID: peer, displayName: "Fox"),
+                item: info, senderID: peer,
                 sha256Hex: SHA256.hash(data: body).map { String(format: "%02x", $0) }.joined())
             headers[TransferHTTPHeaders.auth] = token
             let outcome = await withCheckedContinuation { continuation in

@@ -29,7 +29,7 @@ private final class SpyNearbyService: NearbySessionService {
     private(set) var sendTextCalls: [(text: String, peer: Peer)] = []
 
     private(set) var startedAs: [String] = []
-    func start(displayName: String, deviceID: UUID) { startCallCount += 1; startedAs.append(displayName) }
+    func start(displayName: String) { startCallCount += 1; startedAs.append(displayName) }
     func stop() { stopCallCount += 1 }
     func connect(to peer: Peer, isReconnect: Bool) { connectCalls.append((peer, isReconnect)) }
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
@@ -847,7 +847,7 @@ struct SearchViewModelTests {
         let (vm, service) = makeVM(history: history)
         vm.peerDiscovered(Peer(displayName: "🦊 Fox", deviceID: known.deviceID))
         vm.connect(to: Peer(displayName: "🦊 Fox", deviceID: known.deviceID))
-        #expect(service.connectCalls.first?.peer.keyFingerprint == "key")
+        #expect(service.connectCalls.first?.isReconnect == true)
     }
 
     @Test func aKnownIDWithAnotherKey_hasToAsk() {
@@ -880,30 +880,34 @@ struct SearchViewModelTests {
         #expect(vm.pendingInvitationFrom == impostor)
     }
 
-    @Test func keyChanged_afterATap_saysSoAndStartsOver() {
-        let known = peer("🦊 Fox")
-        let history = InMemoryConnectionHistoryStore()
-        history.record(peer: known)
-        let (vm, service, toasts) = makeVMWithToast(history: history)
-        vm.peerDiscovered(known)
-        vm.connect(to: known)
-        vm.peerKeyChanged(known)
-        vm.peerDisconnected(known)
-        #expect(toasts.shownIDs == ["keyChanged"] && vm.peerStates[known] == .rejected)
-        vm.connect(to: known)
-        #expect(service.connectCalls.last?.isReconnect == false && service.connectCalls.last?.peer.keyFingerprint == nil)
+    /// Listed under a temporary ID until it proves its key.
+    @Test func aStrangerThatIsIdentified_keepsItsPlaceAndState() {
+        let (vm, _) = makeVM()
+        let before = peer("🐬 Dolphin"), stranger = peer("🦊 Fox"), after = peer("🦉 Owl")
+        let known = Peer(displayName: "🦊 Fox", deviceID: UUID())
+        for peer in [before, stranger, after] { vm.peerDiscovered(peer) }
+        vm.connect(to: stranger)
+        vm.peerIdentified(stranger, as: known)
+        #expect(vm.discoveredPeers == [before, known, after])
+        #expect(vm.peerStates[known] == .connecting && vm.peerStates[stranger] == nil)
+        #expect(vm.placeID(of: known) == stranger.id, "it doesn't blink")
+        vm.peerConnected(Peer(displayName: "🦊 Fox", deviceID: known.deviceID, keyFingerprint: "key"))
+        #expect(vm.peerStates[known] == .connected)
     }
 
-    @Test func keyChanged_whileReconnectingByItself_keepsTheKnownKey() async {
-        let known = peer("🦊 Fox")
+    @Test func aStrangerThatWasDisconnectedByHand_staysSoUnderItsRealID() async {
+        let stranger = peer("🦊 Fox"), known = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")
         let history = InMemoryConnectionHistoryStore()
         history.record(peer: known)
-        let (vm, service, toasts) = makeVMWithToast(history: history)
+        let (vm, service) = makeVM(history: history)
         vm.handleForeground()
+        vm.peerDiscovered(stranger)
+        vm.connect(to: stranger)
+        vm.cancelConnect(to: stranger)
+        vm.peerIdentified(stranger, as: known)
         vm.peerDiscovered(known)
-        #expect(await waitUntil { service.connectCalls.count == 1 })
-        vm.peerKeyChanged(known)
-        #expect(toasts.shownIDs.isEmpty && history.keyFingerprint(for: known.deviceID) == "key")
+        for _ in 0..<20 { await Task.yield() }
+        #expect(service.connectCalls.count == 1)
     }
 
     @Test func connect_toAKnownDevice_showsNoToast() {

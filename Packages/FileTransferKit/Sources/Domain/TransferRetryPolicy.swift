@@ -31,7 +31,7 @@ public nonisolated struct TransferRetryPolicy: Sendable {
     /// - Parameter attempt: 1-based number of the attempt that just failed.
     public func decision(outcome: FileUploadOutcome, attempt: Int) -> RetryDecision {
         switch outcome {
-        case .delivered:
+        case .delivered, .awaitingChecksum:
             return .fail // Not a failure; callers never ask. Defensive default.
         case .rejected(let status) where status == 422 || (500...599).contains(status):
             return retryOrFallback(attempt: attempt)

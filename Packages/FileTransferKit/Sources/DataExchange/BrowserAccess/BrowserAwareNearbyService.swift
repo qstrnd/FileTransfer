@@ -20,8 +20,8 @@ public final class BrowserAwareNearbyService: NearbySessionService {
 
     public var isReceiving: Bool { nearby.isReceiving }
 
-    public func start(displayName: String, deviceID: UUID) {
-        nearby.start(displayName: displayName, deviceID: deviceID)
+    public func start(displayName: String) {
+        nearby.start(displayName: displayName)
         browser.resume(hostName: displayName)
     }
 

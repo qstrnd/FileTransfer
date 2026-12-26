@@ -36,6 +36,7 @@ struct TransferBenchmark {
         let peer: Peer
         let tokens = UploadTokenAuthorizer()
         let resolver = Resolver()
+        private static var known: [UUID] = []
         let direct: NetworkNearbyService
         let server: HTTPFileTransferServer
         let service: HybridNearbyService
@@ -45,9 +46,10 @@ struct TransferBenchmark {
         var firstByte: ContinuousClock.Instant?
 
         init(_ name: String, uploads: any FileUploadGate) {
-            peer = Peer(displayName: name, deviceID: UUID())
             let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
-            direct = NetworkNearbyService(certificate: certificate, uploadAuthorizer: tokens, usesBonjour: false)
+            peer = Peer(displayName: name, deviceID: certificate.deviceID)
+            Self.known.append(certificate.deviceID)
+            direct = NetworkNearbyService(certificate: certificate, knownDevices: { Self.known }, uploadAuthorizer: tokens, usesBonjour: false)
             server = HTTPFileTransferServer(
                 authorizer: tokens, certificate: certificate, store: PartialTransferStore(folder: folder.appending(path: "in")))
             service = HybridNearbyService(
@@ -55,9 +57,9 @@ struct TransferBenchmark {
                 httpSender: HTTPTransferSendCoordinator(
                     uploadGate: uploads, endpointResolver: resolver, directFallback: direct,
                     authorizer: tokens, store: UnfinishedSendStore(folder: folder.appending(path: "out"))),
-                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: Background())
+                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: Background(), certificate: certificate)
             service.delegate = self
-            service.start(displayName: name, deviceID: peer.deviceID!)
+            service.start(displayName: name)
         }
 
         func end() {
@@ -132,7 +134,7 @@ struct TransferBenchmark {
         defer { wifi?.stop() }
         if !load.isDirect { fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: wifi?.port ?? owl.server.port!) }
         fox.direct.devicesFound([.init(
-            deviceID: owl.peer.deviceID!, name: owl.peer.displayName, instance: UUID().uuidString,
+            announcement: DeviceAnnouncement(of: owl.peer.deviceID!), name: owl.peer.displayName,
             endpoint: .hostPort(host: "127.0.0.1", port: owl.direct.port!))])
         fox.service.connect(to: owl.peer, isReconnect: false)
         await wait { fox.isConnected && owl.isConnected && fox.tokens.outboundPass(for: owl.peer.deviceID!) != nil }

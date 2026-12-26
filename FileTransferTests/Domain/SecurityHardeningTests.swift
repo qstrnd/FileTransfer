@@ -17,7 +17,6 @@ struct PeerSuppliedNameTests {
             TransferHTTPHeaders.ext: ext,
             TransferHTTPHeaders.sha256: String(repeating: "0", count: 64),
             TransferHTTPHeaders.senderID: UUID().uuidString,
-            TransferHTTPHeaders.senderNameHex: HexCoding.encode("🦊 Fox"),
         ]
         if let name { h[TransferHTTPHeaders.nameHex] = HexCoding.encode(name) }
         return h
@@ -39,7 +38,7 @@ struct UploadTokenAuthorizerTests {
     @Test func onlyTheIssuedTokenFromThatPeerIsAuthorized() {
         let auth = UploadTokenAuthorizer()
         let peer = UUID(), other = UUID()
-        let token = auth.issueToken(for: peer)
+        let token = auth.issueToken(for: peer, name: "🦊 Fox")
         #expect(token.count == 64)
         #expect(auth.isAuthorized(token: token, from: peer))
         #expect(!auth.isAuthorized(token: token, from: other))
@@ -50,8 +49,8 @@ struct UploadTokenAuthorizerTests {
     @Test func reissuingInvalidatesTheOldToken() {
         let auth = UploadTokenAuthorizer()
         let peer = UUID()
-        let old = auth.issueToken(for: peer)
-        let new = auth.issueToken(for: peer)
+        let old = auth.issueToken(for: peer, name: "🦊 Fox")
+        let new = auth.issueToken(for: peer, name: "🦊 Fox")
         #expect(old != new)
         #expect(!auth.isAuthorized(token: old, from: peer))
         #expect(auth.isAuthorized(token: new, from: peer))
@@ -60,7 +59,7 @@ struct UploadTokenAuthorizerTests {
     @Test func revokeClearsBothDirections() {
         let auth = UploadTokenAuthorizer()
         let peer = UUID()
-        let token = auth.issueToken(for: peer)
+        let token = auth.issueToken(for: peer, name: "🦊 Fox")
         auth.storeOutboundPass(UploadPass(token: "theirs", serverKey: "key"), for: peer)
         auth.revoke(peerDeviceID: peer)
         #expect(!auth.isAuthorized(token: token, from: peer))

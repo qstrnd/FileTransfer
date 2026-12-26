@@ -15,7 +15,7 @@ struct PeerMessageTests {
 
     @Test func messagesSurviveTheTrip() throws {
         let all: [PeerMessage] = [
-            .hello(deviceID: UUID(), name: "🦊 Fox", isReconnect: true), .accepted(deviceID: UUID(), name: "🐟"),
+            .hello(PeerIntroduction(name: "🦊 Fox"), isReconnect: true), .accepted(PeerIntroduction(name: "🐟")), .renamed("🐺"),
             .declined, .cancelled, .bye, .text("héllo\n👋"), .contact(Data([0, 255])), .ping, .pong,
             .uploadToken("t"), .abandoned(transferID: "x"), .file(header()), .fileStored,
         ]
@@ -29,6 +29,13 @@ struct PeerMessageTests {
     @Test func aMessageFromALaterVersionIsSkipped() {
         #expect(PeerMessage(body: Data(#"{"somethingNew":{"_0":1}}"#.utf8)) == nil)
         #expect(PeerMessage(body: Data([0xFF, 0x00])) == nil)
+    }
+
+    /// So one of the two can be updated before the other.
+    @Test func aLaterVersionCanIntroduceItself() throws {
+        let body = Data(#"{"hello":{"_0":{"name":"🦊 Fox","version":9,"abilities":["lateChecksum","telepathy"],"mood":"good"},"isReconnect":false}}"#.utf8)
+        guard case .hello(let fox, false)? = PeerMessage(body: body) else { Issue.record("not understood"); return }
+        #expect(fox.version == 9 && fox.has(.lateChecksum) && !fox.has(.continuedFiles))
     }
 
     @Test func anOversizedMessageIsNotSent() {

@@ -17,7 +17,7 @@ private final class SpyNearbyService: NearbySessionService {
     private(set) var connectCalls: [(peer: Peer, isReconnect: Bool)] = []
     private(set) var sendTextCalls: [(text: String, peer: Peer)] = []
 
-    func start(displayName: String, deviceID: UUID) {}
+    func start(displayName: String) {}
     func stop() {}
     func connect(to peer: Peer, isReconnect: Bool) { connectCalls.append((peer, isReconnect)) }
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }

@@ -29,9 +29,12 @@ struct ResumableTransferTests {
     /// Survives a restart of the app, unlike `Device`.
     private struct Identity {
         let peer: Peer
-        let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+        let certificate: DeviceCertificate
         let folder = URL.temporaryDirectory.appending(path: "resume_\(UUID().uuidString)")
-        init(_ name: String) { peer = Peer(displayName: name, deviceID: UUID()) }
+        init(_ name: String) {
+            certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+            peer = Peer(displayName: name, deviceID: certificate.deviceID)
+        }
     }
 
     /// Real uploads, but the sender never hears that they were received, as when
@@ -82,6 +85,7 @@ struct ResumableTransferTests {
     }
 
     private final class Device: NearbySessionServiceDelegate {
+        private static var known: [UUID] = []
         let identity: Identity
         let tokens = UploadTokenAuthorizer()
         let resolver = FixedResolver()
@@ -99,7 +103,7 @@ struct ResumableTransferTests {
 
         init(_ identity: Identity, uploads: any FileUploadGate = BackgroundURLSessionUploadClient(configuration: .ephemeral)) {
             self.identity = identity
-            direct = NetworkNearbyService(certificate: identity.certificate, uploadAuthorizer: tokens, usesBonjour: false)
+            direct = NetworkNearbyService(certificate: identity.certificate, knownDevices: { Self.known }, uploadAuthorizer: tokens, usesBonjour: false)
             server = HTTPFileTransferServer(
                 authorizer: tokens, certificate: identity.certificate,
                 store: PartialTransferStore(folder: identity.folder.appending(path: "in")))
@@ -110,9 +114,11 @@ struct ResumableTransferTests {
                     endpointResolver: resolver, directFallback: direct,
                     retryPolicy: TransferRetryPolicy(baseDelay: .milliseconds(50), maxDelay: .milliseconds(200)),
                     authorizer: tokens, store: UnfinishedSendStore(folder: identity.folder.appending(path: "out"))),
-                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: background)
+                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: background,
+                certificate: identity.certificate)
+            Self.known.append(identity.certificate.deviceID)
             service.delegate = self
-            service.start(displayName: identity.peer.displayName, deviceID: identity.peer.deviceID!)
+            service.start(displayName: identity.peer.displayName)
         }
 
         /// As when the app is ended: nothing is said, and nothing cleaned up.
@@ -148,7 +154,7 @@ struct ResumableTransferTests {
         #expect(await Self.wait { owl.direct.port != nil && (owl.server.port ?? 0) != 0 })
         fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: owl.server.port ?? 1)
         fox.direct.devicesFound([.init(
-            deviceID: owl.identity.peer.deviceID!, name: owl.identity.peer.displayName, instance: UUID().uuidString,
+            announcement: DeviceAnnouncement(of: owl.identity.peer.deviceID!), name: owl.identity.peer.displayName,
             endpoint: .hostPort(host: "127.0.0.1", port: owl.direct.port ?? 1))])
         fox.service.connect(to: owl.identity.peer, isReconnect: false)
         #expect(await Self.wait {

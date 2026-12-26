@@ -165,7 +165,9 @@ public final class SearchViewModel {
     /// Guards `checkLocalNetworkAccess` against re-entry while a probe is in flight.
     private var isCheckingLocalNetworkAccess = false
 
-    private let deviceID: UUID
+    /// Read when it's needed: the key it comes from can be locked at launch.
+    private let ownID: () -> UUID
+    private var deviceID: UUID { ownID() }
     private let service: any NearbySessionService
     private let localNetworkAccessGate: any LocalNetworkAccessGate
     private let networkPathMonitor: any NetworkPathMonitoring
@@ -224,6 +226,9 @@ public final class SearchViewModel {
     /// Peers that disconnected on purpose. This device doesn't connect to them
     /// by itself until they went away and came back.
     private var goodbyes: Set<Peer.ID> = []
+    /// The ID a device was first shown under. Its place on screen goes by it,
+    /// so it doesn't blink when it turns out who it is.
+    @ObservationIgnored private var placeIDs: [Peer.ID: Peer.ID] = [:]
     /// Asked whether to disconnect, since a transfer with them is running.
     private(set) var disconnectQuestion: [Peer]?
     /// Peers whose session dropped mid-transfer (e.g. the sender backgrounded
@@ -240,7 +245,7 @@ public final class SearchViewModel {
     public init(
         emoji: String,
         name: String,
-        deviceID: UUID,
+        deviceID: @autoclosure @escaping () -> UUID,
         service: any NearbySessionService,
         localNetworkAccessGate: any LocalNetworkAccessGate,
         networkPathMonitor: any NetworkPathMonitoring,
@@ -267,7 +272,7 @@ public final class SearchViewModel {
         self.quickResendUseCase = QuickResendUseCase(history: connectionHistory)
         self.emoji = emoji
         self.name = name
-        self.deviceID = deviceID
+        ownID = deviceID
         self.service = service
         self.localNetworkAccessGate = localNetworkAccessGate
         self.networkPathMonitor = networkPathMonitor
@@ -314,7 +319,7 @@ public final class SearchViewModel {
     public func start() {
         guard !isStarted else { return }
         isStarted = true
-        log.info("start — emoji=\(self.emoji, privacy: .public) deviceID=\(self.deviceID, privacy: .public)")
+        log.info("start — emoji=\(self.emoji, privacy: .public)")
         isRecentlyLaunched = true
         Task {
             try? await Task.sleep(for: .seconds(10))
@@ -322,7 +327,7 @@ public final class SearchViewModel {
         }
         service.delegate = sessionAdapter
         browserAccess?.start(events: self)
-        service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
+        service.start(displayName: "\(emoji) \(name)")
         startKeepalive()
         startPresenceSweep()
         checkLocalNetworkAccess()
@@ -338,7 +343,7 @@ public final class SearchViewModel {
         self.emoji = emoji
         self.name = name
         browserAccess?.hostName = "\(emoji) \(name)"
-        service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
+        service.start(displayName: "\(emoji) \(name)")
     }
 
     /// Probes local network access via self-discovery (see `LocalNetworkAccessGate`).
@@ -490,7 +495,7 @@ public final class SearchViewModel {
         }
         presence.reset()
         service.stop()
-        service.start(displayName: "\(emoji) \(name)", deviceID: deviceID)
+        service.start(displayName: "\(emoji) \(name)")
         // handleBackground stopped it; without this, connected devices were
         // never pinged again after the first trip to the background.
         startKeepalive()
@@ -550,10 +555,7 @@ public final class SearchViewModel {
             reconnectingPeers.insert(peer.id)
             if isRecentlyLaunched { recentlyLaunchedPeers.insert(peer.id) }
         }
-        service.connect(to: Peer(
-            displayName: peer.displayName, deviceID: peer.deviceID,
-            keyFingerprint: connectionHistory.keyFingerprint(for: peer.deviceID)
-        ), isReconnect: isReconnect)
+        service.connect(to: peer, isReconnect: isReconnect)
 
         let attempt = UUID()
         connectAttempts[peer.id] = attempt
@@ -1188,11 +1190,34 @@ extension SearchViewModel: PeerSessionEvents {
         }
     }
 
+    /// A stranger proved who it is. It keeps its place on screen and whatever
+    /// was going on with it.
+    public func peerIdentified(_ peer: Peer, as known: Peer) {
+        log.info("didIdentify")
+        if let index = discoveredPeers.firstIndex(of: peer) {
+            if discoveredPeers.contains(known) {
+                discoveredPeers.remove(at: index)
+            } else {
+                placeIDs[known.id] = placeID(of: peer)
+                discoveredPeers[index] = known
+            }
+        }
+        if let state = peerStates.removeValue(forKey: peer), peerStates[known] ?? .idle == .idle { peerStates[known] = state }
+        connectAttempts[known.id] = connectAttempts.removeValue(forKey: peer.id) ?? connectAttempts[known.id]
+        for list in [\SearchViewModel.reconnectingPeers, \.recentlyLaunchedPeers, \.manuallyDisconnectedPeers, \.goodbyes, \.pendingLostPeers]
+        where self[keyPath: list].remove(peer.id) != nil { self[keyPath: list].insert(known.id) }
+        presence.rename(peer, to: known)
+    }
+
+    /// The ID its place on screen goes by, see `placeIDs`.
+    func placeID(of peer: Peer) -> Peer.ID { placeIDs[peer.id] ?? peer.id }
+
     /// Removes `peer` from the list and forgets its state.
     private func evictPeer(_ peer: Peer) {
         discoveredPeers.removeAll { $0 == peer }
         peerStates.removeValue(forKey: peer)
         goodbyes.remove(peer.id)
+        placeIDs[peer.id] = nil
         presence.forget(peer)
     }
 
@@ -1428,20 +1453,6 @@ extension SearchViewModel: PeerSessionEvents {
         pendingInvitationFrom = nil
         toastCenter.show(id: "cancelledRequest", duration: 4) {
             PeerToastCapsule(peer: peer, message: String(localized: "canceled the request", comment: "Follows a device name in a toast: it no longer asks to connect"))
-        }
-    }
-
-    /// The device answering isn't the one connected to before, though it
-    /// announces the same ID: either its key was lost, or it's an impostor.
-    /// An automatic connection just doesn't happen. After a tap, the user is
-    /// told, and connecting again starts over as with a new device.
-    public func peerKeyChanged(_ peer: Peer) {
-        log.warning("peerKeyChanged — \(peer.displayName, privacy: .public)")
-        guard !reconnectingPeers.contains(peer.id) else { return }
-        connectionHistory.forgetKey(of: peer.deviceID)
-        devices.refresh()
-        toastCenter.show(id: "keyChanged", duration: 6) {
-            PeerToastCapsule(peer: peer, message: String(localized: "may be a different device. Connect again if you trust it.", comment: "Follows a device name in a toast: a device you connected to before couldn't prove it is the same one"))
         }
     }
 

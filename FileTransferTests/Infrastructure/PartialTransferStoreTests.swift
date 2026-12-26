@@ -30,7 +30,7 @@ struct PartialTransferStoreTests {
         guard case .write(let url, _) = try begin(store, info) else { return nil }
         try Data(repeating: 1, count: 100).write(to: url)
         _ = store.add(0..<100, to: info.itemKey, from: sender.deviceID)
-        #expect(store.takeForChecking(info.itemKey, from: sender.deviceID) != nil)
+        #expect(store.takeForChecking(info.itemKey, from: sender.deviceID) != .no)
         return store.checked(info.itemKey, from: sender.deviceID, isRight: true)
     }
 
@@ -70,8 +70,8 @@ struct PartialTransferStoreTests {
         let store = PartialTransferStore(folder: folder)
         _ = try begin(store, info())
         _ = store.add(0..<100, to: "t1/0/regular", from: sender.deviceID)
-        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) != nil)
-        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) == nil, "checked once")
+        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) != .no)
+        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) == .no, "checked once")
         #expect(store.checked("t1/0/regular", from: sender.deviceID, isRight: false) == nil)
         #expect(store.missing(of: "t1/0/regular", sha256Hex: digest, size: 100, from: sender.deviceID)
             == .missing(ByteRangeSet([0..<100])))

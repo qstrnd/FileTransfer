@@ -234,6 +234,7 @@ extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
         } else if let status {
             switch status {
             case 200, 409: outcome = .delivered   // 409 = already stored (retry after lost response)
+            case 202:      outcome = .awaitingChecksum
             default:       outcome = .rejected(status: status)
             }
         } else {

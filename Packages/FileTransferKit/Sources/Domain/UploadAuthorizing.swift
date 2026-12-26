@@ -7,8 +7,11 @@ public nonisolated struct UploadPass: Codable, Sendable, Equatable {
     /// Proves to this device that the server is the peer's: the fingerprint of
     /// the key the peer proved on its connection.
     public let serverKey: String
+    /// See `PeerAbility.lateChecksum`. Optional so that kept ones still decode.
+    public var takesLateChecksum: Bool?
 
-    public init(token: String, serverKey: String) {
+    public init(token: String, serverKey: String, takesLateChecksum: Bool? = nil) {
+        self.takesLateChecksum = takesLateChecksum
         self.token = token
         self.serverKey = serverKey
     }
@@ -23,7 +26,11 @@ public nonisolated struct UploadPass: Codable, Sendable, Equatable {
 /// session; the peer presents it on every upload. Tokens die with the session.
 public nonisolated protocol UploadAuthorizing: Sendable {
     /// Creates (or replaces) the secret `peerDeviceID` must present to upload here.
-    func issueToken(for peerDeviceID: UUID) -> String
+    /// - Parameter name: the device's, for showing what it uploads.
+    func issueToken(for peerDeviceID: UUID, name: String) -> String
+    func rename(_ peerDeviceID: UUID, to name: String)
+    /// The name of a device that holds a token.
+    func name(of peerDeviceID: UUID) -> String?
     /// Remembers what this device needs for uploading to `peerDeviceID`.
     func storeOutboundPass(_ pass: UploadPass, for peerDeviceID: UUID)
     func outboundPass(for peerDeviceID: UUID) -> UploadPass?

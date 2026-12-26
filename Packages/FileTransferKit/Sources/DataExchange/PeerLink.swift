@@ -24,6 +24,11 @@ final class PeerLink {
     /// they answer; after that, what they proved.
     var peer: Peer
     private(set) var phase: Phase
+    /// What we connected to, for a link we opened.
+    var announcement: DeviceAnnouncement?
+    var isReconnect = false
+    /// Set once they said who they are.
+    var introduction: PeerIntroduction?
     private(set) var connection: PeerChannel.Connection?
     /// Batches already announced to the delegate.
     var announcedTransfers: Set<String> = []
