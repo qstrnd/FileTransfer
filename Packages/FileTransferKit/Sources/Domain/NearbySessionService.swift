@@ -6,6 +6,9 @@ public protocol NearbySessionServiceDelegate: AnyObject {
     func didLose(peer: Peer)
     func didConnect(peer: Peer)
     func didDisconnect(peer: Peer)
+    /// The other side ended the connection on purpose, rather than going out of
+    /// reach. `didDisconnect` follows.
+    func didSayGoodbye(peer: Peer)
     func didReceiveInvitation(from peer: Peer)
     /// Called instead of `didReceiveInvitation` when the sender flagged the invite as a reconnect.
     /// Implementations should auto-accept if the peer is in connection history.
@@ -51,6 +54,7 @@ public protocol NearbySessionServiceDelegate: AnyObject {
 }
 
 extension NearbySessionServiceDelegate {
+    public func didSayGoodbye(peer: Peer) {}
     public func didReceiveReconnectInvitation(from peer: Peer) {}
     public func didCancelInvitation(from peer: Peer) {}
     public func didFindDifferentKey(for peer: Peer) {}

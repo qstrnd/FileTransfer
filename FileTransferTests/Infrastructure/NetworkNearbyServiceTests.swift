@@ -57,6 +57,8 @@ struct NetworkNearbyServiceTests {
         func didLose(peer: Peer) { log("lost", peer) }
         func didConnect(peer: Peer) { log("connected", peer) }
         func didDisconnect(peer: Peer) { log("disconnected", peer) }
+        var goodbyes: [Peer] = []
+        func didSayGoodbye(peer: Peer) { goodbyes.append(peer) }
         func didReceiveInvitation(from peer: Peer) { log("asked", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didReceiveReconnectInvitation(from peer: Peer) { log("reconnects", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didCancelInvitation(from peer: Peer) { log("cancelled", peer) }
@@ -119,6 +121,28 @@ struct NetworkNearbyServiceTests {
         // Each can now upload to the other.
         #expect(await Self.wait { fox.tokens.outboundPass(for: owl.id) != nil && owl.tokens.outboundPass(for: fox.id) != nil })
         #expect(owl.tokens.isAuthorized(token: fox.tokens.outboundPass(for: owl.id)?.token, from: fox.id))
+    }
+
+    @Test func disconnectingIsHeardAsAGoodbye() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        fox.service.disconnect(from: owl.peer)
+        #expect(await Self.wait { owl.events.last == "disconnected 🦊 Fox" })
+        #expect(owl.goodbyes == [fox.peer])
+        #expect(fox.goodbyes.isEmpty)
+    }
+
+    /// The screen forgets its devices when the app leaves, but during a
+    /// transfer the connections stay.
+    @Test func startingAgainWhileConnected_findsAndConnectsAtOnce() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        fox.events = []; owl.events = []
+        fox.service.start(displayName: fox.name, deviceID: fox.id)
+        #expect(fox.events == ["found 🦉 Owl"])
+        fox.service.connect(to: owl.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+        #expect(owl.events.isEmpty, "the other side notices nothing")
     }
 
     @Test func decliningTellsTheOneWhoAsked() async {

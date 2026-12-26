@@ -77,7 +77,11 @@ public final class NetworkNearbyService: NearbySessionService {
     // MARK: - Lifecycle
 
     public func start(displayName: String, deviceID: UUID) {
-        guard discovery.isEmpty else { return rename(displayName) }
+        guard discovery.isEmpty else {
+            rename(displayName)
+            // Whoever starts it again may have forgotten who is nearby.
+            return refreshDiscovery()
+        }
         Self.log.info("start deviceID=\(deviceID, privacy: .public)")
         self.displayName = displayName
         self.deviceID = deviceID
@@ -201,6 +205,13 @@ public final class NetworkNearbyService: NearbySessionService {
         if let link = links[peer.id] {
             // They asked in the meantime: that settles it for both.
             if link.phase == .asking { acceptInvitation(from: peer) }
+            // Still connected, which the caller lost track of.
+            if link.phase == .connected {
+                Task {
+                    guard self.links[peer.id] === link, link.phase == .connected else { return }
+                    self.delegate?.didConnect(peer: link.peer)
+                }
+            }
             return
         }
         guard let entry = found.last(where: { $0.deviceID == peer.deviceID }) else {
@@ -464,6 +475,9 @@ public final class NetworkNearbyService: NearbySessionService {
     /// Returns false when the conversation is over.
     private func handle(_ message: PeerMessage, over connection: PeerChannel.Connection, on link: PeerLink) throws -> Bool {
         switch (link.phase, message) {
+        case (.connected, .bye):
+            if links[link.peer.id] === link { delegate?.didSayGoodbye(peer: link.peer) }
+            return false
         case (_, .declined), (_, .cancelled), (_, .bye):
             return false
 

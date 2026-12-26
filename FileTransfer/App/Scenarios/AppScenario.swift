@@ -48,6 +48,8 @@ nonisolated struct AppScenario: Sendable {
         case sending
         /// Photos on their way to devices that are gone for the moment.
         case sendingPaused
+        /// Asked to disconnect while photos are on their way.
+        case disconnecting
         /// A film, photos and a file on their way at once, one of them failed.
         case sendingSeveral
         /// "Send to <last device>" just connected and asks what to send.
@@ -76,6 +78,8 @@ nonisolated struct AppScenario: Sendable {
         case message(from: Int, text: String)
         case photos(from: Int, count: Int)
         case invitation(from: Int)
+        /// The user taps a connected device.
+        case askToDisconnect(from: Int)
         case compareCode(with: Int, code: String)
         /// This device opens "Known Devices".
         case openKnownDevices
@@ -234,6 +238,11 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0, 1]; history = longHistory
             events = [.sendPhotos(count: 5)]
+        case .disconnecting:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]; history = longHistory
+            events = [.sendPhotos(count: 5), .askToDisconnect(from: 0)]
         case .sendingSeveral:
             self.me = me
             self.peers = peers

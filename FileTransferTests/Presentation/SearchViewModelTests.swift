@@ -1214,6 +1214,110 @@ struct SearchViewModelTests {
         #expect(toastCenter.shownIDs.contains("disconnectedPeer"))
     }
 
+    // MARK: - Connections that end during a transfer
+
+    /// Connected to `p`, who is sending something.
+    private func makeVMWhileReceiving(from p: Peer, history: InMemoryConnectionHistoryStore = .init()) -> (SearchViewModel, SpyNearbyService, SpyToastCenter) {
+        let (vm, service, toastCenter) = makeVMWithToast(history: history)
+        service.keepsPartialTransfers = true
+        vm.peerDiscovered(p)
+        vm.peerStates[p] = .connecting
+        vm.peerConnected(p)
+        vm.fileTransferStarted(transferID: "t1", totalCount: 1, from: p)
+        return (vm, service, toastCenter)
+    }
+
+    @Test func aGoodbyeDuringATransfer_showsAtOnce() {
+        let p = peer()
+        let (vm, _, toastCenter) = makeVMWhileReceiving(from: p)
+        vm.peerSaidGoodbye(p)
+        vm.peerDisconnected(p)
+        #expect(vm.peerStates[p] == .idle)
+        #expect(vm.receivingFileTransfers.isEmpty)
+        #expect(toastCenter.shownIDs.contains("disconnectedPeer"))
+    }
+
+    @Test func aDeviceThatComesBackDuringATransfer_isLetInAgain() {
+        let p = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: p)
+        let (vm, service, _) = makeVMWhileReceiving(from: p, history: history)
+        vm.peerDisconnected(p)   // closed without a goodbye, so still shown as connected
+        #expect(vm.peerStates[p] == .connected)
+
+        vm.reconnectInvitationReceived(from: p)
+        #expect(service.acceptCallCount == 1)
+        #expect(service.declineCallCount == 0)
+        #expect(vm.peerStates[p] == .connected)
+        vm.flushPendingDisconnects()
+        #expect(vm.peerStates[p] == .connected, "the old connection's end doesn't end the new one")
+    }
+
+    @Test func aSenderThatIsGone_isNotShownAsConnectedForLong() {
+        let p = peer()
+        let (vm, _, _) = makeVMWhileReceiving(from: p)
+        vm.peerDisconnected(p)
+        let start = Date.now
+        vm.checkKeepalive(now: start)
+        vm.checkKeepalive(now: start.addingTimeInterval(SearchViewModel.receiveStallTimeoutWithoutConnection + 1))
+        #expect(vm.peerStates[p] == .idle)
+        #expect(vm.receivingFileTransfers.isEmpty)
+    }
+
+    @Test func disconnectingDuringATransfer_asksFirst() {
+        let p = peer()
+        let (vm, service, _) = makeVMWhileReceiving(from: p)
+        vm.askToDisconnect(from: [p])
+        #expect(vm.disconnectQuestion == [p])
+        #expect(service.disconnectCalls.isEmpty)
+
+        vm.answerDisconnectQuestion(false)
+        #expect(vm.disconnectQuestion == nil)
+        #expect(vm.peerStates[p] == .connected)
+
+        vm.askToDisconnect(from: [p])
+        vm.answerDisconnectQuestion(true)
+        #expect(service.disconnectCalls == [p])
+        #expect(vm.peerStates[p] == .idle)
+    }
+
+    @Test func disconnectingWithoutATransfer_doesNotAsk() {
+        let p = peer()
+        let (vm, service, _) = makeVMWhileReceiving(from: p)
+        vm.receivingFileTransfers = []
+        vm.askToDisconnect(from: [p])
+        #expect(vm.disconnectQuestion == nil)
+        #expect(service.disconnectCalls == [p])
+    }
+
+    @Test func theQuestionGoesAway_whenTheOtherSideDisconnects() {
+        let p = peer()
+        let (vm, _, _) = makeVMWhileReceiving(from: p)
+        vm.askToDisconnect(from: [p])
+        vm.peerSaidGoodbye(p)
+        vm.peerDisconnected(p)
+        #expect(vm.disconnectQuestion == nil)
+    }
+
+    /// The rescan reports everyone nearby again, also who just disconnected.
+    @Test func aDeviceThatSaidGoodbye_isNotConnectedAgainByTheRescan() async throws {
+        let p = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: p)
+        let (vm, service, _) = makeVMWhileReceiving(from: p, history: history)
+        vm.handleForeground()   // this device would ask by itself
+        vm.peerStates[p] = .connected
+        vm.peerSaidGoodbye(p)
+        vm.peerDisconnected(p)
+        vm.peerDiscovered(p)
+        try await Task.sleep(for: .seconds(1))
+        #expect(service.connectCalls.isEmpty)
+
+        vm.peerLost(p)
+        vm.peerDiscovered(p)
+        #expect(await waitUntil { !service.connectCalls.isEmpty }, "but once it was away and came back")
+    }
+
     // MARK: - Abandoned incoming transfers
 
     @Test func transferAbandoned_dropsThePartialBatchAndAppliesDeferredDisconnect() throws {

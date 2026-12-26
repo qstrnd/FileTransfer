@@ -119,6 +119,8 @@ final class ScenarioWorld {
                 viewModel.refreshSharedItems()
             case .compareCode(let with, let code):
                 service.deliverCode(code, with: peers[with])
+            case .askToDisconnect(let from):
+                viewModel.askToDisconnect(from: [peers[from]])
             case .openKnownDevices:
                 viewModel.devices.isOpen = true
             case .request(let to):
