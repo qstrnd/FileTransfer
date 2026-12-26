@@ -18,10 +18,7 @@ struct SendClipboardIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await AppActivity.untilActive()
-        let providers = UIPasteboard.general.itemProviders
-        guard !providers.isEmpty else { throw SendIntentError.emptyClipboard }
-        try await SendIntentInbox.leave(providers, for: device)
+        try await SendIntentInbox.leaveClipboard(for: device)
         return .result()
     }
 }
@@ -38,11 +35,7 @@ struct SendLatestPhotoIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        await AppActivity.untilActive()
-        let photo = try await LatestPhotoLoader.load()
-        defer { try? FileManager.default.removeItem(at: photo.deletingLastPathComponent()) }
-        guard let provider = NSItemProvider(file: photo) else { throw SendIntentError.noPhotos }
-        try await SendIntentInbox.leave([provider], for: device)
+        try await SendIntentInbox.leaveLatestPhoto(for: device)
         return .result()
     }
 }
@@ -110,7 +103,7 @@ struct OpenBrowserAccessIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        SendIntentInbox.onOpenBrowserAccess()
+        LaunchActionInbox.start(.browser)
         return .result()
     }
 }
@@ -132,7 +125,24 @@ enum SendIntentError: Error, CustomLocalizedStringResourceConvertible {
 enum SendIntentInbox {
     /// Set by the app.
     static var onArrival: () -> Void = {}
-    static var onOpenBrowserAccess: () -> Void = {}
+
+    static func leaveClipboard(for device: DeviceEntity? = nil) async throws {
+        await AppActivity.untilActive()
+        let providers = UIPasteboard.general.itemProviders
+        do {
+            try await leave(providers, for: device)
+        } catch ShareHandoffError.empty {
+            throw SendIntentError.emptyClipboard
+        }
+    }
+
+    static func leaveLatestPhoto(for device: DeviceEntity? = nil) async throws {
+        await AppActivity.untilActive()
+        let photo = try await LatestPhotoLoader.load()
+        defer { try? FileManager.default.removeItem(at: photo.deletingLastPathComponent()) }
+        guard let provider = NSItemProvider(file: photo) else { throw SendIntentError.noPhotos }
+        try await leave([provider], for: device)
+    }
 
     static func leave(_ providers: [NSItemProvider], for device: DeviceEntity?) async throws {
         guard let store = AppGroupShareHandoffStore() else { throw ShareHandoffError.containerUnavailable }

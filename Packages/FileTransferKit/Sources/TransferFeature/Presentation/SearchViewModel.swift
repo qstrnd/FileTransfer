@@ -832,6 +832,12 @@ public final class SearchViewModel {
         }
     }
 
+    /// A widget or control found nothing it could offer to send.
+    public func showNothingToSend(_ reason: String) {
+        haptics.warning()
+        toastCenter.show(id: "nothingToSend", duration: 4, content: AnyView(WarningToastCapsule(text: reason)))
+    }
+
     /// Makes way for items shared from another app. What needs an answer stays
     /// (a connection request, a send in progress), and so does something
     /// received that isn't in the history: closing it would lose it.

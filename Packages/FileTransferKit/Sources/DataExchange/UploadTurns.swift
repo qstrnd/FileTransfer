@@ -25,6 +25,7 @@ final class UploadTurns: FileUploadGate {
         gate.events = self
     }
 
+    @discardableResult
     func upload(_ request: FileUploadRequest) -> Progress {
         waiting.append(request)
         startNext()

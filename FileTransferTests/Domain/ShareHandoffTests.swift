@@ -178,6 +178,27 @@ struct ShareHandoffLinkTests {
         #expect(ShareHandoffLink.handoffID(from: url) == id)
     }
 
+    @Test func widgetLinks_nameTheirAction_andNothingElse() {
+        for action in LaunchAction.allCases {
+            #expect(LaunchAction(url: action.url) == action)
+            #expect(!ShareHandoffLink.isShareLink(action.url))
+        }
+        #expect(LaunchAction(url: URL(string: "filetransfer://start/everything")!) == nil)
+        #expect(LaunchAction(url: URL(string: "https://start/clipboard")!) == nil)
+        #expect(LaunchAction(url: ShareHandoffLink.url(for: UUID())) == nil)
+    }
+
+    @MainActor @Test func anActionStartedTooEarly_waitsForTheApp() {
+        let before = LaunchActionInbox.handler
+        defer { LaunchActionInbox.handler = before }
+        LaunchActionInbox.handler = nil
+        LaunchActionInbox.start(.browser)
+        var seen: [LaunchAction] = []
+        LaunchActionInbox.handler = { seen.append($0) }
+        LaunchActionInbox.start(.clipboard)
+        #expect(seen == [.browser, .clipboard])
+    }
+
     @Test func otherLinksAreIgnored() throws {
         let web = try #require(URL(string: "https://example.com/share?id=\(UUID().uuidString)"))
         let otherHost = try #require(URL(string: "filetransfer://settings"))
