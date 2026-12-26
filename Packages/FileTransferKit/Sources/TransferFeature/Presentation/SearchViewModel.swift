@@ -1136,7 +1136,9 @@ extension SearchViewModel: PeerSessionEvents {
         Task {
             // Brief settle delay before inviting.
             try? await Task.sleep(for: .milliseconds(500))
-            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle else { return }
+            // Either side may have disconnected on purpose meanwhile.
+            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle,
+                  !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
             log.info("peerDiscovered — auto-reconnecting to \(peer.displayName, privacy: .public)")
             initiateConnect(to: peer, isReconnect: true)
         }
