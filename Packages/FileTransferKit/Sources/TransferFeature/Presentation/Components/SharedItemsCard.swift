@@ -17,6 +17,21 @@ struct SharedItemsCard: View {
     @State private var thumbnail: UIImage?
 
     var body: some View {
+        // In landscape the curtain's header is lower.
+        ViewThatFits(in: .vertical) {
+            content(inset: 12, gap: 8)
+            content(inset: 7, gap: 4)
+        }
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassEffect(.regular.tint(Color(.sharedCardGlass)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // The curtain's header has a fixed height, like the rest of its text.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .task(id: plan.id) { thumbnail = await Self.loadThumbnail(for: plan) }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func content(inset: CGFloat, gap: CGFloat) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
                 preview(size: 44)
@@ -37,7 +52,7 @@ struct SharedItemsCard: View {
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: gap)
             HStack(spacing: 10) {
                 Button("Discard", role: .destructive, action: onDiscard)
                     .buttonStyle(SharedCardButtonStyle(kind: .discard))
@@ -52,14 +67,8 @@ struct SharedItemsCard: View {
                 .buttonStyle(SharedCardButtonStyle(kind: connectedCount > 0 ? .send : .sendWithoutDevices))
             }
         }
-        .foregroundStyle(.primary)
-        .padding(12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .glassEffect(.regular.tint(Color(.sharedCardGlass)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        // The curtain's header has a fixed height, like the rest of its text.
-        .dynamicTypeSize(...DynamicTypeSize.large)
-        .task(id: plan.id) { thumbnail = await Self.loadThumbnail(for: plan) }
-        .accessibilityElement(children: .contain)
+        .padding(.horizontal, 12)
+        .padding(.vertical, inset)
     }
 
     // MARK: - Preview
