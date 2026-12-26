@@ -494,6 +494,28 @@ struct ResumableTransferTests {
         #expect(owl.started == 1 && fox.isConnected)
     }
 
+    /// Weak Wi-Fi: every connection to the server breaks after a while.
+    @Test func aNetworkThatKeepsBreakingOnlyMakesItSlower() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        let wifi = WiFi(to: owl.server.port ?? 1, bytesPerSecond: 50_000_000, delay: 0.02, breaksEvery: 25 << 20)
+        defer { wifi.stop() }
+        #expect(await Self.wait { wifi.port != nil })
+        fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: wifi.port ?? 1)
+        let film = try makeFile(120), photos = try (0..<8).map { _ in try makeFile(2) }
+        let all = [film] + photos
+        var results: [Result<Void, TransferSendError>] = []
+        _ = fox.service.sendFiles(all.enumerated().map {
+            FileToSend(url: $1.url, name: "\($0).bin", index: $0, total: all.count)
+        }, to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { results.count == all.count && owl.received.count == all.count })
+        for result in results { #expect(throws: Never.self) { try result.get() } }
+        for (index, file) in all.enumerated() { #expect(try digest(of: owl.received["\(index).bin"]) == file.digest) }
+        #expect(owl.started == 1)
+    }
+
     @Test func withoutAServer_cancellingDropsTheBatch() async throws {
         let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
         let fox = Device(foxID), owl = Device(owlID)
@@ -519,6 +541,26 @@ struct ResumableTransferTests {
         // The connection is still good.
         fox.service.send(text: "ok", to: owlID.peer)
         #expect(await Self.wait { owl.texts == ["ok"] })
+    }
+
+    /// Nonsense on one stream harms neither the app nor the connection.
+    @Test func nonsenseInsteadOfAnUploadIsTurnedDown() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: false)
+        let connection = try #require(fox.direct.connection(to: owlID.peer))
+        let long = "PUT /v1/transfer HTTP/1.1\r\nA: " + String(repeating: "a", count: 200_000)
+        for nonsense in ["\r\n\r\n", "GET / HTTP/1.1\r\n\r\n", "PUT /v1/transfer HTTP/1.1\r\nContent-Length: -5\r\n\r\n", "🦊\r\n\r\n", long] {
+            let stream = try await connection.openStream()
+            try await PeerChannel.send(.upload, on: stream)
+            try? await stream.send(Data(nonsense.utf8))
+            let answer = try? await stream.receive(atLeast: 1, atMost: 100).content
+            #expect(answer?.starts(with: Data("HTTP/1.1 2".utf8)) != true, "\(nonsense.prefix(40))")
+        }
+        fox.service.send(text: "ok", to: owlID.peer)
+        #expect(await Self.wait { owl.texts == ["ok"] && !owl.service.isReceiving })
+        #expect(owl.received.isEmpty && fox.isConnected && owl.isConnected)
     }
 
     // MARK: - Checksums that follow

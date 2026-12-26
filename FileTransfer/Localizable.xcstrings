@@ -7914,71 +7914,6 @@
         }
       }
     },
-    "It’s on the screen of {name}, next to the address.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Er steht auf dem Bildschirm von {name}, neben der Adresse."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está en la pantalla de {name}, junto a la dirección."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il se trouve sur l’écran de {name}, à côté de l’adresse."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "È sullo schermo di {name}, accanto all’indirizzo."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Está na tela de {name}, ao lado do endereço."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Он на экране устройства {name}, рядом с адресом."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{name} の画面のアドレスの横に表示されています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "{name} 화면의 주소 옆에 있습니다."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "代码显示在 {name} 屏幕上的地址旁边。"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "ستجده على شاشة {name} بجانب العنوان."
-          }
-        }
-      }
-    },
     "Join a Wi-Fi network, or turn on Personal Hotspot in Settings.": {
       "extractionState": "manual",
       "localizations": {
@@ -14374,71 +14309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "شكرًا لك!"
-          }
-        }
-      }
-    },
-    "That code isn’t right. Check the screen of {name}.": {
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Der Code stimmt nicht. Sieh auf dem Bildschirm von {name} nach."
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "El código no es correcto. Mira la pantalla de {name}."
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ce code est incorrect. Vérifiez l’écran de {name}."
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Il codice non è corretto. Controlla lo schermo di {name}."
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "O código não está certo. Confira a tela de {name}."
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Неверный код. Посмотрите на экран устройства {name}."
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "コードが違います。{name} の画面を確認してください。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "코드가 올바르지 않습니다. {name} 화면을 확인하세요."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "代码不正确。请查看 {name} 的屏幕。"
-          }
-        },
-        "ar": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "الرمز غير صحيح. تحقق من شاشة {name}."
           }
         }
       }
@@ -21606,6 +21476,201 @@
           "stringUnit": {
             "state": "translated",
             "value": "البقاء متصلاً"
+          }
+        }
+      }
+    },
+    "It’s on the screen of the device you want to connect to, next to the address.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Er steht auf dem Bildschirm des Geräts, mit dem du dich verbinden möchtest, neben der Adresse."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está en la pantalla del dispositivo al que quieres conectarte, junto a la dirección."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il se trouve sur l’écran de l’appareil auquel vous voulez vous connecter, à côté de l’adresse."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "È sullo schermo del dispositivo a cui vuoi collegarti, accanto all’indirizzo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Está na tela do dispositivo ao qual você quer se conectar, ao lado do endereço."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Он на экране устройства, к которому вы хотите подключиться, рядом с адресом."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接続するデバイスの画面の、アドレスの横に表示されています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "연결하려는 기기 화면의 주소 옆에 있습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码显示在要连接的设备屏幕上的地址旁边。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ستجده على شاشة الجهاز الذي تريد الاتصال به، بجانب العنوان."
+          }
+        }
+      }
+    },
+    "That code isn’t right. Check the screen of the other device.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Code stimmt nicht. Sieh auf dem Bildschirm des anderen Geräts nach."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El código no es correcto. Mira la pantalla del otro dispositivo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ce code est incorrect. Vérifiez l’écran de l’autre appareil."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il codice non è corretto. Controlla lo schermo dell’altro dispositivo."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O código não está certo. Confira a tela do outro dispositivo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Неверный код. Посмотрите на экран другого устройства."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードが違います。もう一方のデバイスの画面を確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드가 올바르지 않습니다. 다른 기기의 화면을 확인하세요."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码不正确。请查看另一台设备的屏幕。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الرمز غير صحيح. تحقق من شاشة الجهاز الآخر."
+          }
+        }
+      }
+    },
+    "The other device is away": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das andere Gerät ist abwesend"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El otro dispositivo no está"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’autre appareil est absent"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’altro dispositivo è assente"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O outro dispositivo está ausente"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Другое устройство не в сети"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一方のデバイスは離席中です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다른 기기 자리 비움"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一台设备已离开"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "الجهاز الآخر غير متاح"
           }
         }
       }

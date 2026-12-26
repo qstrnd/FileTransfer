@@ -50,6 +50,7 @@ public final class NetworkNearbyService: NearbySessionService {
     private var uploadsArriving = 0 { didSet { updateScreen() } }
     private var isUploading = false { didSet { updateScreen() } }
     public var onUpload: (@MainActor (any UploadConnection) -> Void)?
+    func connection(to peer: Peer) -> PeerChannel.Connection? { links[peer.id]?.connection }
     private lazy var connectionUploads = ConnectionUploads(atOnce: Self.filesAtOnce) { [weak self] key in
         self?.links.values.first { $0.phase == .connected && $0.peer.keyFingerprint == key }?.connection
     } onChange: { [weak self] in

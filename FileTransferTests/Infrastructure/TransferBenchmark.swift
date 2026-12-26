@@ -193,7 +193,15 @@ nonisolated final class WiFi: @unchecked Sendable {
     private var ready: UInt16?
     var port: UInt16? { lock.withLock { ready } }
 
-    init(to port: UInt16, bytesPerSecond: Double, delay: Double) {
+    /// On `queue`.
+    private var open: [NWConnection] = []
+    private var untilBreak: Int
+    private let breaksEvery: Int
+
+    /// - Parameter breaksEvery: all connections break each time this many bytes went through.
+    init(to port: UInt16, bytesPerSecond: Double, delay: Double, breaksEvery: Int = .max) {
+        self.breaksEvery = breaksEvery
+        untilBreak = breaksEvery
         self.bytesPerSecond = bytesPerSecond
         self.delay = delay
         listener = try! NWListener(using: .tcp)
@@ -206,6 +214,7 @@ nonisolated final class WiFi: @unchecked Sendable {
             let far = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!, using: .tcp)
             near.start(queue: queue)
             far.start(queue: queue)
+            open += [near, far]
             // Opening a connection takes a round trip of its own.
             queue.asyncAfter(deadline: .now() + 2 * delay) {
                 self.pass(from: near, to: far, Way())
@@ -215,13 +224,26 @@ nonisolated final class WiFi: @unchecked Sendable {
         listener.start(queue: queue)
     }
 
-    func stop() { listener.cancel() }
+    func stop() {
+        listener.cancel()
+        queue.async { self.cut() }
+    }
+
+    private func cut() {
+        open.forEach { $0.forceCancel() }
+        open = []
+    }
 
     private final class Way { var onTheWay = 0; var isWaiting = false; var isOver = false }
 
     private func pass(from: NWConnection, to: NWConnection, _ way: Way) {
         from.receive(minimumIncompleteLength: 1, maximumLength: 64 << 10) { [self] data, _, isOver, error in
             let count = data?.count ?? 0
+            untilBreak -= count
+            if untilBreak < 0 {
+                untilBreak = breaksEvery
+                return cut()
+            }
             free = max(free, .now()) + Double(count) / bytesPerSecond
             way.onTheWay += count
             queue.asyncAfter(deadline: free + delay) { [self] in

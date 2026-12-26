@@ -525,11 +525,9 @@ public final class BrowserAccessServer: BrowserAccessGate {
         guard isOwnAddress(request) else { return .respond(.status(403)) }
         switch (request.method, request.path) {
         case ("GET", "/"):
-            let host = Peer(displayName: hostName)
             return .respond(HTTPServerResponse(
                 headers: [("Content-Type", "text/html; charset=utf-8")],
-                body: .data(BrowserPage.html(hostEmoji: host.emojiComponent, hostName: host.nameComponent,
-                                             acceptLanguage: request.headers["accept-language"]))
+                body: .data(BrowserPage.html(acceptLanguage: request.headers["accept-language"]))
             ))
         case ("GET", "/page.js"):
             return .respond(HTTPServerResponse(headers: [("Content-Type", "text/javascript; charset=utf-8")], body: .data(BrowserPage.script)))
@@ -812,7 +810,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
             file = begun
         } else {
             let ext = SafeFileName.sanitizeExtension((name as NSString).pathExtension)
-            file = ResumableFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("browser_\(UUID().uuidString).\(ext)"))
+            file = ResumableFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("\(LeftoverFiles.fromBrowser)\(UUID().uuidString).\(ext)"))
             session.uploads[transfer]?.parts[index] = file
         }
         session.transfers += 1

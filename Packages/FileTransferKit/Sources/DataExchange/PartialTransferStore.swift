@@ -329,7 +329,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
     private func copy(_ info: IncomingTransferItemInfo, _ transfer: PartialTransfer, _ key: String) -> Finished? {
         let kindTag = info.kind == .livePhotoVideo ? "_lpv" : ""
         let url = FileManager.default.temporaryDirectory.appending(
-            path: "http_recv_\(info.transferID)_\(info.index)\(kindTag)_\(UUID().uuidString.prefix(8)).\(info.fileExtension)")
+            path: "\(LeftoverFiles.fromDevice)\(info.transferID)_\(info.index)\(kindTag)_\(UUID().uuidString.prefix(8)).\(info.fileExtension)")
         do { try FileManager.default.copyItem(at: file(info, key), to: url) } catch {
             Self.log.error("couldn't hand over an item: \(error.localizedDescription, privacy: .public)")
             return nil

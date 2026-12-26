@@ -6,16 +6,15 @@ nonisolated enum BrowserPage {
     static let style = load("css")
     private static let template = String(decoding: load("html"), as: UTF8.self)
 
-    /// The page for a browser that asks for `acceptLanguage`.
-    static func html(hostEmoji: String, hostName: String, acceptLanguage: String?) -> Data {
+    /// The page for a browser that asks for `acceptLanguage`. Anyone on the
+    /// network can open it, so it doesn't say whose it is.
+    static func html(acceptLanguage: String?) -> Data {
         struct Setup: Encodable {
-            let hostEmoji: String
-            let hostName: String
             let strings: [String: String]
         }
         let language = language(for: acceptLanguage)
         let noScript = String(localized: "Turn on JavaScript to use this page.", bundle: bundle(for: language), locale: Locale(identifier: language))
-        let setup = Setup(hostEmoji: hostEmoji, hostName: hostName, strings: strings(in: language))
+        let setup = Setup(strings: strings(in: language))
         // "<" can't end the script element it's embedded in.
         let json = (try? JSONEncoder().encode(setup)).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         return Data(template
@@ -47,8 +46,8 @@ nonisolated enum BrowserPage {
         // "{name}" is filled in by the page.
         return [
             "enterCode": text("Enter the code"),
-            "codeHint": text("It’s on the screen of {name}, next to the address."),
-            "wrongCode": text("That code isn’t right. Check the screen of {name}."),
+            "codeHint": text("It’s on the screen of the device you want to connect to, next to the address."),
+            "wrongCode": text("That code isn’t right. Check the screen of the other device."),
             "locked": text("Too many wrong codes. The code has changed. Try again in {time}."),
             "connected": text("Connected"),
             "sendFiles": text("Send files"),
@@ -64,6 +63,7 @@ nonisolated enum BrowserPage {
             "copy": text("Copy"),
             "copied": text("Copied to clipboard"),
             "away": text("{name} is away"),
+            "awayUnnamed": text("The other device is away"),
             "awayHint": text("Ask them to open FileTransfer again. This page reconnects by itself."),
             "reconnecting": text("Trying to reconnect…"),
             "ended": text("Sharing has ended"),
