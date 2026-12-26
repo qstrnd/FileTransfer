@@ -217,6 +217,8 @@ AR_T = {
     "Too many wrong codes. The code has changed. Try again in {time}.": "عدد كبير من الرموز الخاطئة. تغيّر الرمز. حاول مجددًا بعد {time}.",
     "Connected": "متصل",
     "Send files": "إرسال ملفات",
+    "Send a folder": "إرسال مجلد",
+    "Save photos as JPEG": "حفظ الصور بصيغة JPEG",
     "Photos, files and text from {name} will appear here.": "ستظهر هنا الصور والملفات والنصوص من {name}.",
     "Files go straight between your devices over Wi-Fi. Use a network you trust.": "تنتقل الملفات مباشرة بين أجهزتكم عبر Wi-Fi. استخدم شبكة تثق بها.",
     "Download": "تنزيل",

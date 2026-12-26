@@ -5,8 +5,13 @@
 const setup = JSON.parse(document.getElementById("setup").textContent);
 const app = document.getElementById("app");
 const picker = document.getElementById("picker");
+const folderPicker = document.getElementById("folder");
 const language = document.documentElement.lang;
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const isTouch = matchMedia("(pointer: coarse)").matches;
+// Only Apple's devices open iPhone photos (HEIC) without help.
+let savesAsJPEG = !isMac;
+try { savesAsJPEG = (localStorage.getItem("jpeg") || String(savesAsJPEG)) === "true"; } catch { /* no storage in this browser */ }
 
 let host = { emoji: setup.hostEmoji, name: setup.hostName };
 let state = null;      // the last answer of /api/state
@@ -129,6 +134,7 @@ async function follow() {
       failures = 0;
       host = state.host;
       if (isNew) showHome();
+      announce();
       drawEntries();
     } catch (error) {
       failures += 1;
@@ -140,6 +146,16 @@ async function follow() {
     }
   }
 }
+
+// New things while the page is in the background count up in its title.
+let seen = null;
+function announce() {
+  const received = state.entries.filter((entry) => entry.isReceived).map((entry) => entry.id);
+  if (!seen || !document.hidden) seen = new Set(received);
+  const news = received.filter((id) => !seen.has(id)).length;
+  document.title = (news ? `(${news}) ` : "") + `${host.emoji} ${host.name}`;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && state) announce(); });
 
 addEventListener("pagehide", () => { if (hasJoined) navigator.sendBeacon("/api/leave"); });
 
@@ -196,7 +212,8 @@ function showHome() {
       el("div.wide", null, icon("up", 48), el("b", null, t("drop")), el("span", null, t("paste", { keys: isMac ? "⌘V" : "Ctrl+V" }))),
       el("div.buttons", null,
         el("button.button.primary", { onclick: () => picker.click() }, icon("up", 20), t("sendFiles")),
-        el("button.button", { onclick: writeText }, icon("text", 20), t("text")))));
+        el("button.button", { onclick: writeText }, icon("text", 20), t("text"))),
+      isTouch ? null : el("button.link", { onclick: () => folderPicker.click() }, t("sendFolder"))));
   app.replaceChildren(
     el("header", null,
       el("div.avatar", null, host.emoji),
@@ -282,11 +299,33 @@ function copy(text) {
 }
 
 const address = (kind, entry, index) => `/api/${kind}/${entry.id}` + (index === undefined ? "" : `/${index}`);
+const isViewable = (file) => file.isVideo || /\.(hei[cf]|jpe?g|png|gif|webp|tiff?)$/i.test(file.name);
+const isHEIC = (file) => /\.hei[cf]$/i.test(file.name);
+// Where a file is saved from, and how large it is, if known before converting.
+function source(entry, index) {
+  const files = index === undefined ? entry.files : [entry.files[index]];
+  const converts = savesAsJPEG && files.some(isHEIC);
+  return {
+    href: address(index === undefined ? "zip" : "file", entry, index) + (converts ? "?as=jpeg" : ""),
+    size: converts ? "" : `, ${bytes(files.reduce((sum, file) => sum + file.size, 0))}`,
+  };
+}
+function chooseFormat(entry) {
+  if (!entry.isReceived || !entry.files.some(isHEIC)) return null;
+  const box = el("input", { type: "checkbox", checked: savesAsJPEG });
+  box.onchange = () => {
+    savesAsJPEG = box.checked;
+    try { localStorage.setItem("jpeg", savesAsJPEG); } catch { /* lasts until the page closes */ }
+    // Every button leads to the other format now.
+    drawnDays.clear();
+    drawEntries();
+  };
+  return el("label.format", null, box, t("asJPEG"));
+}
 function downloadAll(entry) {
-  const total = entry.files.reduce((sum, file) => sum + file.size, 0);
-  const href = entry.files.length === 1 ? address("file", entry, 0) : address("zip", entry);
+  const { href, size } = source(entry, entry.files.length === 1 ? 0 : undefined);
   // What this visitor sent is there for reference; it already has the files.
-  return el(entry.isReceived ? "a.button.primary.small" : "a.button.small", { href, download: "" }, icon("down", 20), `${t(entry.files.length === 1 ? "download" : "downloadAll")}, ${bytes(total)}`);
+  return el(entry.isReceived ? "a.button.primary.small" : "a.button.small", { href, download: "" }, icon("down", 20), t(entry.files.length === 1 ? "download" : "downloadAll") + size);
 }
 
 function photos(entry) {
@@ -302,39 +341,68 @@ function photos(entry) {
         isLast ? el("span.over", null, `+${hidden}`) : file.isVideo ? el("span.over", null, icon("play", 36)) : null);
     })),
     downloadAll(entry),
-  ];
+    chooseFormat(entry),
+  ].filter(Boolean);
 }
 
 function files(entry) {
   const list = entry.files.map((file, index) => el("div.file", null, icon("file", 28),
-    el("div", null, el("b", null, file.name), el("span", null, bytes(file.size))),
-    el("a.icon-button", { href: address("file", entry, index), download: "", "aria-label": `${t("download")} ${file.name}` }, icon("down"))));
-  return entry.files.length > 1 ? [...list, downloadAll(entry)] : list;
+    el(isViewable(file) ? "button.name" : "div", isViewable(file) ? { onclick: () => view(entry, index) } : null,
+      el("b", null, file.name), el("span", null, bytes(file.size))),
+    el("a.icon-button", { href: source(entry, index).href, download: "", "aria-label": `${t("download")} ${file.name}` }, icon("down"))));
+  if (list.length > 10) {
+    const rest = list.splice(8);
+    const more = el("button.button.small", null, `+${rest.length}`);
+    more.onclick = () => more.replaceWith(...rest);
+    list.push(more);
+  }
+  if (entry.files.length > 1) list.push(downloadAll(entry));
+  return [...list, chooseFormat(entry)].filter(Boolean);
 }
 
-function view(entry, index) {
+// The small picture is there at once; the sharp one replaces it when it's loaded.
+function picture(entry, index) {
+  const image = el("img", { src: address("thumb", entry, index), alt: entry.files[index].name });
+  const sharp = new Image();
+  sharp.onload = () => { image.src = sharp.src; };
+  sharp.src = address("preview", entry, index);
+  return image;
+}
+function video(entry, index) {
+  const player = el("video", { controls: true, playsInline: true, autoplay: true, poster: address("thumb", entry, index) });
+  // A browser that can't play iPhone videos shows the still; saving works.
+  player.onerror = () => player.replaceWith(el("img", { src: address("thumb", entry, index), alt: entry.files[index].name }));
+  player.src = address("file", entry, index) + "?play=1";
+  return player;
+}
+
+function view(entry, first) {
   const dialog = el("dialog.viewer");
+  // Among documents, only the pictures.
+  const shown = entry.files.map((_, index) => index).filter((index) => entry.kind === "photos" || isViewable(entry.files[index]));
+  let position = 0;
   const show = (next) => {
-    index = (next + entry.files.length) % entry.files.length;
+    position = (next + shown.length) % shown.length;
+    const index = shown[position];
     const file = entry.files[index];
     dialog.replaceChildren(
       el("header", null,
         el("button.icon-button", { onclick: () => dialog.close(), "aria-label": t("close") }, icon("close")),
         el("b", null, file.name),
-        el("a.icon-button", { href: address("file", entry, index), download: "", "aria-label": `${t("download")} ${file.name}` }, icon("down"))),
-      el("img", { src: address("thumb", entry, index), alt: file.name }));
-    if (entry.files.length > 1) {
+        el("a.icon-button", { href: source(entry, index).href, download: "", "aria-label": `${t("download")} ${file.name}` }, icon("down"))),
+      file.isVideo ? video(entry, index) : picture(entry, index));
+    if (shown.length > 1) {
       dialog.append(el("footer", null,
-        el("button.icon-button", { onclick: () => show(index - 1), "aria-label": t("previous") }, icon("back", 22, true)),
-        el("span", null, `${index + 1} / ${entry.files.length}`),
-        el("button.icon-button", { onclick: () => show(index + 1), "aria-label": t("next") }, icon("forward", 22, true))));
+        el("button.icon-button", { onclick: () => show(position - 1), "aria-label": t("previous") }, icon("back", 22, true)),
+        el("span", null, `${position + 1} / ${shown.length}`),
+        el("button.icon-button", { onclick: () => show(position + 1), "aria-label": t("next") }, icon("forward", 22, true))));
     }
   };
   dialog.onkeydown = (event) => {
     const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
-    if (step) show(index + (document.documentElement.dir === "rtl" ? -step : step));
+    if (step) show(position + (document.documentElement.dir === "rtl" ? -step : step));
   };
-  show(index);
+  show(shown.indexOf(first));
   open(dialog);
 }
 
@@ -373,63 +441,123 @@ function editName() {
 }
 
 picker.onchange = () => { sendFiles([...picker.files]); picker.value = ""; };
+folderPicker.onchange = () => { sendFiles([...folderPicker.files].filter(isVisible)); folderPicker.value = ""; };
+
+// Folders come with files nobody means to send, like .DS_Store.
+const isVisible = (file) => !file.name.startsWith(".") && file.name !== "Thumbs.db" && file.name !== "desktop.ini";
+const filesAtOnce = 4;
+const filesPerUpload = 5000;
 
 function sendFiles(list) {
   if (!list.length || screen !== "home") return;
+  for (let start = 0; start < list.length; start += filesPerUpload) begin(list.slice(start, start + filesPerUpload));
+}
+
+function begin(list) {
   // Photos and videos can go to the device's photo library.
-  const isMedia = list.every((file) => /^(image|video)\//.test(file.type));
+  // Not every browser knows the type of an iPhone's photos.
+  const isMedia = list.every((file) => /^(image|video)\//.test(file.type)
+    || (/^$|octet-stream/.test(file.type) && /\.(hei[cf]|jpe?g|png|mov|mp4)$/i.test(file.name)));
   const id = [...crypto.getRandomValues(new Uint8Array(12))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
-  const upload = { files: list, index: 0, sent: 0, total: list.reduce((sum, file) => sum + file.size, 0), current: 0, request: null, isCancelled: false };
-  upload.cancel = () => {
-    upload.isCancelled = true;
-    if (upload.request) upload.request.abort();
-    post("/api/cancel?transfer=" + id).catch(() => {});
-    finish(upload);
+  const upload = {
+    files: list, total: list.reduce((sum, file) => sum + file.size, 0), sent: list.map(() => 0),
+    done: new Set(), active: new Set(), requests: new Set(), isWaiting: false, isCancelled: false,
   };
-  uploads.push(upload);
-  drawUploads();
-  (async () => {
-    for (const [index, file] of list.entries()) {
-      upload.index = index;
-      // Not URLSearchParams, which writes a space as "+": the server keeps a
-      // plus sign as it is, since file names can have one.
-      const query = `transfer=${id}&index=${index}&total=${list.length}&photos=${isMedia ? 1 : 0}&name=${encodeURIComponent(file.name)}`;
-      let status = 0;
-      for (let attempt = 0; attempt < 3 && !upload.isCancelled && status !== 204 && status !== 413; attempt += 1) {
-        if (attempt) await pause(1500);
-        status = await put("/api/upload?" + query, file, upload);
+  const stop = () => {
+    upload.isCancelled = true;
+    for (const each of upload.requests) each.abort();
+    uploads = uploads.filter((other) => other !== upload);
+    drawUploads();
+  };
+  upload.cancel = () => {
+    stop();
+    post("/api/cancel?transfer=" + id).catch(() => {});
+  };
+  const place = (index) => `transfer=${id}&index=${index}`;
+
+  // What the device has of a file, or null while it can't be reached.
+  async function progress(index) {
+    const answer = await request("/api/upload?" + place(index), {}, 8).catch(() => null);
+    if (answer && answer.status === 401) stop();
+    return answer && answer.ok ? answer.json() : null;
+  }
+
+  async function sendOne(index) {
+    const file = list[index];
+    // Not URLSearchParams, which writes a space as "+": the server keeps a
+    // plus sign as it is, since file names can have one.
+    const query = `${place(index)}&total=${list.length}&photos=${isMedia ? 1 : 0}&name=${encodeURIComponent(file.name)}`;
+    let offset = 0;
+    let refusals = 0;
+    while (!upload.isCancelled) {
+      const status = await put(`/api/upload?${query}&offset=${offset}`, file, offset, index, upload);
+      if (upload.isCancelled || status === 204) return;
+      if (status === 413) { toast(t("tooLarge")); return upload.cancel(); }
+      // The connection broke. Continue with what's missing once the device
+      // answers again, however long that takes.
+      let known = null;
+      while (!upload.isCancelled && !(known = await progress(index))) {
+        upload.isWaiting = true;
+        drawUploads();
+        await pause(2000);
       }
+      upload.isWaiting = false;
+      if (upload.isCancelled || known.isDone) return;
+      if (!known.isKnown && upload.done.size) {
+        // It has given up on this upload, so its other files are gone too.
+        stop();
+        return begin(list);
+      }
+      refusals = known.received > offset ? 0 : refusals + 1;
+      if (refusals === 4) { toast(t("failed", { name: file.name })); return upload.cancel(); }
+      offset = known.received;
+      if (refusals) await pause(1000);
+    }
+  }
+
+  const waiting = list.keys();
+  async function work() {
+    for (const index of waiting) {
       if (upload.isCancelled) return;
-      if (status !== 204) {
-        toast(status === 413 ? t("tooLarge") : t("failed", { name: file.name }));
-        return upload.cancel();
-      }
-      upload.sent += file.size;
-      upload.current = 0;
+      upload.active.add(index);
+      await sendOne(index);
+      upload.active.delete(index);
+      if (upload.isCancelled) return;
+      upload.done.add(index);
+      upload.sent[index] = list[index].size;
       drawUploads();
     }
-    finish(upload);
-  })();
+  }
+  uploads.push(upload);
+  drawUploads();
+  Promise.all(Array.from({ length: filesAtOnce }, work)).then(() => { if (!upload.isCancelled) stop(); });
 }
 
 // XMLHttpRequest, since fetch can't report upload progress.
-function put(url, file, upload) {
+function put(url, file, offset, index, upload) {
   return new Promise((done) => {
     const xhr = new XMLHttpRequest();
-    upload.request = xhr;
+    upload.requests.add(xhr);
     xhr.open("PUT", url);
-    xhr.upload.onprogress = (event) => { upload.current = event.loaded; drawUploads(); };
-    xhr.onloadend = () => done(xhr.status);
-    xhr.send(file);
+    let quiet;
+    const watch = () => {
+      // A network that went away isn't always reported.
+      clearTimeout(quiet);
+      quiet = setTimeout(() => xhr.abort(), 30000);
+    };
+    xhr.upload.onprogress = (event) => { upload.sent[index] = offset + event.loaded; watch(); drawUploads(); };
+    xhr.onloadend = () => { clearTimeout(quiet); upload.requests.delete(xhr); done(xhr.status); };
+    watch();
+    xhr.send(offset ? file.slice(offset) : file);
   });
 }
 
-function finish(upload) {
-  uploads = uploads.filter((other) => other !== upload);
-  drawUploads();
-}
-
+let nextDraw = 0;
 function drawUploads() {
+  // Many small files report far more often than anyone can see.
+  if (!nextDraw) nextDraw = setTimeout(() => { nextDraw = 0; drawUploadsNow(); }, 50);
+}
+function drawUploadsNow() {
   const box = document.getElementById("uploads");
   if (!box) return;
   while (box.children.length > uploads.length) box.lastChild.remove();
@@ -442,9 +570,10 @@ function drawUploads() {
       if (node) node.replaceWith(fresh); else box.append(fresh);
       node = fresh;
     }
-    const part = upload.total ? Math.min(1, (upload.sent + upload.current) / upload.total) : 0;
-    const position = upload.files.length > 1 ? ` (${upload.index + 1}/${upload.files.length})` : "";
-    node.querySelector("b").textContent = t("sending", { name: upload.files[upload.index].name }) + position;
+    const part = upload.total ? Math.min(1, upload.sent.reduce((sum, size) => sum + size, 0) / upload.total) : 0;
+    const position = upload.files.length > 1 ? ` (${Math.min(upload.done.size + 1, upload.files.length)}/${upload.files.length})` : "";
+    const [current = 0] = upload.active;
+    node.querySelector("b").textContent = upload.isWaiting ? t("reconnecting") : t("sending", { name: upload.files[current].name }) + position;
     node.querySelector("span").textContent = new Intl.NumberFormat(language, { style: "percent" }).format(part);
     node.querySelector("progress").value = part;
   });
@@ -460,10 +589,23 @@ addEventListener("drop", (event) => {
   event.preventDefault();
   dragDepth = 0;
   document.body.classList.remove("dropping");
-  // Folders have no content to read as one file.
-  const items = [...event.dataTransfer.items].filter((item) => !(item.webkitGetAsEntry && item.webkitGetAsEntry()?.isDirectory));
-  sendFiles(items.map((item) => item.getAsFile()).filter(Boolean));
+  // The list is empty again once this function returns, so it's read now.
+  const dropped = [...event.dataTransfer.items].filter((item) => item.kind === "file").map((item) => {
+    const entry = item.webkitGetAsEntry && item.webkitGetAsEntry();
+    return entry && entry.isDirectory ? entry : item.getAsFile();
+  }).filter(Boolean);
+  Promise.all(dropped.map((item) => (item.isDirectory ? filesIn(item) : [item]))).then((lists) => sendFiles(lists.flat()));
 });
+
+async function filesIn(folder) {
+  const reader = folder.createReader();
+  const found = [];
+  // It hands over at most 100 at a time.
+  for (let some; (some = await new Promise((done) => reader.readEntries(done, () => done([])))).length;) found.push(...some);
+  const lists = await Promise.all(found.map((entry) => entry.isDirectory ? filesIn(entry)
+    : new Promise((done) => entry.file((file) => done(isVisible(file) ? [file] : []), () => done([])))));
+  return lists.flat();
+}
 addEventListener("paste", (event) => {
   if (screen !== "home" || document.querySelector("dialog")) return;
   const pasted = [...event.clipboardData.files];

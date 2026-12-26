@@ -17,7 +17,9 @@ import UniformTypeIdentifiers
 /// website elsewhere can't reach the page through the visitor's browser.
 ///
 /// The connection isn't encrypted: browsers offer no way to trust a
-/// certificate for a local address without a warning.
+/// certificate for a local address without a warning. Encrypting inside the
+/// page wouldn't help either: its script arrives over the same connection, so
+/// whoever can change that connection can change the script.
 @MainActor
 @Observable
 public final class BrowserAccessServer: BrowserAccessGate {
@@ -38,25 +40,30 @@ public final class BrowserAccessServer: BrowserAccessGate {
         var unused: Duration = .seconds(600)
         /// How long open pages get to hear that sharing ended.
         var farewell: Duration = .seconds(1)
+        /// A visitor who lost the connection mid-upload can continue it for
+        /// this long.
+        var unfinishedUploads: Duration = .seconds(900)
 
         public init(
             longPoll: Duration = .seconds(15),
             absence: Duration = .seconds(35),
             goodbye: Duration = .seconds(3),
             unused: Duration = .seconds(600),
-            farewell: Duration = .seconds(1)
+            farewell: Duration = .seconds(1),
+            unfinishedUploads: Duration = .seconds(900)
         ) {
             self.longPoll = longPoll
             self.absence = absence
             self.goodbye = goodbye
             self.unused = unused
             self.farewell = farewell
+            self.unfinishedUploads = unfinishedUploads
         }
     }
 
     private static let maxVisitors = 20
     private static let maxConnections = 100
-    private static let maxFilesPerUpload = 500
+    private static let maxFilesPerUpload = 5_000
     private static let maxText: Int64 = 100_000
     /// Left free, so a visitor can't fill the device up.
     private static let spareSpace: Int64 = 500 * 1024 * 1024
@@ -110,9 +117,13 @@ public final class BrowserAccessServer: BrowserAccessGate {
         var names: Set<String> = []
         var entries: [BrowserPageEntry] = []
         var uploads: [String: Upload] = [:]
+        /// Whole uploads that arrived, in case the page never heard the answer.
+        var finishedUploads: Set<String> = []
         var isOnline = false
         var hasJoinedBefore = false
         var goneAfter = ContinuousClock.now
+        /// The page was closed, so nobody is left to continue an upload.
+        var hasClosedPage = false
         /// Downloads and uploads in progress.
         var transfers = 0
 
@@ -120,6 +131,8 @@ public final class BrowserAccessServer: BrowserAccessGate {
             let total: Int
             let asPhotos: Bool
             var files: [Int: BrowserUploadedFile] = [:]
+            /// Files that haven't fully arrived.
+            var parts: [Int: ResumableFile] = [:]
         }
 
         init(emoji: String, name: String, browser: BrowserDescription, root: URL) {
@@ -191,6 +204,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
         // The app forgets its devices when it leaves, so nobody is told.
         for session in sessions { session.isOnline = false }
         visitors = []
+        publishUpload()
         updateScreenLock()
         guard isOn else { return }
         closeAfterFarewell()
@@ -289,7 +303,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
         keeper.hasActiveWork = true
         closing = Task { [weak self, timing] in
             try? await Task.sleep(for: timing.farewell)
-            while let self, !Task.isCancelled, isOn, !connections.isEmpty {
+            while let self, !Task.isCancelled, isOn, connections.values.contains(where: { !$0.isIdle }) {
                 try? await Task.sleep(for: .milliseconds(300))
             }
             guard let self, !Task.isCancelled else { return }
@@ -317,6 +331,10 @@ public final class BrowserAccessServer: BrowserAccessGate {
         let now = ContinuousClock.now
         for session in sessions where session.isOnline && session.transfers == 0 && now > session.goneAfter {
             setOffline(session)
+        }
+        for session in sessions where !session.isOnline && isForeground && !session.uploads.isEmpty
+            && now > session.goneAfter + timing.unfinishedUploads {
+            discardUploads(of: session)
         }
         if visitors.isEmpty, !staysOnUnused, isForeground, now > lastUsed + timing.unused {
             Self.log.info("nobody used the page, closing it")
@@ -355,6 +373,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
         session.name = freeName(session.name, emoji: session.emoji, except: session)
         session.names.insert(session.visitor.displayName)
         session.isOnline = true
+        publishUpload()
         let isReturning = session.hasJoinedBefore
         session.hasJoinedBefore = true
         visitors.append(session.visitor)
@@ -364,7 +383,8 @@ public final class BrowserAccessServer: BrowserAccessGate {
 
     private func setOffline(_ session: Session) {
         session.isOnline = false
-        discardUploads(of: session)
+        // Otherwise it may be back, and continue where it was interrupted.
+        if session.hasClosedPage { discardUploads(of: session) } else { publishUpload() }
         visitors.removeAll { $0.id == session.id }
         lastUsed = .now
         updateScreenLock()
@@ -484,9 +504,12 @@ public final class BrowserAccessServer: BrowserAccessGate {
     // MARK: - Requests
 
     private func accept(_ connection: NWConnection) {
-        guard connections.count < Self.maxConnections else {
-            connection.cancel()
-            return
+        if connections.count >= Self.maxConnections {
+            guard let idle = connections.first(where: { $0.value.isIdle }) else {
+                connection.cancel()
+                return
+            }
+            idle.value.cancel()
         }
         let handler = HTTPServerConnection(connection)
         connections[ObjectIdentifier(handler)] = handler
@@ -527,8 +550,10 @@ public final class BrowserAccessServer: BrowserAccessGate {
         }
         if request.path == "/api/leave" {
             session.goneAfter = .now + timing.goodbye
+            session.hasClosedPage = true
             return .respond(.status(204))
         }
+        session.hasClosedPage = false
         setOnline(session)
 
         let parts = request.path.split(separator: "/").map(String.init)
@@ -542,9 +567,11 @@ public final class BrowserAccessServer: BrowserAccessGate {
         case ("POST", "cancel"):
             discardUpload(request.query["transfer"] ?? "", of: session)
             return .respond(.status(204))
+        case ("GET", "upload"):
+            return .respond(uploadProgress(request, from: session))
         case ("PUT", "upload"):
             return receiveFile(request, from: session)
-        case ("GET", "file"), ("GET", "thumb"), ("GET", "zip"):
+        case ("GET", "file"), ("GET", "thumb"), ("GET", "preview"), ("GET", "zip"):
             return .respond(await file(parts, request: request, for: session))
         default:
             return .respond(.status(404))
@@ -649,33 +676,48 @@ public final class BrowserAccessServer: BrowserAccessGate {
         )
     }
 
-    /// `/api/file/<entry>/<index>`, `/api/thumb/<entry>/<index>`, `/api/zip/<entry>`.
+    /// `/api/file/<entry>/<index>`, the same with `thumb` or `preview`, and
+    /// `/api/zip/<entry>`. With `as=jpeg`, photos other devices may not be able
+    /// to open come as JPEGs; with `play=1`, a video plays in the page.
     /// Looked up among what this visitor may see at this moment, so nothing
     /// else on the device can be asked for.
     private func file(_ parts: [String], request: HTTPServerRequest, for session: Session) async -> HTTPServerResponse {
         guard parts.count >= 3, let id = UUID(uuidString: parts[2]),
               let entry = entries(for: session).first(where: { $0.id == id }) else { return .status(404) }
+        let asJPEG = request.query["as"] == "jpeg"
+        let converted = session.folder.appendingPathComponent("jpeg-\(entry.id.uuidString)", isDirectory: true)
         if parts[1] == "zip" {
-            let files = entry.files.map { ($0.name, $0.url) }
+            let files = asJPEG ? await Self.jpegs(entry.files, in: converted) : entry.files.map { ($0.name, $0.url) }
             guard let zip = await Self.zip(files) else { return .status(500) }
             let name = "FileTransfer \(entry.date.formatted(.iso8601.year().month().day())).zip"
             keepTransferring(session, bytes: zip.size)
             return HTTPServerResponse(headers: [("Content-Type", "application/zip"), Self.attachment(name)], body: .zip(zip))
         }
         guard parts.count == 4, let index = Int(parts[3]), entry.files.indices.contains(index) else { return .status(404) }
-        let file = entry.files[index]
-        if parts[1] == "thumb" {
-            guard let data = await thumbnails.thumbnail(for: file.url) else { return .status(404) }
+        var file = entry.files[index]
+        if parts[1] != "file" {
+            let data = parts[1] == "preview" ? await PagePhotos.preview(of: file.url) : await thumbnails.thumbnail(for: file.url)
+            guard let data else { return .status(404) }
             return HTTPServerResponse(
                 headers: [("Content-Type", "image/jpeg"), ("Cache-Control", "private, max-age=86400")], body: .data(data)
             )
         }
+        if asJPEG, PagePhotos.isHEIC(file.name) {
+            let url = await PagePhotos.jpeg(of: file.url, in: converted.appendingPathComponent(String(index), isDirectory: true))
+            if url != file.url {
+                file = .init(url: url, name: PagePhotos.jpegName(file.name), size: Self.size(of: url) ?? 0)
+            }
+        }
+        let type = UTType(filenameExtension: file.url.pathExtension)
+        let plays = request.query["play"] == "1" && type?.conforms(to: .audiovisualContent) == true
         var response = HTTPServerResponse(headers: [
-            ("Content-Type", UTType(filenameExtension: file.url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"),
+            // Browsers refuse Apple's name for a format they can play.
+            ("Content-Type", plays && type?.conforms(to: .quickTimeMovie) == true
+                ? "video/mp4" : type?.preferredMIMEType ?? "application/octet-stream"),
             ("Accept-Ranges", "bytes"),
-            // Always saved, never opened as a page of this site.
-            Self.attachment(file.name),
         ])
+        // Saved, never opened as a page of this site.
+        if !plays { response.headers.append(Self.attachment(file.name)) }
         switch ByteRange.parse(request.headers["range"], size: file.size) {
         case .whole:
             response.body = .file(file.url, range: 0..<file.size)
@@ -697,6 +739,28 @@ public final class BrowserAccessServer: BrowserAccessGate {
     private func keepTransferring(_ session: Session, bytes: Int64) {
         let seconds = min(600, bytes / 1_000_000)
         session.goneAfter = max(session.goneAfter, .now + timing.absence + .seconds(seconds))
+    }
+
+    /// A few at a time: a photo takes about 50 MB while it's converted.
+    @concurrent
+    nonisolated private static func jpegs(_ files: [BrowserPageEntry.File], in folder: URL) async -> [(String, URL)] {
+        await withTaskGroup(of: (Int, String, URL).self) { group in
+            var results = files.map { ($0.name, $0.url) }
+            var waiting = files.enumerated().filter { PagePhotos.isHEIC($0.element.name) }[...]
+            func startNext() {
+                guard let (index, file) = waiting.popFirst() else { return }
+                group.addTask {
+                    let url = await PagePhotos.jpeg(of: file.url, in: folder.appendingPathComponent(String(index), isDirectory: true))
+                    return (index, url == file.url ? file.name : PagePhotos.jpegName(file.name), url)
+                }
+            }
+            for _ in 0..<3 { startNext() }
+            for await (index, name, url) in group {
+                results[index] = (name, url)
+                startNext()
+            }
+            return results
+        }
     }
 
     @concurrent
@@ -736,21 +800,38 @@ public final class BrowserAccessServer: BrowserAccessGate {
               (1...Self.maxFilesPerUpload).contains(total), (0..<total).contains(index),
               request.headers["content-length"] != nil else { return .respond(.status(400)) }
         guard hasRoom(for: request.contentLength) else { return .respond(.status(413)) }
+        let offset = request.query["offset"].flatMap(Int64.init) ?? 0
         let name = request.query["name"].flatMap(SafeFileName.sanitize) ?? "file"
         if session.uploads[transfer] == nil {
             session.uploads[transfer] = .init(total: total, asPhotos: request.query["photos"] == "1")
         }
         publishUpload()
 
-        let ext = SafeFileName.sanitizeExtension((name as NSString).pathExtension)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("browser_\(UUID().uuidString).\(ext)")
+        let file: ResumableFile
+        if let begun = session.uploads[transfer]?.parts[index] {
+            file = begun
+        } else {
+            let ext = SafeFileName.sanitizeExtension((name as NSString).pathExtension)
+            file = ResumableFile(url: FileManager.default.temporaryDirectory.appendingPathComponent("browser_\(UUID().uuidString).\(ext)"))
+            session.uploads[transfer]?.parts[index] = file
+        }
         session.transfers += 1
-        return .saveBody(url) { [weak self] saved in
+        return .saveBody(file, offset: offset) { [weak self] saved in
             session.transfers -= 1
             session.goneAfter = .now + (self?.timing.absence ?? .zero)
-            guard let self, saved else { return .status(400) }
-            return await finishFile(BrowserUploadedFile(url: url, name: name), index: index, of: transfer, from: session)
+            guard let self, saved, session.uploads[transfer]?.parts[index] === file else { return .status(400) }
+            session.uploads[transfer]?.parts[index] = nil
+            return await finishFile(BrowserUploadedFile(url: file.url, name: name), index: index, of: transfer, from: session)
         }
+    }
+
+    /// What a page asks after an interruption: how much of a file is here.
+    private func uploadProgress(_ request: HTTPServerRequest, from session: Session) -> HTTPServerResponse {
+        struct Answer: Encodable { var isKnown = false; var isDone = false; var received: Int64 = 0 }
+        guard let transfer = request.query["transfer"], let index = request.query["index"].flatMap(Int.init) else { return .status(400) }
+        if session.finishedUploads.contains(transfer) { return .json(Answer(isKnown: true, isDone: true)) }
+        guard let upload = session.uploads[transfer] else { return .json(Answer()) }
+        return .json(Answer(isKnown: true, isDone: upload.files[index] != nil, received: upload.parts[index]?.received ?? 0))
     }
 
     private func finishFile(_ file: BrowserUploadedFile, index: Int, of transfer: String, from session: Session) async -> HTTPServerResponse {
@@ -765,6 +846,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
         publishUpload()
         guard let done = session.uploads[transfer], done.files.count == done.total else { return .status(204) }
         session.uploads[transfer] = nil
+        session.finishedUploads.insert(transfer)
         publishUpload()
 
         let files = done.files.sorted { $0.key < $1.key }.map(\.value)
@@ -779,9 +861,9 @@ public final class BrowserAccessServer: BrowserAccessGate {
     }
 
     private func discardUpload(_ transfer: String, of session: Session) {
-        for file in session.uploads.removeValue(forKey: transfer)?.files.values ?? [:].values {
-            try? FileManager.default.removeItem(at: file.url)
-        }
+        let upload = session.uploads.removeValue(forKey: transfer)
+        for file in upload?.files.values ?? [:].values { try? FileManager.default.removeItem(at: file.url) }
+        for part in upload?.parts.values ?? [:].values { part.remove() }
         publishUpload()
     }
 
@@ -790,7 +872,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
     }
 
     private func publishUpload() {
-        let current = sessions.lazy.compactMap { session in
+        let current = sessions.lazy.filter(\.isOnline).compactMap { session in
             session.uploads.values.first.map {
                 BrowserUpload(senderName: session.visitor.displayName, receivedCount: $0.files.count, totalCount: $0.total)
             }
