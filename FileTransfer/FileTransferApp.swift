@@ -1,3 +1,4 @@
+import DataExchange
 import SwiftUI
 
 @main
@@ -10,6 +11,10 @@ struct FileTransferApp: App {
     /// with the tests for the main actor and made timing-based tests flaky.
     private static let isHostingUnitTests =
         ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+
+    init() {
+        if !Self.isHostingUnitTests { LeftoverFiles.remove() }
+    }
 
     var body: some Scene {
         WindowGroup {

@@ -19,7 +19,7 @@ protocol PeerSessionEvents: AnyObject {
     /// The sender withdrew an invitation that was still waiting for an answer.
     func invitationCancelled(by peer: Peer)
     /// The device answering a request isn't the one known by that ID.
-    func peerKeyChanged(_ peer: Peer)
+    func peerIdentified(_ peer: Peer, as known: Peer)
     func keysCompared(with peer: Peer, code: String)
     func comparisonAnswered(_ matches: Bool, by peer: Peer)
     func messageReceived(_ message: TransferMessage)
@@ -61,7 +61,7 @@ final class PeerSessionAdapter: NearbySessionServiceDelegate {
     func didReceiveInvitation(from peer: Peer)      { events?.invitationReceived(from: peer) }
     func didReceiveReconnectInvitation(from peer: Peer) { events?.reconnectInvitationReceived(from: peer) }
     func didCancelInvitation(from peer: Peer)       { events?.invitationCancelled(by: peer) }
-    func didFindDifferentKey(for peer: Peer)        { events?.peerKeyChanged(peer) }
+    func didIdentify(_ peer: Peer, as known: Peer)  { events?.peerIdentified(peer, as: known) }
     func didCompareKeys(with peer: Peer, code: String) { events?.keysCompared(with: peer, code: code) }
     func didAnswerComparison(_ matches: Bool, from peer: Peer) { events?.comparisonAnswered(matches, by: peer) }
     func didReceive(message: TransferMessage)       { events?.messageReceived(message) }

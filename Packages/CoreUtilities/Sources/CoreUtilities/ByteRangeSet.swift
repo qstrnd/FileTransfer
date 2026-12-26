@@ -49,7 +49,8 @@ public nonisolated struct ByteRangeSet: Codable, Sendable, Equatable {
     public func pieces(of length: Int64) -> [Range<Int64>] {
         ranges.flatMap { range in
             stride(from: range.lowerBound, to: range.upperBound, by: Int64.Stride(length)).map {
-                $0..<min($0 + length, range.upperBound)
+                // Not `$0 + length`, which can be more than fits.
+                $0..<($0 + min(length, range.upperBound - $0))
             }
         }
     }
@@ -59,12 +60,18 @@ public nonisolated struct ByteRangeSet: Codable, Sendable, Equatable {
     /// "0-100,250-300", for a header.
     public var text: String { ranges.map { "\($0.lowerBound)-\($0.upperBound)" }.joined(separator: ",") }
 
-    /// Nil for anything but what `text` produces.
-    public init?(text: String) {
+    /// More gaps than a file gets by breaking off now and then.
+    static let maxRangesInText = 1_000
+
+    /// Nil for anything but what `text` produces for a file of `size` bytes:
+    /// the text comes from another device.
+    public init?(text: String, size: Int64) {
         self.init()
         guard !text.isEmpty else { return }
-        for part in text.split(separator: ",", omittingEmptySubsequences: false) {
-            guard let range = Self.range(part) else { return nil }
+        let parts = text.split(separator: ",", maxSplits: Self.maxRangesInText, omittingEmptySubsequences: false)
+        guard parts.count <= Self.maxRangesInText else { return nil }
+        for part in parts {
+            guard let range = Self.range(part), range.upperBound <= size else { return nil }
             insert(range)
         }
     }

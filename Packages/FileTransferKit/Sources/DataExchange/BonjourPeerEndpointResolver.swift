@@ -4,8 +4,8 @@ import Network
 import OSLog
 
 /// Browses `_ftdata._tcp` and resolves each peer's transfer server to a
-/// concrete host:port, keyed by the deviceID UUID that the server uses as its
-/// Bonjour service instance name.
+/// concrete host:port. The server announces itself with a `DeviceAnnouncement`,
+/// which only tells who it is to those who know the device's ID.
 ///
 /// Resolution strategy: a background
 /// `URLSessionUploadTask` needs a literal `http://host:port` URL — so when a
@@ -18,11 +18,18 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "EndpointResolver")
 
     private var browser: NWBrowser?
-    private var cache: [UUID: PeerEndpoint] = [:]
-    /// Browse results by deviceID, kept for on-demand (re-)resolution.
-    private var knownServices: [UUID: NWEndpoint] = [:]
-    private var probes: [UUID: NWConnection] = [:]
-    private var resolutionWaiters: [UUID: [CheckedContinuation<PeerEndpoint?, Never>]] = [:]
+    private var cache: [DeviceAnnouncement: PeerEndpoint] = [:]
+    /// What's announced, kept for on-demand (re-)resolution. In the order it
+    /// appeared: a device's previous launch can linger.
+    private var services: [(announcement: DeviceAnnouncement, endpoint: NWEndpoint)] = []
+    private var probes: [DeviceAnnouncement: NWConnection] = [:]
+    private var resolutionWaiters: [DeviceAnnouncement: [CheckedContinuation<PeerEndpoint?, Never>]] = [:]
+
+    private static var parameters: NWParameters {
+        let parameters = NWParameters.tcp
+        parameters.prohibitedInterfaceTypes = [.cellular]
+        return parameters
+    }
 
     public init() {}
 
@@ -32,7 +39,7 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
         guard browser == nil else { return }
         let browser = NWBrowser(
             for: .bonjour(type: HTTPFileTransferServer.bonjourServiceType, domain: nil),
-            using: .tcp
+            using: Self.parameters
         )
         browser.stateUpdateHandler = { state in
             if case .failed(let error) = state {
@@ -56,71 +63,79 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
         for probe in probes.values { probe.cancel() }
         probes.removeAll()
         cache.removeAll()
-        knownServices.removeAll()
+        services.removeAll()
         for waiters in resolutionWaiters.values {
             for waiter in waiters { waiter.resume(returning: nil) }
         }
         resolutionWaiters.removeAll()
     }
 
+    private func services(of deviceID: UUID) -> [(announcement: DeviceAnnouncement, endpoint: NWEndpoint)] {
+        services.filter { $0.announcement.isFrom(deviceID) }.reversed()
+    }
+
     public func cachedEndpoint(for deviceID: UUID) -> PeerEndpoint? {
-        cache[deviceID]
+        services(of: deviceID).lazy.compactMap { self.cache[$0.announcement] }.first
     }
 
     public func resolveEndpoint(for deviceID: UUID) async -> PeerEndpoint? {
-        if let cached = cache[deviceID] { return cached }
-        guard let service = knownServices[deviceID] else { return nil }
-        return await withCheckedContinuation { continuation in
-            resolutionWaiters[deviceID, default: []].append(continuation)
-            resolve(deviceID: deviceID, service: service)
+        if let cached = cachedEndpoint(for: deviceID) { return cached }
+        for service in services(of: deviceID) {
+            let endpoint = await withCheckedContinuation { continuation in
+                resolutionWaiters[service.announcement, default: []].append(continuation)
+                resolve(service.announcement, service.endpoint)
+            }
+            if let endpoint { return endpoint }
         }
+        return nil
     }
 
     public func invalidate(deviceID: UUID) {
-        cache[deviceID] = nil
-        probes[deviceID]?.cancel()
-        probes[deviceID] = nil
+        for service in services(of: deviceID) { forget(service.announcement) }
+    }
+
+    private func forget(_ announcement: DeviceAnnouncement) {
+        cache[announcement] = nil
+        probes.removeValue(forKey: announcement)?.cancel()
+        // Nobody else would answer them.
+        for waiter in resolutionWaiters.removeValue(forKey: announcement) ?? [] { waiter.resume(returning: nil) }
     }
 
     // MARK: - Browse + resolve
 
     private func browseResultsChanged(_ endpoints: [NWEndpoint]) {
-        var current: [UUID: NWEndpoint] = [:]
+        var current: [DeviceAnnouncement: NWEndpoint] = [:]
         for endpoint in endpoints {
-            guard case .service(let name, _, _, _) = endpoint,
-                  let deviceID = UUID(uuidString: name) else { continue }
-            current[deviceID] = endpoint
+            guard case .service(let name, _, _, _) = endpoint, let announcement = DeviceAnnouncement(instance: name) else { continue }
+            current[announcement] = endpoint
         }
 
         // Services that vanished: drop cache so sends fall back to the connection and a
         // reappearing service re-resolves (fresh port after listener restart).
-        for stale in knownServices.keys where current[stale] == nil {
-            Self.log.info("service lost for \(stale, privacy: .public)")
-            invalidate(deviceID: stale)
+        for stale in services where current[stale.announcement] == nil { forget(stale.announcement) }
+        services.removeAll { current[$0.announcement] == nil }
+        for (announcement, endpoint) in current {
+            if !services.contains(where: { $0.announcement == announcement }) { services.append((announcement, endpoint)) }
+            if cache[announcement] == nil { resolve(announcement, endpoint) }
         }
-
-        for (deviceID, endpoint) in current where knownServices[deviceID] == nil || cache[deviceID] == nil {
-            resolve(deviceID: deviceID, service: endpoint)
-        }
-        knownServices = current
     }
 
-    private func resolve(deviceID: UUID, service: NWEndpoint) {
-        guard probes[deviceID] == nil else { return } // already resolving
+    private func resolve(_ announcement: DeviceAnnouncement, _ service: NWEndpoint) {
+        guard probes[announcement] == nil else { return } // already resolving
 
-        let probe = NWConnection(to: service, using: .tcp)
-        probes[deviceID] = probe
+        let probe = NWConnection(to: service, using: Self.parameters)
+        probes[announcement] = probe
         probe.stateUpdateHandler = { [weak self, weak probe] state in
             switch state {
             case .ready:
                 let remote = probe?.currentPath?.remoteEndpoint
                 Task { @MainActor [weak self] in
-                    self?.probeCompleted(deviceID: deviceID, remote: remote)
+                    self?.probeCompleted(announcement, remote: remote)
                 }
             case .failed(let error):
-                Self.log.warning("probe failed for \(deviceID, privacy: .public): \(error.localizedDescription, privacy: .public)")
+                Self.log.warning("probe failed: \(error.localizedDescription, privacy: .public)")
                 Task { @MainActor [weak self] in
-                    self?.probeCompleted(deviceID: deviceID, remote: nil)
+                    self?.probeCompleted(announcement, remote: nil)
                 }
             default:
                 break
@@ -129,9 +144,8 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
         probe.start(queue: .main)
     }
 
-    private func probeCompleted(deviceID: UUID, remote: NWEndpoint?) {
-        probes[deviceID]?.cancel()
-        probes[deviceID] = nil
+    private func probeCompleted(_ announcement: DeviceAnnouncement, remote: NWEndpoint?) {
+        probes.removeValue(forKey: announcement)?.cancel()
 
         var endpoint: PeerEndpoint?
         if case .hostPort(let host, let port) = remote {
@@ -148,10 +162,10 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
         }
 
         if let endpoint {
-            Self.log.info("resolved \(deviceID, privacy: .public) → \(endpoint.host, privacy: .public):\(endpoint.port)")
-            cache[deviceID] = endpoint
+            Self.log.info("resolved a server → \(endpoint.host, privacy: .private):\(endpoint.port)")
+            cache[announcement] = endpoint
         }
-        for waiter in resolutionWaiters.removeValue(forKey: deviceID) ?? [] {
+        for waiter in resolutionWaiters.removeValue(forKey: announcement) ?? [] {
             waiter.resume(returning: endpoint)
         }
     }

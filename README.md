@@ -11,16 +11,17 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 **Finding devices**
 - Nearby devices running the app appear automatically as bubbles around your own (no pairing or sign-in). It works on a shared Wi-Fi network and, with Wi-Fi on, directly between devices without one.
 - The list shows only devices that are online. It rescans every 20 seconds, so a device whose app was closed disappears even if the system never reported it leaving. A device that changed its name replaces its old entry.
+- What a device announces to find others changes every time and says nothing lasting about it, so it can't be recognized by that later. The name you chose is visible to devices nearby while the app is open.
 - If the app can't confirm Local Network access, it explains why no devices appear and links to Settings.
 
 **Connecting**
 - Tap a bubble to ask that device to connect. It shows a connection request to accept or decline. A declined request shakes the bubble and shows a lock.
-- Devices that have connected before connect right away, without a request. Each device proves who it is with its own key, so another device can't pass itself off as one you know, and two devices with the same name are never mixed up; if a known device's key has changed, the app says so and asks again. With Auto-connect off, a device asks every time.
+- Devices that have connected before connect right away, without a request. Each device proves who it is with its own key, so another device can't pass itself off as one you know, and two devices with the same name are never mixed up. A device whose key has changed counts as a new one and has to ask. With Auto-connect off, a device asks every time.
 - While a request waits for an answer, the × badge cancels it. The prompt on the other device closes, and a message there says who canceled.
 - Connect to several devices at once and send to all of them in one go. Each connection is independent: disconnecting one device never drops the others.
 - Disconnect one device with its minus badge, or all of them with Disconnect All. The same badge cancels a request that is still waiting. While something is being sent or received, the app asks first.
 - Connected devices move to the front, in the top row.
-- **Known Devices** (in the ⋯ menu) lists every device you've connected to, and when it was last here. Forget a device there; a forgotten one has to ask again.
+- **Known Devices** (in the ⋯ menu) lists every device you've connected to, and when it was last here. Forget a device there; a forgotten one has to ask again, and can't finish what it was sending.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored". A device outside the choice asks first.
 - When someone disconnects, the other device shows it at once, also in the middle of a transfer. A keepalive ping notices a device that went away without saying so.
 - Close or leave the app and come back, also in the middle of a transfer: the devices connect again within seconds and the transfer goes on.
@@ -39,11 +40,12 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Progress shows how much has arrived on the other device, per item and in bytes. If some items fail, the app says how many. If the other device's confirmation gets lost on the way, the app asks it what has arrived, so a finished send doesn't look stuck.
 - **Cancel** stops a send in progress and tells the receiving devices, which discard what they got. If a send fails, **Retry** sends it again to the devices that didn't get all of it.
 - **Interrupted transfers continue**: if the connection drops, or either app is closed, a photo, video or file goes on from where it stopped once the two devices are connected again. Meanwhile the send says "Paused". Files of many gigabytes are fine: each device keeps track of what has arrived, and only the missing pieces are sent. Every piece and the finished file are checked, so a damaged piece is sent again by itself. Unfinished transfers are deleted after a day, or when the sender cancels.
+- **A large file starts right away**: it's on its way while its checksum is still being computed. The other device hands it over only once the checksum has arrived and matches.
 - **Fast with many files**: hundreds of photos follow each other on the same few encrypted connections, and the first is on its way while the rest is still prepared.
 - **Several transfers at once**: start another send while one is running, to the same or other devices, receive from several devices, and send while you receive. Each goes on independently, and a small file doesn't wait for a large send to finish.
 - **Sending stays out of the way**: a capsule at the edge of the screen shows the progress of everything on its way while you go on using the app. Tap it for a list of the sends, each with its own progress, **Cancel**, and **Retry** if it failed. It opens by itself when one fails.
 - **Background transfers**: a transfer goes on for as long as the system allows when you switch apps or lock the phone, with progress, percentage and size on the Lock Screen and in the Dynamic Island (Live Activity). If the system stops it, it continues when you open the app again. While the app is open, the screen stays on until the transfer is done.
-- Large transfers go over a local HTTPS upload between the devices, with retries, and fall back to the devices' own connection when that isn't available. Everything sent between two devices with the app is encrypted. Every upload needs a token from the encrypted session, and received file names are sanitized.
+- Large transfers go over a local HTTPS upload between the devices, with retries. When that isn't possible, or stops working midway, the same transfer goes on over the devices' own connection where it was, with the same checks. Everything sent between two devices with the app is encrypted. Every upload needs a token from the encrypted session, and received file names are sanitized.
 
 **Receiving**
 - An alert shows who sent what, with the same previews as the history: a mosaic of photos, videos or documents, or the text in a bubble. Tap an item to open it in Quick Look. A received link shows its site and address.
@@ -53,7 +55,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - If nothing arrives for 2 minutes, the app says the sender paused, keeps what's there and continues when more comes. If the sender cancels, what arrived is deleted.
 
 **Browser access** (devices without the app)
-- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Nothing to install, no internet needed. The link can be shared too, also once someone has joined; **Stop sharing** appears from then on.
+- The QR code button on your bubble (next to ⋯ on iPhone in landscape) opens a page on your local network and shows its QR code, address and a 4-digit code. Scanning the QR code lets a browser in directly; typing the address asks for the code. Until then the page doesn't say whose it is. Nothing to install, no internet needed. The link can be shared too, also once someone has joined; **Stop sharing** appears from then on.
 - A visitor appears as a bubble with a globe badge and an emoji and a name (they can change it). The name is what the local network calls the device ("Annas iPhone"), when it knows; otherwise the kind of device ("iPhone", "Windows PC"). Send to it like to any device, with everything the app can send. What the visitor sends arrives like any other transfer.
 - The page shows the exchange like the app's history: messages, links, photo mosaics and files, with single downloads and **Download all** as a ZIP. Photos open full size and videos play right in the page. Visitors send files (chosen, dropped or pasted), whole folders and text. While the page is in the background, its tab counts what's new. It adapts to phones and computers and to light and dark mode, and speaks the app's languages.
 - **Uploads survive a bad connection**: when the Wi-Fi drops or the app is away, an upload waits and then continues where it stopped, for up to 15 minutes. Four files travel at a time.

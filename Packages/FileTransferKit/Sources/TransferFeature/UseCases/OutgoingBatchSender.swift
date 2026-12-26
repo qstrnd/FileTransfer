@@ -162,7 +162,7 @@ final class OutgoingBatchSender: Identifiable {
             }
             progresses += started
             if started.isEmpty {
-                log.error("nothing could be sent to \(peer.displayName, privacy: .public)")
+                log.error("nothing could be sent to \(peer.displayName, privacy: .private(mask: .hash))")
                 for _ in 0..<ledger.itemsPerPeer {
                     settle(.failure(.peerUnreachable), for: peerID, attempt: attempt)
                 }

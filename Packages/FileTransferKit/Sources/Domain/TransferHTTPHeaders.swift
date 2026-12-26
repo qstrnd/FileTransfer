@@ -6,8 +6,8 @@ import Foundation
 /// produces, `decode` reconstructs (and vice versa), which the unit tests
 /// verify both ways.
 ///
-/// Filenames and display names are hex-encoded UTF-8 because HTTP header
-/// values can't safely carry arbitrary Unicode (peer names contain emoji).
+/// Filenames are hex-encoded UTF-8 because HTTP header
+/// values can't safely carry arbitrary Unicode.
 public nonisolated enum TransferHTTPHeaders {
     public nonisolated static let transferID    = "X-FT-Transfer-ID"
     public nonisolated static let payload       = "X-FT-Payload"
@@ -18,7 +18,6 @@ public nonisolated enum TransferHTTPHeaders {
     nonisolated static let nameHex       = "X-FT-Name-Hex"
     nonisolated static let sha256        = "X-FT-SHA256"
     public nonisolated static let senderID      = "X-FT-Sender-ID"
-    nonisolated static let senderNameHex = "X-FT-Sender-Name-Hex"
     /// Upload token issued by the receiver over the connection (see `UploadAuthorizing`).
     public nonisolated static let auth          = "X-FT-Auth"
     /// Set by a sender that can go on where an upload broke off. The receiver
@@ -39,6 +38,8 @@ public nonisolated enum TransferHTTPHeaders {
         rawHeaders.first { $0.key.caseInsensitiveCompare(auth) == .orderedSame }?.value
     }
 
+    /// Who uploads. The name isn't in the headers: it's the one the device has
+    /// on its connection, so what's shown there and here is always the same.
     public struct Sender: Sendable, Equatable {
         public let deviceID: UUID
         public let displayName: String
@@ -52,7 +53,7 @@ public nonisolated enum TransferHTTPHeaders {
     // MARK: - Encode
 
     public nonisolated static func encode(
-        item: IncomingTransferItemInfo, sender: Sender, sha256Hex: String
+        item: IncomingTransferItemInfo, senderID: UUID, sha256Hex: String?
     ) -> [String: String] {
         var headers: [String: String] = [
             transferID:    item.transferID,
@@ -60,10 +61,9 @@ public nonisolated enum TransferHTTPHeaders {
             index:         String(item.index),
             total:         String(item.total),
             ext:           item.fileExtension,
-            sha256:        sha256Hex,
-            senderID:      sender.deviceID.uuidString,
-            senderNameHex: HexCoding.encode(sender.displayName),
+            Self.senderID: senderID.uuidString,
         ]
+        headers[sha256] = sha256Hex
         if item.kind != .regular { headers[kind] = item.kind.rawValue }
         if let name = item.fileName { headers[nameHex] = HexCoding.encode(name) }
         return headers
@@ -71,11 +71,12 @@ public nonisolated enum TransferHTTPHeaders {
 
     // MARK: - Decode
 
-    /// Returns nil when any required header is missing or malformed.
+    /// Returns nil when any required header is missing or malformed. The
+    /// checksum may be missing, see `PeerAbility.lateChecksum`.
     /// Header lookup is case-insensitive per RFC 9110.
     public nonisolated static func decode(
         _ rawHeaders: [String: String]
-    ) -> (item: IncomingTransferItemInfo, sender: Sender, sha256Hex: String)? {
+    ) -> (item: IncomingTransferItemInfo, senderID: UUID, sha256Hex: String?)? {
         let headers = Dictionary(
             rawHeaders.map { ($0.key.lowercased(), $0.value) },
             uniquingKeysWith: { first, _ in first }
@@ -89,9 +90,8 @@ public nonisolated enum TransferHTTPHeaders {
             let idx = value(index).flatMap(Int.init), idx >= 0,
             let ttl = value(total).flatMap(Int.init), ttl > 0, ttl <= maxItemsPerTransfer, idx < ttl,
             let fileExt = value(ext), !fileExt.isEmpty,
-            let digest = value(sha256), digest.count == 64,
-            let senderUUID = value(senderID).flatMap(UUID.init(uuidString:)),
-            let senderName = value(senderNameHex).flatMap(HexCoding.decode), !senderName.isEmpty
+            value(sha256).map({ $0.count == 64 }) ?? true,
+            let sender = value(senderID).flatMap(UUID.init(uuidString:))
         else { return nil }
 
         let mediaKind = value(kind).flatMap(MediaFileKind.init(rawValue:)) ?? .regular
@@ -105,6 +105,6 @@ public nonisolated enum TransferHTTPHeaders {
             payload: payloadKind, kind: mediaKind,
             fileName: name, fileExtension: SafeFileName.sanitizeExtension(fileExt)
         )
-        return (item, Sender(deviceID: senderUUID, displayName: senderName), digest.lowercased())
+        return (item, sender, value(sha256)?.lowercased())
     }
 }

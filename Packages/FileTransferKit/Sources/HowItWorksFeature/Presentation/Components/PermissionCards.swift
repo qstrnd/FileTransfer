@@ -22,20 +22,32 @@ struct PermissionCards: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    /// At most three, each in a place of its own and not in a `ForEach`: inside
+    /// `ViewThatFits`, iOS 26.0 makes the rows of one on another thread, and
+    /// the app ends.
     private var cards: some View {
         VStack(spacing: 14) {
-            ForEach(viewModel.permissions, id: \.self) { permission in
-                PermissionCard(
-                    permission: permission,
-                    introducesAds: permission == viewModel.firstAboutAds,
-                    answer: viewModel.answer(permission),
-                    isNext: !viewModel.isAsking && viewModel.next == permission,
-                    onChange: { Task { await viewModel.askForConsent() } }
-                )
-            }
+            card(at: 0)
+            card(at: 1)
+            card(at: 2)
         }
         // Room for the next card's outline inside the scroll view.
         .padding(2)
+    }
+
+    @ViewBuilder
+    private func card(at index: Int) -> some View {
+        if viewModel.permissions.indices.contains(index) {
+            let permission = viewModel.permissions[index]
+            PermissionCard(
+                permission: permission,
+                introducesAds: permission == viewModel.firstAboutAds,
+                answer: viewModel.answer(permission),
+                isNext: !viewModel.isAsking && viewModel.next == permission,
+                onChange: { Task { await viewModel.askForConsent() } }
+            )
+            .id(permission)
+        }
     }
 }
 

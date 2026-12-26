@@ -50,7 +50,8 @@ struct SearchPeerGrid: View {
             // Placed by position rather than in rows, so a peer glides to its
             // new place when it connects, or when another appears or leaves.
             ZStack {
-                ForEach(Array(zip(peers, spacing.centers(count: peers.count, width: width))), id: \.0.id) { peer, center in
+                ForEach(PeerPlace.all(peers, spacing.centers(count: peers.count, width: width), id: viewModel.placeID)) { place in
+                    let (peer, center) = (place.peer, place.center)
                     peerCell(peer)
                         .frame(width: spacing.columnWidth)
                         .position(center)

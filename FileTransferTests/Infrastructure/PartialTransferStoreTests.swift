@@ -30,7 +30,7 @@ struct PartialTransferStoreTests {
         guard case .write(let url, _) = try begin(store, info) else { return nil }
         try Data(repeating: 1, count: 100).write(to: url)
         _ = store.add(0..<100, to: info.itemKey, from: sender.deviceID)
-        #expect(store.takeForChecking(info.itemKey, from: sender.deviceID) != nil)
+        #expect(store.takeForChecking(info.itemKey, from: sender.deviceID) != .no)
         return store.checked(info.itemKey, from: sender.deviceID, isRight: true)
     }
 
@@ -70,8 +70,8 @@ struct PartialTransferStoreTests {
         let store = PartialTransferStore(folder: folder)
         _ = try begin(store, info())
         _ = store.add(0..<100, to: "t1/0/regular", from: sender.deviceID)
-        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) != nil)
-        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) == nil, "checked once")
+        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) != .no)
+        #expect(store.takeForChecking("t1/0/regular", from: sender.deviceID) == .no, "checked once")
         #expect(store.checked("t1/0/regular", from: sender.deviceID, isRight: false) == nil)
         #expect(store.missing(of: "t1/0/regular", sha256Hex: digest, size: 100, from: sender.deviceID)
             == .missing(ByteRangeSet([0..<100])))
@@ -142,5 +142,25 @@ struct PartialTransferStoreTests {
         #expect(store.isAuthorized(token: "token", for: "t1", from: sender.deviceID))
         store.removeExpired(now: .now + PartialTransfer.keptFor + 60)
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
+    /// Its upload token is still good for hearing what arrived.
+    @Test func aFinishedBatchTakesNothingMore() throws {
+        let store = PartialTransferStore(folder: folder)
+        _ = try deliver(info(), to: store)
+        store.finish("t1", from: sender.deviceID)
+        guard case .alreadyComplete = try begin(store, info()) else { Issue.record("sent again"); return }
+        for more in [info(1, of: 2), info(5, of: 9), info(0, kind: .livePhotoVideo)] {
+            guard case .refused = try begin(store, more) else { Issue.record("took \(more.itemKey)"); return }
+        }
+    }
+
+    @Test func aBatchKeepsTheSizeItBeganWith() throws {
+        let store = PartialTransferStore(folder: folder)
+        _ = try begin(store, info(0, of: 3, kind: .livePhotoStill))
+        guard case .refused = try begin(store, info(1, of: 4)) else { Issue.record("grew"); return }
+        guard case .refused = try begin(store, info(0, of: 3)) else { Issue.record("two for one place"); return }
+        guard case .write = try begin(store, info(0, of: 3, kind: .livePhotoVideo)) else { Issue.record("no video"); return }
+        guard case .write = try begin(store, info(1, of: 3)) else { Issue.record("no second"); return }
     }
 }

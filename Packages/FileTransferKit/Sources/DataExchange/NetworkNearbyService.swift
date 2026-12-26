@@ -16,21 +16,24 @@ import OSLog
 public final class NetworkNearbyService: NearbySessionService {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Nearby")
     static let bonjourType = "_ft-nearby._udp"
-    private static let deviceIDKey = "id", nameKey = "name"
+    private static let nameKey = "name"
     /// Requests from devices nobody accepted yet, at one time.
-    private static let maxStrangers = 16
+    static let maxStrangers = 16, maxStrangersPerHost = 4
     /// Files of one batch on their way at one time.
     private static let filesAtOnce = 3
 
     public weak var delegate: (any NearbySessionServiceDelegate)?
 
-    private let certificate: DeviceCertificate
+    private let source: () -> DeviceCertificate?
+    /// Set while running.
+    private var certificate: DeviceCertificate?
     private let uploadAuthorizer: any UploadAuthorizing
     /// Off in tests, which connect over loopback (see `devicesFound`).
     private let usesBonjour: Bool
     private let requestTimeout: Duration
 
-    private var deviceID = UUID()
+    /// This device's.
+    private var deviceID: UUID { certificate?.deviceID ?? UUID() }
     private var displayName = ""
     private var discovery: [Task<Void, Never>] = []
     /// Puts the current name into the running announcement.
@@ -41,26 +44,46 @@ public final class NetworkNearbyService: NearbySessionService {
     /// Links that count, one per device. A link that was replaced or closed is
     /// no longer here, and nothing it does is reported.
     private var links: [Peer.ID: PeerLink] = [:]
-    private var strangers = 0
+    private var strangers = ConnectionLimit(total: maxStrangers, perHost: maxStrangersPerHost)
     /// How often each key got a number for a code, while the app runs.
     private var comparisonsAnswered: [String: Int] = [:]
-    private var filesArriving = 0 { didSet { updateScreen() } }
-    private var filesLeaving = 0 { didSet { updateScreen() } }
+    private var uploadsArriving = 0 { didSet { updateScreen() } }
+    private var isUploading = false { didSet { updateScreen() } }
+    public var onUpload: (@MainActor (any UploadConnection) -> Void)?
+    func connection(to peer: Peer) -> PeerChannel.Connection? { links[peer.id]?.connection }
+    private lazy var connectionUploads = ConnectionUploads(atOnce: Self.filesAtOnce) { [weak self] key in
+        self?.links.values.first { $0.phase == .connected && $0.peer.keyFingerprint == key }?.connection
+    } onChange: { [weak self] in
+        self?.isUploading = $0
+    }
     private let keepScreenOn: @MainActor (Bool) -> Void
 
     /// A device found by Bonjour. One can be listed twice for a while: its
     /// previous launch, and the current one.
     struct Found: Equatable {
-        let deviceID: UUID
+        let announcement: DeviceAnnouncement
         let name: String
-        let instance: String
         let endpoint: NWEndpoint
+        /// Temporary for a device not met before.
+        fileprivate(set) var deviceID: UUID
+
+        init(announcement: DeviceAnnouncement, name: String, endpoint: NWEndpoint) {
+            (self.announcement, self.name, self.endpoint) = (announcement, name, endpoint)
+            deviceID = announcement.temporaryID
+        }
     }
     /// In the order they appeared.
     private var found: [Found] = []
+    /// Devices that proved who they are since the app started. Together with
+    /// the known ones, those whose announcements are recognised.
+    private var met: Set<UUID> = []
+    private let knownDevices: () -> [UUID]
+    /// Announcements someone else answered for.
+    private var impostors: Set<DeviceAnnouncement> = []
 
     public init(
-        certificate: DeviceCertificate = .device,
+        certificate: @autoclosure @escaping () -> DeviceCertificate? = .device,
+        knownDevices: @escaping () -> [UUID] = { [] },
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
         usesBonjour: Bool = true,
         // Longer than the prompt on the other device, so that one runs out first.
@@ -68,7 +91,8 @@ public final class NetworkNearbyService: NearbySessionService {
         keepScreenOn: @escaping @MainActor (Bool) -> Void = { ScreenAwakeKeeper.shared.keepAwake($0, for: .connection) }
     ) {
         self.keepScreenOn = keepScreenOn
-        self.certificate = certificate
+        source = certificate
+        self.knownDevices = knownDevices
         self.uploadAuthorizer = uploadAuthorizer
         self.usesBonjour = usesBonjour
         self.requestTimeout = requestTimeout
@@ -76,19 +100,19 @@ public final class NetworkNearbyService: NearbySessionService {
 
     // MARK: - Lifecycle
 
-    public func start(displayName: String, deviceID: UUID) {
+    public func start(displayName: String) {
         guard discovery.isEmpty else {
             rename(displayName)
             // Whoever starts it again may have forgotten who is nearby.
             return refreshDiscovery()
         }
-        Self.log.info("start deviceID=\(deviceID, privacy: .public)")
+        guard let own = source() else { return Self.log.error("start — no key") }
+        Self.log.info("start")
         self.displayName = displayName
-        self.deviceID = deviceID
-        // A new name every time: the previous launch's entry can linger, and
-        // Bonjour would rename this one.
-        let instance = UUID().uuidString
-        discovery = [keepRunning("listener") { [weak self] in try await self?.listen(as: instance) }]
+        certificate = own
+        // A new announcement every time: the previous launch's entry can
+        // linger, and nobody is to recognise this device by it.
+        discovery = [keepRunning("listener") { [weak self] in try await self?.listen(as: DeviceAnnouncement(of: own.deviceID), with: own) }]
         if usesBonjour {
             discovery.append(keepRunning("browser") { [weak self] in try await self?.browse() })
         }
@@ -100,7 +124,7 @@ public final class NetworkNearbyService: NearbySessionService {
         displayName = name
         advertise?()
         for link in links.values where link.phase == .connected {
-            link.post(.hello(deviceID: deviceID, name: name, isReconnect: true))
+            link.post(.renamed(name))
         }
     }
 
@@ -131,7 +155,8 @@ public final class NetworkNearbyService: NearbySessionService {
 
     // MARK: - Discovery
 
-    private func listen(as instance: String) async throws {
+    private func listen(as announcement: DeviceAnnouncement, with certificate: DeviceCertificate) async throws {
+        let instance = announcement.instance
         let service: BonjourListenerProvider? = usesBonjour
             ? .bonjour(name: instance, type: Self.bonjourType, txtRecord: txtRecord)
             : nil
@@ -152,35 +177,40 @@ public final class NetworkNearbyService: NearbySessionService {
     }
 
     private var txtRecord: NWTXTRecord {
-        NWTXTRecord([Self.deviceIDKey: deviceID.uuidString, Self.nameKey: PeerMessage.cleanName(displayName)])
+        NWTXTRecord([Self.nameKey: PeerMessage.cleanName(displayName)])
     }
 
     private func browse() async throws {
         let browser = NetworkBrowser(
             for: .bonjour(Self.bonjourType, includeTxtRecord: true),
-            using: NWParameters().peerToPeerIncluded(true)
+            using: NWParameters().peerToPeerIncluded(true).prohibitedInterfaceTypes([.cellular])
         )
         try await browser.run { [weak self] endpoints in
             self?.devicesFound(endpoints.compactMap { endpoint in
-                guard let id = endpoint.txtRecord[Self.deviceIDKey].flatMap(UUID.init(uuidString:)),
+                guard let announcement = DeviceAnnouncement(instance: endpoint.name),
                       let name = endpoint.txtRecord[Self.nameKey].map(PeerMessage.cleanName), !name.isEmpty
                 else { return nil }
-                return Found(deviceID: id, name: name, instance: endpoint.name, endpoint: endpoint.nwEndpoint)
+                return Found(announcement: announcement, name: name, endpoint: endpoint.nwEndpoint)
             })
         }
     }
 
     /// Compares what's nearby now with before, and reports the difference.
     func devicesFound(_ now: [Found]) {
-        let now = now.filter { $0.deviceID != deviceID }
+        let known = met.union(knownDevices())
+        let now = now.filter { !$0.announcement.isFrom(deviceID) && !impostors.contains($0.announcement) }.map { entry in
+            var entry = entry
+            if let id = known.first(where: entry.announcement.isFrom) { entry.deviceID = id }
+            return entry
+        }
         let before = found
-        let kept = before.compactMap { old in now.first { $0.instance == old.instance } }
-        let new = now.filter { entry in !before.contains { $0.instance == entry.instance } }
+        let kept = before.compactMap { old in now.first { $0.announcement == old.announcement } }
+        let new = now.filter { entry in !before.contains { $0.announcement == entry.announcement } }
         found = kept + new
 
         for lost in Set(before.map(\.deviceID)).subtracting(now.map(\.deviceID)) {
             guard let entry = before.last(where: { $0.deviceID == lost }) else { continue }
-            Self.log.info("lost \(lost, privacy: .public)")
+            Self.log.info("lost \(lost, privacy: .private(mask: .hash))")
             delegate?.didLose(peer: Peer(displayName: entry.name, deviceID: lost))
         }
         let changed = new + kept.filter { !before.contains($0) }
@@ -189,8 +219,30 @@ public final class NetworkNearbyService: NearbySessionService {
 
     private func report(_ id: UUID) {
         guard let entry = found.last(where: { $0.deviceID == id }) else { return }
-        Self.log.info("found \(id, privacy: .public)")
+        Self.log.info("found \(id, privacy: .private(mask: .hash))")
         delegate?.didDiscover(peer: Peer(displayName: entry.name, deviceID: id))
+    }
+
+    /// The device with this ID proved its key. If it was listed as a stranger,
+    /// it's known by its real ID from here on.
+    private func identify(_ id: UUID) {
+        met.insert(id)
+        for index in found.indices where found[index].deviceID != id && found[index].announcement.isFrom(id) {
+            let stranger = Peer(displayName: found[index].name, deviceID: found[index].deviceID)
+            let known = Peer(displayName: found[index].name, deviceID: id)
+            found[index].deviceID = id
+            if let link = links.removeValue(forKey: stranger.id) {
+                link.peer = known
+                links[known.id] = link
+            }
+            delegate?.didIdentify(stranger, as: known)
+        }
+    }
+
+    /// Whoever answers at `announcement` isn't the device it's made for.
+    private func exclude(_ announcement: DeviceAnnouncement) {
+        impostors.insert(announcement)
+        devicesFound(found)
     }
 
     /// The browser reports changes by itself for as long as it runs, so what it
@@ -204,17 +256,8 @@ public final class NetworkNearbyService: NearbySessionService {
     public func connect(to peer: Peer, isReconnect: Bool) {
         if let link = links[peer.id] {
             if link.phase == .asking {
-                // They asked in the meantime: that settles it for both, if it's
-                // really them. Otherwise the request waits for the user.
-                if let expected = peer.keyFingerprint, expected != link.peer.keyFingerprint {
-                    Self.log.warning("asked with another key — not accepting")
-                    Task {
-                        self.delegate?.didFindDifferentKey(for: peer)
-                        self.delegate?.didDisconnect(peer: peer)
-                    }
-                } else {
-                    acceptInvitation(from: peer)
-                }
+                // They asked in the meantime: that settles it for both.
+                acceptInvitation(from: peer)
             }
             // Still connected, which the caller lost track of.
             if link.phase == .connected {
@@ -225,13 +268,15 @@ public final class NetworkNearbyService: NearbySessionService {
             }
             return
         }
-        guard let entry = found.last(where: { $0.deviceID == peer.deviceID }) else {
+        guard let entry = found.last(where: { $0.deviceID == peer.deviceID }), let certificate else {
             Self.log.warning("connect — not nearby")
             Task { self.delegate?.didDisconnect(peer: peer) }
             return
         }
         Self.log.info("connect — isReconnect=\(isReconnect)")
         let link = PeerLink(peer: peer, phase: .dialing)
+        link.announcement = entry.announcement
+        link.isReconnect = isReconnect
         links[peer.id] = link
         let connection = NetworkConnection(to: entry.endpoint, using: PeerChannel.parameters(certificate))
             .onStateUpdate { _, state in Self.log.info("connection \(String(describing: state), privacy: .public)") }
@@ -241,10 +286,12 @@ public final class NetworkNearbyService: NearbySessionService {
             guard let self else { return }
             do {
                 let control = try await connection.openStream()
-                try await PeerChannel.send(.hello(deviceID: deviceID, name: displayName, isReconnect: isReconnect), on: control)
-                link.startWriting(on: control)
-                link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
-                try await converse(on: control, over: connection, with: link)
+                try await PeerChannel.using(control, over: connection) {
+                    try await PeerChannel.send(.hello(PeerIntroduction(name: self.displayName), isReconnect: isReconnect), on: control)
+                    link.startWriting(on: control)
+                    link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
+                    try await self.converse(on: control, over: connection, with: link)
+                }
             } catch {
                 Self.log.info("link ended: \(String(describing: error), privacy: .public)")
             }
@@ -270,21 +317,21 @@ public final class NetworkNearbyService: NearbySessionService {
     // MARK: - Being asked
 
     private func serve(_ connection: PeerChannel.Connection) async {
-        guard strangers < Self.maxStrangers else {
+        let endpoint = connection.remoteEndpoint
+        guard strangers.add(endpoint) else {
             Self.log.warning("too many requests — refusing one")
             return
         }
-        strangers += 1
         let link = PeerLink(peer: Peer(displayName: ""), phase: .asking, connection: connection)
         link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
         link.run(Task { [weak self] in
             // Someone who connects has to say who they are.
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled, link.peer.deviceID == nil else { return }
             self?.ended(link)
         })
         _ = await link.isAccepted()
-        strangers -= 1
+        strangers.remove(endpoint)
         // The connection lives as long as this call.
         await link.waitUntilShut()
     }
@@ -296,7 +343,7 @@ public final class NetworkNearbyService: NearbySessionService {
             Task { self.delegate?.didDisconnect(peer: peer) }
             return
         }
-        link.post(.accepted(deviceID: deviceID, name: displayName))
+        link.post(.accepted(PeerIntroduction(name: displayName)))
         connected(link)
     }
 
@@ -307,17 +354,13 @@ public final class NetworkNearbyService: NearbySessionService {
     }
 
     /// Someone introduced themselves. Returns false to hang up.
-    private func received(hello deviceID: UUID, name: String, isReconnect: Bool, key: String, on link: PeerLink) -> Bool {
-        let name = PeerMessage.cleanName(name)
-        guard deviceID != self.deviceID, !name.isEmpty else { return false }
+    private func received(hello introduction: PeerIntroduction, isReconnect: Bool, key: String, on link: PeerLink) -> Bool {
+        let name = PeerMessage.cleanName(introduction.name)
+        guard let deviceID = UUID(deviceKey: key), deviceID != self.deviceID, !name.isEmpty else { return false }
+        identify(deviceID)
         link.peer = Peer(displayName: name, deviceID: deviceID, keyFingerprint: key)
+        link.introduction = introduction
         if let current = links[link.peer.id] {
-            // An ID already in use has to come with the same key.
-            if let expected = current.peer.keyFingerprint, expected != key {
-                Self.log.warning("another device uses this ID — declining")
-                link.close(saying: .declined)
-                return true
-            }
             switch current.phase {
             case .dialing:
                 // Both asked at the same moment, so both want this. The two
@@ -325,7 +368,7 @@ public final class NetworkNearbyService: NearbySessionService {
                 guard self.deviceID.uuidString < deviceID.uuidString else { return true }
                 current.shut()
                 links[link.peer.id] = link
-                link.post(.accepted(deviceID: self.deviceID, name: displayName))
+                link.post(.accepted(PeerIntroduction(name: displayName)))
                 connected(link)
                 return true
             case .asking:
@@ -354,7 +397,7 @@ public final class NetworkNearbyService: NearbySessionService {
 
     private func connected(_ link: PeerLink) {
         link.markConnected()
-        if let id = link.peer.deviceID { link.post(.uploadToken(uploadAuthorizer.issueToken(for: id))) }
+        if let id = link.peer.deviceID { link.post(.uploadToken(uploadAuthorizer.issueToken(for: id, name: link.peer.displayName))) }
         let peer = link.peer
         // Later, so it never arrives inside the call that caused it.
         Task {
@@ -409,8 +452,10 @@ public final class NetworkNearbyService: NearbySessionService {
         guard let link = links[peer.id], link.phase == .connected else { return }
         let nonce = KeyComparison.makeNonce()
         link.comparison = .asked(nonce: nonce)
-        link.post(.compareKeys(commitment: KeyComparison.commitment(to: nonce, askingKey: certificate.fingerprint)))
+        link.post(.compareKeys(commitment: KeyComparison.commitment(to: nonce, askingKey: fingerprint)))
     }
+
+    private var fingerprint: String { certificate?.fingerprint ?? "" }
 
     public func answerComparison(_ matches: Bool, to peer: Peer) {
         if !matches { links[peer.id]?.comparison = nil }
@@ -449,7 +494,7 @@ public final class NetworkNearbyService: NearbySessionService {
         case .asked(let own):
             link.post(.keyNonce(own))
             delegate?.didCompareKeys(with: link.peer, code: KeyComparison.code(
-                askingKey: certificate.fingerprint, answeringKey: key, askingNonce: own, answeringNonce: nonce))
+                askingKey: fingerprint, answeringKey: key, askingNonce: own, answeringNonce: nonce))
         case .answered(let own, let commitment):
             guard KeyComparison.commitment(to: nonce, askingKey: key) == commitment else {
                 Self.log.warning("the number doesn't fit what was promised — refusing")
@@ -458,7 +503,7 @@ public final class NetworkNearbyService: NearbySessionService {
                 return
             }
             delegate?.didCompareKeys(with: link.peer, code: KeyComparison.code(
-                askingKey: key, answeringKey: certificate.fingerprint, askingNonce: nonce, answeringNonce: own))
+                askingKey: key, answeringKey: fingerprint, askingNonce: nonce, answeringNonce: own))
         }
     }
 
@@ -468,6 +513,21 @@ public final class NetworkNearbyService: NearbySessionService {
             return
         }
         link.post(message)
+    }
+
+    /// Hangs up on whoever answered in `link.peer`'s place, and looks whether
+    /// the device itself is announced too.
+    private func refuse(_ link: PeerLink) {
+        guard links[link.peer.id] === link, let announcement = link.announcement else { return }
+        let peer = link.peer
+        if found.contains(where: { $0.deviceID == peer.deviceID && $0.announcement != announcement }) {
+            links.removeValue(forKey: peer.id)
+            link.shut()
+            exclude(announcement)
+            connect(to: peer, isReconnect: link.isReconnect)
+        } else {
+            exclude(announcement)
+        }
     }
 
     // MARK: - Receiving
@@ -492,23 +552,24 @@ public final class NetworkNearbyService: NearbySessionService {
         case (_, .declined), (_, .cancelled), (_, .bye):
             return false
 
-        case (.dialing, .accepted(let id, let name)):
+        case (.dialing, .accepted(let introduction)):
             let key = try PeerChannel.keyFingerprint(of: connection)
-            guard id == link.peer.deviceID else { return false }
-            if let expected = link.peer.keyFingerprint, expected != key {
-                Self.log.warning("answered with another key — refusing")
-                delegate?.didFindDifferentKey(for: link.peer)
+            guard let id = UUID(deviceKey: key), let announcement = link.announcement, announcement.isFrom(id) else {
+                Self.log.warning("someone else answered — refusing")
+                refuse(link)
                 return false
             }
-            let clean = PeerMessage.cleanName(name)
+            identify(id)
+            link.introduction = introduction
+            let clean = PeerMessage.cleanName(introduction.name)
             link.peer = Peer(displayName: clean.isEmpty ? link.peer.displayName : clean, deviceID: id, keyFingerprint: key)
             connected(link)
 
-        case (.connected, .hello(let id, let name, _)):
-            // It goes by another name now.
+        case (.connected, .renamed(let name)):
             let clean = PeerMessage.cleanName(name)
-            guard id == link.peer.deviceID, !clean.isEmpty else { break }
+            guard !clean.isEmpty, let id = link.peer.deviceID else { break }
             link.peer = Peer(displayName: clean, deviceID: id, keyFingerprint: link.peer.keyFingerprint)
+            uploadAuthorizer.rename(id, to: clean)
             delegate?.didDiscover(peer: link.peer)
 
         case (.connected, .text(let text)):
@@ -521,17 +582,14 @@ public final class NetworkNearbyService: NearbySessionService {
             delegate?.didReceivePong(from: link.peer)
         case (.connected, .uploadToken(let token)):
             if let id = link.peer.deviceID, let key = link.peer.keyFingerprint {
-                uploadAuthorizer.storeOutboundPass(UploadPass(token: token, serverKey: key), for: id)
+                uploadAuthorizer.storeOutboundPass(UploadPass(
+                    token: token, serverKey: key, takesLateChecksum: link.introduction?.has(.lateChecksum)), for: id)
                 delegate?.didBecomeReadyForUploads(peer: link.peer)
             }
         case (.connected, .abandoned(let transferID)):
             delegate?.didAbandonTransfer(transferID: transferID, from: link.peer)
         case (.connected, .received(let itemKey, let bytes)):
-            if let file = link.outgoing[itemKey] {
-                file.progress.completedUnitCount = file.delivery.received(bytes, of: file.progress.totalUnitCount)
-            } else {
-                delegate?.didReportReceived(bytes, ofItem: itemKey, from: link.peer)
-            }
+            delegate?.didReportReceived(bytes, ofItem: itemKey, from: link.peer)
 
         case (.connected, .compareKeys(let commitment)):
             received(commitment: commitment, on: link)
@@ -554,7 +612,11 @@ public final class NetworkNearbyService: NearbySessionService {
         try? await connection.inboundStreams { [weak self] stream in
             // An error thrown from here would end the whole connection, and a
             // cancelled file is no reason for that.
-            do { try await self?.handle(stream, over: connection, on: link) } catch {
+            do {
+                try await PeerChannel.using(stream, over: connection) {
+                    try await self?.handle(stream, over: connection, on: link)
+                }
+            } catch {
                 Self.log.info("stream ended: \(String(describing: error), privacy: .public)")
             }
         }
@@ -563,104 +625,34 @@ public final class NetworkNearbyService: NearbySessionService {
 
     private func handle(_ stream: PeerChannel.Stream, over connection: PeerChannel.Connection, on link: PeerLink) async throws {
         switch try await PeerChannel.receive(on: stream, limit: { PeerMessage.maxBytesBeforeAccepting }) {
-        case .hello(let id, let name, let isReconnect):
+        case .hello(let introduction, let isReconnect):
             // Only the first one counts, and only on a link they opened.
             guard link.phase == .asking, link.peer.deviceID == nil else { return }
             defer { ended(link) }
             let key = try PeerChannel.keyFingerprint(of: connection)
             link.startWriting(on: stream)
-            guard received(hello: id, name: name, isReconnect: isReconnect, key: key, on: link) else { return }
+            guard received(hello: introduction, isReconnect: isReconnect, key: key, on: link) else { return }
             try await converse(on: stream, over: connection, with: link)
-        case .file(let header):
-            guard await link.isAccepted() else { return }
-            try await receive(header, on: stream, from: link)
+        case .upload:
+            guard await link.isAccepted(), let onUpload else { return }
+            uploadsArriving += 1
+            defer { uploadsArriving -= 1 }
+            let upload = StreamUploadConnection(stream)
+            onUpload(upload)
+            await upload.waitUntilOver()
         default:
             break
         }
     }
 
-    public var isReceiving: Bool { filesArriving > 0 }
-
-    /// These files stop when the app is suspended, which a locked screen does.
-    private func updateScreen() { keepScreenOn(filesArriving + filesLeaving > 0) }
-
-    private func receive(_ header: PeerFileHeader, on stream: PeerChannel.Stream, from link: PeerLink) async throws {
-        guard let item = header.item else {
-            Self.log.warning("file refused — bad header")
-            return
-        }
-        filesArriving += 1
-        defer { filesArriving -= 1 }
-        // A Live Photo's video belongs to its photo, which announces the batch.
-        if item.kind != .livePhotoVideo, link.announcedTransfers.insert(item.transferID).inserted {
-            switch item.payload {
-            case .media: delegate?.didStartReceivingMedia(transferID: item.transferID, totalCount: item.total, from: link.peer)
-            case .file: delegate?.didStartReceivingFile(transferID: item.transferID, totalCount: item.total, from: link.peer)
-            }
-        }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("peer_recv_\(UUID().uuidString).\(item.fileExtension)")
-        try await PeerChannel.store(header.bytes, from: stream, at: url) { link.post(.received(itemKey: item.itemKey, bytes: $0)) }
-        // Told before it's shown: the sender counts it as delivered from here.
-        try? await PeerChannel.send(.fileStored, on: stream)
-        switch item.payload {
-        case .media:
-            delegate?.didReceiveMediaItem(
-                transferID: item.transferID, index: item.index, totalCount: item.total,
-                at: url, kind: item.kind, fileName: item.fileName, from: link.peer
-            )
-        case .file:
-            delegate?.didReceiveFile(
-                transferID: item.transferID, index: item.index, totalCount: item.total,
-                at: url, name: item.fileName ?? "file", from: link.peer
-            )
-        }
-    }
+    /// These uploads stop when the app is suspended, which a locked screen does.
+    private func updateScreen() { keepScreenOn(uploadsArriving > 0 || isUploading) }
 }
 
-// MARK: - Sending files
+// MARK: - Uploads
 
-extension NetworkNearbyService: DirectBatchSending {
-    public func sendMedia(
-        _ files: [MediaFileToSend], to peer: Peer,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        sendMedia(files, to: peer, transferID: Self.newTransferID(), onItemCompleted: onItemCompleted)
-    }
-
-    public func sendFiles(
-        _ files: [FileToSend], to peer: Peer,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        sendFiles(files, to: peer, transferID: Self.newTransferID(), onItemCompleted: onItemCompleted)
-    }
-
-    public func sendMedia(
-        _ files: [MediaFileToSend], to peer: Peer, transferID: String,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        send(files.map { file in
-            let ext = file.url.pathExtension.lowercased()
-            return (file.url, IncomingTransferItemInfo(
-                transferID: transferID, index: file.logicalIndex, total: file.logicalTotal,
-                payload: .media, kind: file.kind, fileName: file.suggestedName,
-                fileExtension: ext.isEmpty ? (file.kind == .livePhotoVideo ? "mov" : "jpg") : ext
-            ))
-        }, transferID: transferID, to: peer, onItemCompleted: onItemCompleted)
-    }
-
-    public func sendFiles(
-        _ files: [FileToSend], to peer: Peer, transferID: String,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        send(files.map { file in
-            let ext = file.url.pathExtension.lowercased()
-            return (file.url, IncomingTransferItemInfo(
-                transferID: transferID, index: file.index, total: file.total,
-                payload: .file, kind: .regular, fileName: file.name, fileExtension: ext.isEmpty ? "bin" : ext
-            ))
-        }, transferID: transferID, to: peer, onItemCompleted: onItemCompleted)
-    }
+extension NetworkNearbyService: PeerTransferLink {
+    public var uploads: any FileUploadGate { connectionUploads }
 
     public func abandonTransfer(_ transferID: String, to peer: Peer) {
         post(.abandoned(transferID: transferID), to: peer)
@@ -669,75 +661,5 @@ extension NetworkNearbyService: DirectBatchSending {
     public func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer) {
         guard let link = links[peer.id], link.phase == .connected else { return }
         link.post(.received(itemKey: itemKey, bytes: bytes))
-    }
-
-    private static func newTransferID() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "") }
-
-    /// Sends a batch, a few files at a time. Every file ends in exactly one
-    /// `onItemCompleted`; if any failed, the other side is told to drop the
-    /// batch rather than wait for the rest.
-    private func send(
-        _ files: [(url: URL, item: IncomingTransferItemInfo)], transferID: String, to peer: Peer,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        guard let link = links[peer.id], link.phase == .connected, let connection = link.connection else { return [] }
-        let turns = AsyncTurns(Self.filesAtOnce)
-        var remaining = files.count, anyFailed = false
-        return files.map { file in
-            let bytes = (try? FileManager.default.attributesOfItem(atPath: file.url.path)[.size] as? Int64) ?? nil
-            let progress = Progress(totalUnitCount: max(1, bytes ?? 0))
-            filesLeaving += 1
-            let task = Task { [weak self] in
-                defer { self?.filesLeaving -= 1 }
-                let result: Result<Void, TransferSendError>
-                do {
-                    guard let bytes else { throw CocoaError(.fileNoSuchFile) }
-                    try await turns.take()
-                    defer { turns.give() }
-                    let outgoing = PeerLink.OutgoingFile(progress)
-                    link.outgoing[file.item.itemKey] = outgoing
-                    defer { link.outgoing[file.item.itemKey] = nil }
-                    try await PeerChannel.send(file.url, header: PeerFileHeader(file.item, bytes: bytes), over: connection) { sent in
-                        if let shown = outgoing.delivery.sent(sent) { progress.completedUnitCount = shown }
-                    }
-                    progress.completedUnitCount = progress.totalUnitCount
-                    result = .success(())
-                } catch {
-                    Self.log.error("file not sent: \(String(describing: error), privacy: .public)")
-                    result = .failure(
-                        progress.isCancelled ? .cancelled
-                            : error is CocoaError ? .sourceFileMissing
-                            : .directFailed(String(describing: error)))
-                    anyFailed = true
-                }
-                remaining -= 1
-                if remaining == 0, anyFailed { self?.abandonTransfer(transferID, to: peer) }
-                onItemCompleted(result)
-            }
-            progress.cancellationHandler = { task.cancel() }
-            link.run(task)
-            return progress
-        }
-    }
-}
-
-/// Lets a fixed number of tasks through at a time, in order.
-@MainActor
-private final class AsyncTurns {
-    private var free: Int
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    init(_ count: Int) { free = count }
-
-    func take() async throws {
-        if free > 0 { free -= 1 } else { await withCheckedContinuation { waiting.append($0) } }
-        if Task.isCancelled {
-            give()
-            throw CancellationError()
-        }
-    }
-
-    func give() {
-        if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
     }
 }

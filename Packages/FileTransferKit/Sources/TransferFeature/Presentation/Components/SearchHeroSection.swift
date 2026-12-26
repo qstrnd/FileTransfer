@@ -137,7 +137,7 @@ enum HeroNameStyle {
 private enum PreviewSupport {
     private final class PreviewNearbyService: NearbySessionService {
         var delegate: (any NearbySessionServiceDelegate)?
-        func start(displayName: String, deviceID: UUID) {}
+        func start(displayName: String) {}
         func stop() {}
         func connect(to peer: Peer, isReconnect: Bool) {}
         func send(text: String, to peer: Peer) {}

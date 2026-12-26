@@ -39,8 +39,11 @@ struct OpenScreensTests {
         // On a busy machine the presenter may still be on its way into the
         // window. UIKit then refuses, and never calls a completion.
         try #require(await poll { presenter.viewIfLoaded?.window != nil && !presenter.isBeingPresented }, "The presenter never got into the window")
-        presenter.present(screen, animated: false)
-        try #require(await poll { screen.viewIfLoaded?.window != nil && !screen.isBeingPresented }, "The screen never appeared")
+        try #require(await poll {
+            // Also refused, without a word, while another screen is still on its way.
+            if screen.presentingViewController == nil { presenter.present(screen, animated: false) }
+            return screen.viewIfLoaded?.window != nil && !screen.isBeingPresented
+        }, "The screen never appeared")
     }
 
     private func viewer() -> UIViewController {

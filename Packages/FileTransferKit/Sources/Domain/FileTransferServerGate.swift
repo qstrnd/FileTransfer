@@ -44,9 +44,11 @@ public nonisolated struct IncomingTransferItemInfo: Codable, Sendable, Equatable
 public protocol FileTransferServerGate: AnyObject {
     var delegate: (any FileTransferServerDelegate)? { get set }
     /// Starts listening on a dynamic port and advertises via Bonjour.
-    func start(deviceID: UUID, displayName: String)
+    func start()
     /// Stops listening and cancels any in-flight receptions.
     func stop()
+    /// Takes an upload that comes over the connection to its sender.
+    func receive(_ connection: any UploadConnection)
     /// Uploads arriving right now.
     var activeReceptionCount: Int { get }
     /// True while an upload is arriving, or the next one of an unfinished batch

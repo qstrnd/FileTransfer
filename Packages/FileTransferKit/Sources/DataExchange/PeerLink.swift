@@ -14,21 +14,16 @@ final class PeerLink {
         case closed
     }
 
-    final class OutgoingFile {
-        let progress: Progress
-        var delivery = DeliveryProgress()
-        init(_ progress: Progress) { self.progress = progress }
-    }
-
     /// Who is on the other end. For a link we opened, what we expect until
     /// they answer; after that, what they proved.
     var peer: Peer
     private(set) var phase: Phase
+    /// What we connected to, for a link we opened.
+    var announcement: DeviceAnnouncement?
+    var isReconnect = false
+    /// Set once they said who they are.
+    var introduction: PeerIntroduction?
     private(set) var connection: PeerChannel.Connection?
-    /// Batches already announced to the delegate.
-    var announcedTransfers: Set<String> = []
-    /// Files on their way to the other device, by item key.
-    var outgoing: [String: OutgoingFile] = [:]
 
     /// How far working out a code with the other device has got.
     enum Comparison {
@@ -112,6 +107,7 @@ final class PeerLink {
         tasks.forEach { $0.cancel() }
         tasks = []
         // Letting go of it is what closes it.
+        if let connection { PeerChannel.letGo(of: connection) }
         connection = nil
         shutWaiters.forEach { $0.resume() }
         shutWaiters = []

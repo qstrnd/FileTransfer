@@ -1,47 +1,62 @@
 @testable import CoreSystem
+@testable import DataExchange
+@testable import Domain
 @testable import FileTransfer
 import Foundation
 @testable import Storage
 import Testing
 
-@MainActor
 struct DeviceIdentityTests {
+    private let key = "00112233445566778899aabbccddeeff" + String(repeating: "0", count: 32)
 
-    @Test func generatesPersistentUUID() {
-        let suite = UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
-        let store = UserDefaultsDeviceIdentityStore(defaults: defaults)
-        let id = store.deviceID
-        #expect(id != UUID()) // is a real UUID (not default)
-        defaults.removePersistentDomain(forName: suite)
+    @Test func theIDComesFromTheKey() {
+        #expect(UUID(deviceKey: key)?.uuidString == "00112233-4455-6677-8899-AABBCCDDEEFF")
+        for bad in ["", "key", String(key.dropLast()), "zz" + key.dropFirst(2)] { #expect(UUID(deviceKey: bad) == nil) }
     }
 
-    @Test func uuidIsStableAcrossMultipleCalls() {
-        let suite = UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
-        let store = UserDefaultsDeviceIdentityStore(defaults: defaults)
-        let first  = store.deviceID
-        let second = store.deviceID
-        #expect(first == second)
-        defaults.removePersistentDomain(forName: suite)
+    @Test func anAnnouncementIsRecognisedOnlyByWhoKnowsTheDevice() throws {
+        let fox = UUID(), owl = UUID()
+        let announced = DeviceAnnouncement(of: fox)
+        let seen = try #require(DeviceAnnouncement(instance: announced.instance))
+        #expect(seen == announced && seen.temporaryID == announced.temporaryID)
+        #expect(seen.isFrom(fox) && !seen.isFrom(owl))
+        #expect(seen.temporaryID != fox)
+        // Nothing in it stays the same from one time to the next.
+        let again = DeviceAnnouncement(of: fox)
+        #expect(again.instance.prefix(16) != seen.instance.prefix(16) && again.instance.suffix(16) != seen.instance.suffix(16))
+        #expect(again.temporaryID != seen.temporaryID)
     }
 
-    @Test func uuidIsStableAcrossNewStoreInstances() {
-        let suite = UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
-        let id1 = UserDefaultsDeviceIdentityStore(defaults: defaults).deviceID
-        let id2 = UserDefaultsDeviceIdentityStore(defaults: defaults).deviceID
-        #expect(id1 == id2)
-        defaults.removePersistentDomain(forName: suite)
+    @Test func otherNamesOnTheNetworkAreIgnored() {
+        for name in ["", UUID().uuidString, "lnp-\(UUID().uuidString)", String(repeating: "g", count: 32), String(repeating: "é", count: 16)] {
+            #expect(DeviceAnnouncement(instance: name) == nil)
+        }
     }
 
-    @Test func differentSuitesProduceDifferentUUIDs() {
-        let d1 = UserDefaults(suiteName: UUID().uuidString)!
-        let d2 = UserDefaults(suiteName: UUID().uuidString)!
-        let id1 = UserDefaultsDeviceIdentityStore(defaults: d1).deviceID
-        let id2 = UserDefaultsDeviceIdentityStore(defaults: d2).deviceID
-        // Two fresh installations should each get a unique UUID.
-        #expect(id1 != id2)
+    /// Earlier versions made up an ID for each installation.
+    @Test @MainActor func knownDevicesOfEarlierVersionsStayKnown() throws {
+        let suite = UUID().uuidString, defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let old = [
+            ConnectionRecord(deviceID: UUID(), displayName: "🦊 Old", lastConnected: .distantPast, keyFingerprint: key),
+            ConnectionRecord(deviceID: UUID(), displayName: "🦊 Fox", lastConnected: .now, lastSent: .now, keyFingerprint: key),
+            ConnectionRecord(deviceID: UUID(), displayName: "🐬 Before keys", lastConnected: .now),
+        ]
+        defaults.set(try JSONEncoder().encode(old), forKey: "ft.connectionHistory.records")
+        let records = UserDefaultsConnectionHistoryStore(defaults: defaults).allRecords()
+        let fox = try #require(records.first { $0.deviceID == UUID(deviceKey: key) })
+        #expect(fox.displayName == "🦊 Fox" && fox.lastSent != nil && fox.keyFingerprint == key)
+        #expect(records.count == 2)
+    }
+}
+
+struct MacEntitlementsTests {
+    /// Without it the Keychain refuses the Mac app, which then has another key,
+    /// and is another device, at every start. Only a signed Mac build shows it.
+    @Test func theMacAppMayUseTheKeychain() throws {
+        let file = URL(filePath: #filePath).appending(path: "../../../FileTransfer/FileTransfer-macOS.entitlements").standardized
+        let entitlements = try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any]
+        #expect(entitlements?["keychain-access-groups"] as? [String] == ["$(AppIdentifierPrefix)com.qstrnd.FileTransfer"])
     }
 }
 

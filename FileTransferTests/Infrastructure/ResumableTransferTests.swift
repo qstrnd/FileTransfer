@@ -1,5 +1,6 @@
 @testable import CoreNetworking
 @testable import CoreSystemInterfaces
+@testable import CoreUtilities
 import CryptoKit
 @testable import DataExchange
 @testable import Domain
@@ -29,9 +30,12 @@ struct ResumableTransferTests {
     /// Survives a restart of the app, unlike `Device`.
     private struct Identity {
         let peer: Peer
-        let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+        let certificate: DeviceCertificate
         let folder = URL.temporaryDirectory.appending(path: "resume_\(UUID().uuidString)")
-        init(_ name: String) { peer = Peer(displayName: name, deviceID: UUID()) }
+        init(_ name: String) {
+            certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+            peer = Peer(displayName: name, deviceID: certificate.deviceID)
+        }
     }
 
     /// Real uploads, but the sender never hears that they were received, as when
@@ -82,6 +86,7 @@ struct ResumableTransferTests {
     }
 
     private final class Device: NearbySessionServiceDelegate {
+        private static var known: [UUID] = []
         let identity: Identity
         let tokens = UploadTokenAuthorizer()
         let resolver = FixedResolver()
@@ -97,9 +102,18 @@ struct ResumableTransferTests {
         var unfinishedFound = false
         var abandoned = 0
 
-        init(_ identity: Identity, uploads: any FileUploadGate = BackgroundURLSessionUploadClient(configuration: .ephemeral)) {
+        var texts: [String] = []
+        var screenStaysOn = false
+        @MainActor private final class Screen { var onChange: (Bool) -> Void = { _ in } }
+
+        init(
+            _ identity: Identity, uploads: any FileUploadGate = BackgroundURLSessionUploadClient(configuration: .ephemeral),
+            checksummer: any Checksumming = StreamingSHA256Hasher()
+        ) {
+            let screen = Screen()
             self.identity = identity
-            direct = NetworkNearbyService(certificate: identity.certificate, uploadAuthorizer: tokens, usesBonjour: false)
+            direct = NetworkNearbyService(certificate: identity.certificate, knownDevices: { Self.known }, uploadAuthorizer: tokens, usesBonjour: false,
+                keepScreenOn: { screen.onChange($0) })
             server = HTTPFileTransferServer(
                 authorizer: tokens, certificate: identity.certificate,
                 store: PartialTransferStore(folder: identity.folder.appending(path: "in")))
@@ -107,12 +121,15 @@ struct ResumableTransferTests {
                 direct: direct, server: server, endpointResolver: resolver,
                 httpSender: HTTPTransferSendCoordinator(
                     uploadGate: uploads,
-                    endpointResolver: resolver, directFallback: direct,
+                    endpointResolver: resolver, link: direct, checksummer: checksummer,
                     retryPolicy: TransferRetryPolicy(baseDelay: .milliseconds(50), maxDelay: .milliseconds(200)),
                     authorizer: tokens, store: UnfinishedSendStore(folder: identity.folder.appending(path: "out"))),
-                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: background)
+                activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: background,
+                certificate: identity.certificate)
+            Self.known.append(identity.certificate.deviceID)
+            screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
             service.delegate = self
-            service.start(displayName: identity.peer.displayName, deviceID: identity.peer.deviceID!)
+            service.start(displayName: identity.peer.displayName)
         }
 
         /// As when the app is ended: nothing is said, and nothing cleaned up.
@@ -123,7 +140,10 @@ struct ResumableTransferTests {
         func didConnect(peer: Peer) { isConnected = true }
         func didDisconnect(peer: Peer) { isConnected = false }
         func didReceiveInvitation(from peer: Peer) { service.acceptInvitation(from: peer) }
-        func didReceive(message: TransferMessage) {}
+        func didReceive(message: TransferMessage) { texts.append(message.text) }
+        func didReceiveMediaItem(
+            transferID: String, index: Int, totalCount: Int, at url: URL, kind: MediaFileKind, fileName: String?, from peer: Peer
+        ) { received["\(fileName ?? "") \(kind.rawValue)"] = url }
         func didStartReceivingFile(transferID: String, totalCount: Int, from peer: Peer) { started += 1 }
         func didReceiveFile(transferID: String, index: Int, totalCount: Int, at url: URL, name: String, from peer: Peer) {
             received[name] = url
@@ -144,11 +164,12 @@ struct ResumableTransferTests {
         return condition()
     }
 
-    private func connect(_ fox: Device, to owl: Device) async {
+    /// - Parameter reachesServer: otherwise everything goes over the connection.
+    private func connect(_ fox: Device, to owl: Device, reachesServer: Bool = true) async {
         #expect(await Self.wait { owl.direct.port != nil && (owl.server.port ?? 0) != 0 })
-        fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: owl.server.port ?? 1)
+        fox.resolver.endpoint = reachesServer ? PeerEndpoint(host: "127.0.0.1", port: owl.server.port ?? 1) : nil
         fox.direct.devicesFound([.init(
-            deviceID: owl.identity.peer.deviceID!, name: owl.identity.peer.displayName, instance: UUID().uuidString,
+            announcement: DeviceAnnouncement(of: owl.identity.peer.deviceID!), name: owl.identity.peer.displayName,
             endpoint: .hostPort(host: "127.0.0.1", port: owl.direct.port ?? 1))])
         fox.service.connect(to: owl.identity.peer, isReconnect: false)
         #expect(await Self.wait {
@@ -399,5 +420,220 @@ struct ResumableTransferTests {
         owl = Device(owlID)
         await connect(fox, to: owl)
         #expect(await Self.wait { (try? FileManager.default.contentsOfDirectory(atPath: incoming).isEmpty) == true })
+    }
+
+    // MARK: - Over the connection
+
+    @Test func withoutAServer_filesArriveIntact_inBothDirections() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: false)
+        let big = try makeFile(20), empty = try makeFile(0)
+        var done = 0
+        let progress = fox.service.sendFiles([
+            FileToSend(url: big.url, name: "big.bin", index: 0, total: 2), FileToSend(url: empty.url, name: "empty.bin", index: 1, total: 2),
+        ], to: owlID.peer) { if case .success = $0 { done += 1 } }
+        #expect(await Self.wait { done == 2 && owl.received.count == 2 })
+        #expect(try digest(of: owl.received["big.bin"]) == big.digest && digest(of: owl.received["empty.bin"]) == empty.digest)
+        #expect(owl.started == 1 && progress.allSatisfy { $0.fractionCompleted == 1 })
+        #expect(await Self.wait { !owl.service.isReceiving && !fox.screenStaysOn && !owl.screenStaysOn })
+
+        _ = owl.service.sendMedia([
+            MediaFileToSend(url: big.url, logicalIndex: 0, logicalTotal: 1, kind: .livePhotoStill, suggestedName: "IMG_1"),
+            MediaFileToSend(url: big.url, logicalIndex: 0, logicalTotal: 1, kind: .livePhotoVideo, suggestedName: "IMG_1"),
+        ], to: foxID.peer) { _ in }
+        #expect(await Self.wait { fox.received.count == 2 })
+        for url in fox.received.values { #expect(try digest(of: url) == big.digest) }
+    }
+
+    @Test func withoutAServer_aReceiverThatWasClosedGetsTheRest() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID)
+        var owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: false)
+        let film = try makeFile(300)
+        owl.onBytes = { [owl] in if $0 > 100 << 20 { owl.end() } }
+        var results: [Result<Void, TransferSendError>] = []
+        let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }[0]
+        #expect(await Self.wait { progress.isPaused })
+        #expect(results.isEmpty)
+
+        owl = Device(owlID)
+        var first: Int64?
+        owl.onBytes = { if first == nil { first = $0 } }
+        await connect(fox, to: owl, reachesServer: false)
+        #expect(await Self.wait { !results.isEmpty })
+        #expect(try digest(of: owl.received["film.mov"]) == film.digest)
+        #expect((first ?? 0) > 90 << 20, "goes on where it was")
+    }
+
+    /// The other device's network changed, or a router keeps the two apart.
+    @Test func whenTheServerIsLost_theConnectionTakesOverWhereItWas() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        let wifi = WiFi(to: owl.server.port ?? 1, bytesPerSecond: 200_000_000, delay: 0)
+        defer { wifi.stop() }
+        #expect(await Self.wait { wifi.port != nil })
+        fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: wifi.port ?? 1)
+        let film = try makeFile(300)
+        var results: [Result<Void, TransferSendError>] = []
+        var isCut = false, first: Int64?
+        owl.onBytes = {
+            if isCut, first == nil { first = $0 }
+            if $0 > 100 << 20, !isCut { isCut = true; wifi.stop() }
+        }
+        let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }[0]
+        #expect(await Self.wait { !results.isEmpty })
+        #expect(isCut && !progress.isPaused)
+        #expect(try digest(of: owl.received["film.mov"]) == film.digest)
+        #expect((first ?? 0) > 90 << 20, "goes on where it was")
+        #expect(owl.started == 1 && fox.isConnected)
+    }
+
+    /// Weak Wi-Fi: every connection to the server breaks after a while.
+    @Test func aNetworkThatKeepsBreakingOnlyMakesItSlower() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        let wifi = WiFi(to: owl.server.port ?? 1, bytesPerSecond: 50_000_000, delay: 0.02, breaksEvery: 25 << 20)
+        defer { wifi.stop() }
+        #expect(await Self.wait { wifi.port != nil })
+        fox.resolver.endpoint = PeerEndpoint(host: "127.0.0.1", port: wifi.port ?? 1)
+        let film = try makeFile(120), photos = try (0..<8).map { _ in try makeFile(2) }
+        let all = [film] + photos
+        var results: [Result<Void, TransferSendError>] = []
+        _ = fox.service.sendFiles(all.enumerated().map {
+            FileToSend(url: $1.url, name: "\($0).bin", index: $0, total: all.count)
+        }, to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { results.count == all.count && owl.received.count == all.count })
+        for result in results { #expect(throws: Never.self) { try result.get() } }
+        for (index, file) in all.enumerated() { #expect(try digest(of: owl.received["\(index).bin"]) == file.digest) }
+        #expect(owl.started == 1)
+    }
+
+    @Test func withoutAServer_cancellingDropsTheBatch() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: false)
+        let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).bin")
+        // 4 GB that takes no space: far too much to finish before the cancel.
+        FileManager.default.createFile(atPath: url.path, contents: nil)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let handle = try FileHandle(forWritingTo: url)
+        try handle.truncate(atOffset: 4 << 30)
+        try handle.close()
+        var outcome: Result<Void, TransferSendError>?
+        let progress = fox.service.sendFiles(files(url), to: owlID.peer) { outcome = $0 }[0]
+        #expect(await Self.wait { owl.service.isReceiving && progress.completedUnitCount > 0 })
+        #expect(fox.screenStaysOn && owl.screenStaysOn)
+        progress.cancel()
+        #expect(await Self.wait { outcome != nil && owl.abandoned == 1 && !owl.service.isReceiving && !fox.screenStaysOn && !owl.screenStaysOn })
+        guard case .failure(.cancelled) = outcome else { Issue.record("got \(String(describing: outcome))"); return }
+        #expect(owl.received.isEmpty)
+        let incoming = owlID.folder.appending(path: "in").path
+        #expect(await Self.wait { (try? FileManager.default.contentsOfDirectory(atPath: incoming).isEmpty) == true })
+        // The connection is still good.
+        fox.service.send(text: "ok", to: owlID.peer)
+        #expect(await Self.wait { owl.texts == ["ok"] })
+    }
+
+    /// Nonsense on one stream harms neither the app nor the connection.
+    @Test func nonsenseInsteadOfAnUploadIsTurnedDown() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: false)
+        let connection = try #require(fox.direct.connection(to: owlID.peer))
+        let long = "PUT /v1/transfer HTTP/1.1\r\nA: " + String(repeating: "a", count: 200_000)
+        for nonsense in ["\r\n\r\n", "GET / HTTP/1.1\r\n\r\n", "PUT /v1/transfer HTTP/1.1\r\nContent-Length: -5\r\n\r\n", "🦊\r\n\r\n", long] {
+            let stream = try await connection.openStream()
+            try await PeerChannel.send(.upload, on: stream)
+            try? await stream.send(Data(nonsense.utf8))
+            let answer = try? await stream.receive(atLeast: 1, atMost: 100).content
+            #expect(answer?.starts(with: Data("HTTP/1.1 2".utf8)) != true, "\(nonsense.prefix(40))")
+        }
+        fox.service.send(text: "ok", to: owlID.peer)
+        #expect(await Self.wait { owl.texts == ["ok"] && !owl.service.isReceiving })
+        #expect(owl.received.isEmpty && fox.isConnected && owl.isConnected)
+    }
+
+    // MARK: - Checksums that follow
+
+    private final class SlowChecksummer: Checksumming, @unchecked Sendable {
+        private let gate = AsyncStream.makeStream(of: String?.self)
+        /// - Parameter instead: a wrong one.
+        func finish(instead: String? = nil) { gate.continuation.yield(instead); gate.continuation.finish() }
+        func sha256Hex(of fileURL: URL) async throws -> String {
+            for await wrong in gate.stream { if let wrong { return wrong } }
+            return try await StreamingSHA256Hasher().sha256Hex(of: fileURL)
+        }
+    }
+
+    @Test(arguments: [true, false])
+    func aLargeFileIsOnItsWayBeforeItsChecksumIsKnown(reachesServer: Bool) async throws {
+        let checksummer = SlowChecksummer()
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID, checksummer: checksummer), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: reachesServer)
+        let film = try makeFile(60)
+        var results: [Result<Void, TransferSendError>] = []
+        _ = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { owl.furthest > 0 && !owl.service.isReceiving })
+        #expect(owl.received.isEmpty && results.isEmpty, "nobody knows yet whether it's right")
+        checksummer.finish()
+        #expect(await Self.wait { !results.isEmpty && !owl.received.isEmpty })
+        #expect(try digest(of: owl.received["film.mov"]) == film.digest)
+    }
+
+    @Test func aFileThatDoesntMatchItsChecksum_isNeverHandedOver() async throws {
+        let checksummer = SlowChecksummer()
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID, checksummer: checksummer), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        var results: [Result<Void, TransferSendError>] = []
+        _ = fox.service.sendFiles(files(try makeFile(20).url), to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { owl.furthest > 0 && !owl.service.isReceiving })
+        checksummer.finish(instead: String(repeating: "0", count: 64))
+        #expect(await Self.wait { !results.isEmpty })
+        #expect(throws: TransferSendError.self) { try results.first?.get() }
+        #expect(owl.received.isEmpty)
+    }
+
+    // MARK: - Forgetting
+
+    /// It may otherwise finish what it began, also without a connection.
+    @Test func aForgottenDeviceHasToAskAgain_alsoWhenItWasAway() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        let pass = try #require(fox.tokens.outboundPass(for: owlID.peer.deviceID!))
+        let film = try makeFile(300)
+        var isAway = false
+        owl.onBytes = { [fox, owl] in
+            guard $0 > 50 << 20, !isAway else { return }
+            isAway = true
+            fox.direct.stop()
+            owl.service.forget(foxID.peer)
+        }
+        let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { _ in }[0]
+        #expect(await Self.wait { isAway && progress.isPaused && !owl.service.isReceiving })
+        let furthest = owl.furthest
+        let item = IncomingTransferItemInfo(
+            transferID: "other", index: 0, total: 1, payload: .file, kind: .regular, fileName: "a.txt", fileExtension: "txt")
+        var headers = TransferHTTPHeaders.encode(item: item, senderID: foxID.peer.deviceID!, sha256Hex: String(repeating: "0", count: 64))
+        headers[TransferHTTPHeaders.auth] = pass.token
+        let answer = await BackgroundURLSessionUploadClient(configuration: .ephemeral).missingBytes(of: FileUploadRequest(
+            endpoint: fox.resolver.endpoint, serverKey: pass.serverKey, fileURL: film.url, headers: headers, itemKey: "a", expectedBytes: 1))
+        #expect(answer == .failed(.rejected(status: 403)))
+        #expect(owl.received.isEmpty && owl.furthest == furthest)
     }
 }

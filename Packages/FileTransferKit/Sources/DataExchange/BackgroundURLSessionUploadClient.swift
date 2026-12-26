@@ -76,7 +76,7 @@ public final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
     public func upload(_ request: FileUploadRequest) -> Progress {
         let progress = Progress(totalUnitCount: max(1, request.expectedBytes))
 
-        guard let baseURL = request.endpoint.baseURL,
+        guard let baseURL = request.endpoint?.baseURL,
               let url = URL(string: "/v1/transfer", relativeTo: baseURL) else {
             Self.log.error("invalid endpoint for \(request.itemKey, privacy: .public)")
             notifyFinished(itemKey: request.itemKey, outcome: .transport("invalid endpoint URL"))
@@ -93,13 +93,13 @@ public final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         task.taskDescription = Self.describe(request)
         progressByTask[task.taskIdentifier] = progress
         itemKeyByTask[task.taskIdentifier] = request.itemKey
-        Self.log.info("upload start \(request.itemKey, privacy: .public) → \(request.endpoint.host, privacy: .public):\(request.endpoint.port) (\(request.expectedBytes) bytes)")
+        Self.log.info("upload start \(request.itemKey, privacy: .public) → \(request.endpoint?.host ?? "", privacy: .private) (\(request.expectedBytes) bytes)")
         task.resume()
         return progress
     }
 
     public func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer {
-        guard let baseURL = request.endpoint.baseURL,
+        guard let baseURL = request.endpoint?.baseURL,
               let url = URL(string: "/v1/transfer/missing", relativeTo: baseURL) else {
             return .failed(.transport("invalid endpoint URL"))
         }
@@ -111,15 +111,9 @@ public final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         do {
             let (_, response) = try await questions.data(for: urlRequest, delegate: trust)
             guard let response = response as? HTTPURLResponse else { return .failed(.transport("no response")) }
-            switch response.statusCode {
-            case 200:
-                guard let ranges = response.value(forHTTPHeaderField: TransferHTTPHeaders.missing).flatMap(ByteRangeSet.init(text:))
-                else { return .unsupported }
-                return .missing(ranges)
-            case 409: return .complete
-            case 404: return .unsupported
-            case let status: return .failed(.rejected(status: status))
-            }
+            return MissingBytesAnswer(
+                status: response.statusCode, missing: response.value(forHTTPHeaderField: TransferHTTPHeaders.missing),
+                size: request.expectedBytes)
         } catch {
             return .failed(.transport(error.localizedDescription))
         }
@@ -230,10 +224,7 @@ extension BackgroundURLSessionUploadClient: URLSessionTaskDelegate {
                 ? .cancelled
                 : .transport(error.localizedDescription)
         } else if let status {
-            switch status {
-            case 200, 409: outcome = .delivered   // 409 = already stored (retry after lost response)
-            default:       outcome = .rejected(status: status)
-            }
+            outcome = FileUploadOutcome(status: status)
         } else {
             outcome = .transport("no response")
         }

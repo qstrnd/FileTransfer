@@ -73,7 +73,7 @@ final class AppCoordinator {
 
     init(
         service: (any NearbySessionService)? = nil,
-        identityStore: any DeviceIdentityStore = UserDefaultsDeviceIdentityStore(),
+        identityStore: any DeviceIdentityStore = KeyDeviceIdentityStore(),
         connectionHistory: any ConnectionHistoryStore = UserDefaultsConnectionHistoryStore(),
         profileStore: any UserProfileStore = UserDefaultsUserProfileStore(),
         howItWorksStore: any HowItWorksStore = UserDefaultsHowItWorksStore(),
@@ -101,7 +101,9 @@ final class AppCoordinator {
         } else {
             let server = BrowserAccessServer(history: { history.records }, thumbnails: HistoryThumbnailService())
             browserAccess = server
-            self.service = BrowserAwareNearbyService(nearby: HybridNearbyService(unfinishedSends: UnfinishedSendStore()), browser: server)
+            self.service = BrowserAwareNearbyService(nearby: HybridNearbyService(
+                direct: NetworkNearbyService(knownDevices: { connectionHistory.allRecords().filter { $0.keyFingerprint != nil }.map(\.deviceID) }),
+                unfinishedSends: UnfinishedSendStore()), browser: server)
         }
         let live = Self.makeAds()
         self.adBanner = adBanner ?? live.banner
@@ -321,10 +323,11 @@ final class AppCoordinator {
         if let searchViewModelFactory {
             return searchViewModelFactory(emoji, name, onBack)
         }
+        let identity = identityStore
         return SearchViewModel(
             emoji: emoji,
             name: name,
-            deviceID: identityStore.deviceID,
+            deviceID: identity.deviceID,
             service: service,
             localNetworkAccessGate: localNetworkGate(),
             networkPathMonitor: SystemNetworkPathMonitor(),

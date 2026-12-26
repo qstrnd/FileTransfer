@@ -23,6 +23,8 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
         case alreadyComplete
         /// The sender can go on where it broke off, and should.
         case hasPart
+        /// It doesn't belong to the batch it names.
+        case refused
     }
 
     /// An item that arrived in full, as a file of its own to hand over.
@@ -68,24 +70,28 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
     /// - Parameter part: nil when the body is the whole file.
     public func begin(
         _ info: IncomingTransferItemInfo, from sender: TransferHTTPHeaders.Sender,
-        sha256Hex: String, size: Int64, part: FilePart?, canResume: Bool, token: String?
+        sha256Hex: String?, size: Int64, part: FilePart?, canResume: Bool, token: String?
     ) throws -> Reception {
         try lock.withLock {
             let key = Self.key(info.transferID, sender.deviceID)
             var transfer = transfers[key]
                 ?? PartialTransfer(id: info.transferID, senderID: sender.deviceID, senderName: sender.displayName, lastChange: .now)
             if let known = transfer.items[info.itemKey], known.isComplete { return .alreadyComplete }
+            guard transfer.takes(info) else { return .refused }
             try FileManager.default.createDirectory(at: place(key), withIntermediateDirectories: true)
             let url = file(info, key)
 
             var item = PartialTransfer.Item(info: info, sha256Hex: sha256Hex, size: size)
-            if let known = transfer.items[info.itemKey], known.sha256Hex == sha256Hex, known.size == size,
+            if let known = transfer.items[info.itemKey], known.size == size,
+               known.sha256Hex == nil || sha256Hex == nil || known.sha256Hex == sha256Hex,
                FileManager.default.fileExists(atPath: url.path) {
                 item = known
+                item.sha256Hex = known.sha256Hex ?? sha256Hex
                 if part == nil, item.received.count > 0 {
                     if canResume { return .hasPart }
                     // It starts over, so what's here may be overwritten.
                     item.received = ByteRangeSet()
+                    item.arrivedSHA256Hex = nil
                 }
             } else {
                 // Creates it empty, also when another file was here.
@@ -125,6 +131,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
         lock.withLock {
             let key = Self.key(itemKey, senderID)
             transfers[key]?.items[itemKey]?.received.remove(range)
+            transfers[key]?.items[itemKey]?.arrivedSHA256Hex = nil
             save(key)
         }
     }
@@ -134,15 +141,43 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
         lock.withLock { save(Self.key(itemKey, senderID)) }
     }
 
+    /// A file whose bytes are all here.
+    struct Unchecked: Equatable, Sendable {
+        let url: URL
+        let sha256Hex: String
+        /// Nil when the file has to be read to find out.
+        let arrivedSHA256Hex: String?
+    }
+
+    enum Check: Equatable {
+        case now(Unchecked)
+        /// The sender still has to say what's right.
+        case later
+        /// Bytes are missing, or someone else is at it.
+        case no
+    }
+
     /// The whole file to check, once, when the last of its bytes is here.
-    func takeForChecking(_ itemKey: String, from senderID: UUID) -> URL? {
+    /// - Parameter arrived: checksum of the file as it came in, if it came in one go.
+    func takeForChecking(_ itemKey: String, from senderID: UUID, arrived: String? = nil) -> Check {
         lock.withLock {
             let key = Self.key(itemKey, senderID)
-            guard let item = transfers[key]?.items[itemKey], !item.isComplete,
-                  item.received.missing(of: item.size).ranges.isEmpty,
-                  checking.insert(key + itemKey).inserted else { return nil }
-            return file(item.info, key)
+            guard transfers[key]?.items[itemKey] != nil else { return .no }
+            if let arrived { transfers[key]!.items[itemKey]!.arrivedSHA256Hex = arrived }
+            return check(itemKey, key)
         }
+    }
+
+    /// Call with the lock held.
+    private func check(_ itemKey: String, _ key: String) -> Check {
+        guard let item = transfers[key]?.items[itemKey], !item.isComplete,
+              item.received.missing(of: item.size).ranges.isEmpty else { return .no }
+        guard let digest = item.sha256Hex else {
+            save(key)
+            return .later
+        }
+        guard checking.insert(key + itemKey).inserted else { return .no }
+        return .now(Unchecked(url: file(item.info, key), sha256Hex: digest, arrivedSHA256Hex: item.arrivedSHA256Hex))
     }
 
     /// The result of the check. A file that didn't pass is dropped and has to
@@ -167,20 +202,27 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
 
     // MARK: - Asking
 
-    public enum Answer: Equatable {
+    enum Answer: Equatable {
         case complete
         case missing(ByteRangeSet)
         /// All here, but the checksum isn't known yet.
         case checking
+        /// All here, and with this question it can be checked.
+        case unchecked(Unchecked)
     }
 
-    public func missing(of itemKey: String, sha256Hex: String, size: Int64, from senderID: UUID) -> Answer {
+    func missing(of itemKey: String, sha256Hex: String, size: Int64, from senderID: UUID) -> Answer {
         lock.withLock {
             let key = Self.key(itemKey, senderID)
             if checking.contains(key + itemKey) { return .checking }
-            guard let item = transfers[key]?.items[itemKey], item.sha256Hex == sha256Hex, item.size == size else {
+            guard let item = transfers[key]?.items[itemKey], item.sha256Hex ?? sha256Hex == sha256Hex, item.size == size else {
                 return .missing(ByteRangeSet([0..<size]))
             }
+            if item.sha256Hex == nil {
+                transfers[key]!.items[itemKey]!.sha256Hex = sha256Hex
+                saveSoon(key)
+            }
+            if case .now(let unchecked) = check(itemKey, key) { return .unchecked(unchecked) }
             return item.isComplete ? .complete : .missing(item.received.missing(of: size))
         }
     }
@@ -188,6 +230,11 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
     public func isAuthorized(token: String?, for transferID: String, from senderID: UUID) -> Bool {
         guard let token else { return false }
         return lock.withLock { transfers[Self.key(transferID, senderID)]?.tokens.contains(Self.digest(token)) ?? false }
+    }
+
+    /// Its name when the batch began, for when it isn't connected.
+    func senderName(of transferID: String, from senderID: UUID) -> String? {
+        lock.withLock { transfers[Self.key(transferID, senderID)]?.senderName }
     }
 
     /// Bytes of an item that are here, for the free space the rest needs.
@@ -282,7 +329,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
     private func copy(_ info: IncomingTransferItemInfo, _ transfer: PartialTransfer, _ key: String) -> Finished? {
         let kindTag = info.kind == .livePhotoVideo ? "_lpv" : ""
         let url = FileManager.default.temporaryDirectory.appending(
-            path: "http_recv_\(info.transferID)_\(info.index)\(kindTag)_\(UUID().uuidString.prefix(8)).\(info.fileExtension)")
+            path: "\(LeftoverFiles.fromDevice)\(info.transferID)_\(info.index)\(kindTag)_\(UUID().uuidString.prefix(8)).\(info.fileExtension)")
         do { try FileManager.default.copyItem(at: file(info, key), to: url) } catch {
             Self.log.error("couldn't hand over an item: \(error.localizedDescription, privacy: .public)")
             return nil
@@ -352,6 +399,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
             // come again, which starts the check again.
             for (itemKey, item) in transfer.items where !item.isComplete && item.received.count == item.size {
                 transfer.items[itemKey]!.received.remove(max(0, item.size - FilePart.length)..<item.size)
+                transfer.items[itemKey]!.arrivedSHA256Hex = nil
             }
             let key = Self.key(transfer.id, transfer.senderID)
             let arrived = (try? Data(contentsOf: journal(key)))?.split(separator: UInt8(ascii: "\n")) ?? []
