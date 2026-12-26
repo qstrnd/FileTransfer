@@ -3,7 +3,8 @@ import Foundation
 
 /// One file upload to a peer's transfer server.
 public nonisolated struct FileUploadRequest: Sendable {
-    public let endpoint: PeerEndpoint
+    /// Nil to upload over the connection to the peer.
+    public let endpoint: PeerEndpoint?
     /// Fingerprint of the key the server has to prove before anything is sent.
     public let serverKey: String
     public let fileURL: URL
@@ -16,7 +17,7 @@ public nonisolated struct FileUploadRequest: Sendable {
     public let expectedBytes: Int64
 
     public init(
-        endpoint: PeerEndpoint,
+        endpoint: PeerEndpoint?,
         serverKey: String,
         fileURL: URL,
         headers: [String: String],
@@ -44,6 +45,15 @@ public nonisolated enum FileUploadOutcome: Sendable, Equatable {
     /// Connection-level failure: refused, reset, timeout, unreachable.
     case transport(String)
     case cancelled
+
+    /// What the receiver's answer means.
+    public init(status: Int) {
+        self = switch status {
+        case 200, 409: .delivered // 409 = already stored (retry after lost response)
+        case 202: .awaitingChecksum
+        default: .rejected(status: status)
+        }
+    }
 }
 
 /// What a receiver says it still needs of a file.
@@ -53,6 +63,18 @@ public nonisolated enum MissingBytesAnswer: Sendable, Equatable {
     /// An older version, which only takes whole files.
     case unsupported
     case failed(FileUploadOutcome)
+
+    /// - Parameter missing: the `TransferHTTPHeaders.missing` of the answer.
+    public init(status: Int, missing: String?, size: Int64) {
+        switch status {
+        case 200:
+            guard let missing else { self = .unsupported; return }
+            self = ByteRangeSet(text: missing, size: size).map(Self.missing) ?? .failed(.transport("the answer makes no sense"))
+        case 409: self = .complete
+        case 404: self = .unsupported
+        default: self = .failed(.rejected(status: status))
+        }
+    }
 }
 
 @MainActor

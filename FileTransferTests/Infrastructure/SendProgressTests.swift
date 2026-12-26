@@ -37,10 +37,10 @@ struct SendProgressTests {
             reports.append(bytes)
             real.peerReceived(bytes, ofItem: itemKey, from: peer)
         }
-        func sendMedia(_ files: [MediaFileToSend], to peer: Peer, endpoint: PeerEndpoint, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
+        func sendMedia(_ files: [MediaFileToSend], to peer: Peer, endpoint: PeerEndpoint?, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
             real.sendMedia(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
         }
-        func sendFiles(_ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
+        func sendFiles(_ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint?, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
             real.sendFiles(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
         }
     }
@@ -66,7 +66,7 @@ struct SendProgressTests {
                 store: PartialTransferStore(folder: .temporaryDirectory.appending(path: UUID().uuidString)))
             sender = ListeningSender(HTTPTransferSendCoordinator(
                 uploadGate: BackgroundURLSessionUploadClient(configuration: .ephemeral),
-                endpointResolver: resolver, directFallback: direct, authorizer: tokens))
+                endpointResolver: resolver, link: direct, authorizer: tokens))
             service = HybridNearbyService(
                 direct: direct, server: server, endpointResolver: resolver,
                 httpSender: sender, activityGate: nil, uploadAuthorizer: tokens, certificate: certificate)

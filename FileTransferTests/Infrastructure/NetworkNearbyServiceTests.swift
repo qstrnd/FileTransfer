@@ -425,32 +425,6 @@ struct NetworkNearbyServiceTests {
         #expect(!(fox.events + owl.events).contains { $0.hasPrefix("disconnected") })
     }
 
-    // MARK: - Files
-
-    @Test func filesArriveIntact_inBothDirections() async throws {
-        let (fox, owl) = await connectedPair()
-        defer { fox.service.stop(); owl.service.stop() }
-        let big = Data((0..<5_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31) }), empty = Data()
-        let urls = try [file(big), file(empty)]
-        var outcomes = 0
-        let progress = fox.service.sendFiles([
-            FileToSend(url: urls[0], name: "big.bin", index: 0, total: 2),
-            FileToSend(url: urls[1], name: "empty.bin", index: 1, total: 2),
-        ], to: owl.peer) { result in if case .success = result { outcomes += 1 } }
-        #expect(await Self.wait { outcomes == 2 && owl.received.count == 2 })
-        #expect(owl.received.first { $0.name == "big.bin" }?.data == big)
-        #expect(owl.received.first { $0.name == "empty.bin" }?.data == empty)
-        #expect(owl.events.filter { $0 == "starting 2 🦊 Fox" }.count == 1)
-        #expect(progress.allSatisfy { $0.fractionCompleted == 1 } && !owl.service.isReceiving)
-
-        _ = owl.service.sendMedia([
-            MediaFileToSend(url: urls[0], logicalIndex: 0, logicalTotal: 1, kind: .livePhotoStill, suggestedName: "IMG_1"),
-            MediaFileToSend(url: urls[0], logicalIndex: 0, logicalTotal: 1, kind: .livePhotoVideo, suggestedName: "IMG_1"),
-        ], to: fox.peer) { _ in }
-        #expect(await Self.wait { fox.received.count == 2 })
-        #expect(Set(fox.received.map(\.name)) == ["IMG_1 lp", "IMG_1 lpv"] && fox.received.allSatisfy { $0.data == big })
-    }
-
     /// An upload's progress comes back over the connection.
     @Test func theReceiverReportsWhatHasArrived() async {
         let (fox, owl) = await connectedPair()
@@ -458,41 +432,6 @@ struct NetworkNearbyServiceTests {
         owl.service.reportReceived(5, ofItem: "t/0/r", to: fox.peer)
         owl.service.reportReceived(9, ofItem: "t/0/r", to: fox.peer)
         #expect(await Self.wait { fox.reports == [5, 9] })
-    }
-
-    @Test func cancellingAFileDropsTheBatch_andLeavesNothingBehind() async throws {
-        let (fox, owl) = await connectedPair()
-        defer { fox.service.stop(); owl.service.stop() }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).bin")
-        // 4 GB that takes no space: far too much to finish before the cancel.
-        FileManager.default.createFile(atPath: url.path, contents: nil)
-        let handle = try FileHandle(forWritingTo: url)
-        try handle.truncate(atOffset: 4 << 30)
-        try handle.close()
-        defer { try? FileManager.default.removeItem(at: url) }
-
-        var outcome: Result<Void, TransferSendError>?
-        let progress = fox.service.sendFiles([FileToSend(url: url, name: "huge.bin", index: 0, total: 1)], to: owl.peer) { outcome = $0 }
-        #expect(await Self.wait { owl.service.isReceiving && (progress.first?.completedUnitCount ?? 0) > 0 })
-        #expect(fox.screenStaysOn && owl.screenStaysOn)
-        progress.first?.cancel()
-        #expect(await Self.wait { outcome != nil && owl.events.contains("abandoned 🦊 Fox") && !owl.service.isReceiving })
-        #expect(await Self.wait { !fox.screenStaysOn && !owl.screenStaysOn })
-        guard case .failure(.cancelled) = outcome else { Issue.record("expected a cancellation, got \(String(describing: outcome))"); return }
-        #expect(owl.received.isEmpty)
-        // The connection is still good.
-        fox.service.send(text: "ok", to: owl.peer)
-        #expect(await Self.wait { owl.events.last == "text ok from 🦊 Fox" }, "\(owl.events) \(fox.events)")
-    }
-
-    @Test func aMissingFileFails() async {
-        let (fox, owl) = await connectedPair()
-        defer { fox.service.stop(); owl.service.stop() }
-        var outcome: Result<Void, TransferSendError>?
-        _ = fox.service.sendFiles(
-            [FileToSend(url: URL(fileURLWithPath: "/nope"), name: "nope", index: 0, total: 1)], to: owl.peer) { outcome = $0 }
-        #expect(await Self.wait { outcome != nil })
-        guard case .failure(.sourceFileMissing) = outcome else { Issue.record("got \(String(describing: outcome))"); return }
     }
 
     // MARK: - Found devices

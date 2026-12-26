@@ -3,10 +3,9 @@ import CoreUtilities
 import CryptoKit
 import Domain
 import Foundation
-import Network
 import OSLog
 
-/// Handles a single inbound upload connection: parses the HTTP head, streams
+/// Handles a single inbound upload: parses the HTTP head, streams
 /// the body straight to disk (never buffered in memory) while feeding an
 /// incremental SHA-256, verifies the digest, and writes the response.
 ///
@@ -45,7 +44,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     /// How long a sender whose upload was refused may take to stop.
     private static let lingerTimeout: TimeInterval = 5
 
-    private let connection: NWConnection
+    private let connection: any UploadConnection
     private let queue: DispatchQueue
     private let store: PartialTransferStore
     private let authorizer: any UploadAuthorizing
@@ -92,7 +91,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private var isReusable = false
 
     init(
-        connection: NWConnection,
+        connection: any UploadConnection,
         queue: DispatchQueue,
         store: PartialTransferStore,
         authorizer: any UploadAuthorizing,
@@ -116,7 +115,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     func start() {
         watch()
         resetIdleTimer(Self.headTimeout)
-        connection.start(queue: queue)
+        connection.start(on: queue)
         receiveHead()
     }
 
@@ -129,19 +128,14 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     }
 
     private func watch() {
-        connection.stateUpdateHandler = { [weak self] state in
+        connection.onEnd { [weak self] reason in
             guard let self else { return }
-            switch state {
-            case .failed(let error):
-                finish(.failed("connection failed: \(error)"), response: nil)
-            case .cancelled:
-                if !finished {
-                    finished = true
-                    keepPart()
-                    report(.failed("connection cancelled"))
-                }
-            default:
-                break
+            if let reason {
+                finish(.failed("connection failed: \(reason)"), response: nil)
+            } else if !finished {
+                finished = true
+                keepPart()
+                report(.failed("connection cancelled"))
             }
         }
     }
@@ -155,7 +149,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     // MARK: - Head
 
     private func receiveHead() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.chunkSize) { [weak self] data, _, isComplete, error in
+        connection.receive(atMost: Self.chunkSize) { [weak self] data, isComplete, error in
             guard let self, !finished else { return }
             if headBuffer.isEmpty { resetIdleTimer(Self.headTimeout) }
             if !isFirst, headBuffer.isEmpty, data?.isEmpty ?? true, error != nil || isComplete {
@@ -310,7 +304,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     // MARK: - Body
 
     private func receiveBody() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.chunkSize) { [weak self] data, _, isComplete, error in
+        connection.receive(atMost: Self.chunkSize) { [weak self] data, isComplete, error in
             guard let self, !finished else { return }
             resetIdleTimer()
             if let error {
@@ -452,7 +446,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             let isEarly = !bodyStarted || receivedBytes < expectedBytes
             // Not when something of the request may still be on its way.
             if isReusable, item == nil ? isQuestion : !isEarly {
-                connection.send(content: response.data(closes: false), completion: .contentProcessed { _ in })
+                connection.send(response.data(closes: false), isLast: false) {}
                 let next = HTTPConnectionHandler(
                     connection: connection, queue: queue, store: store, authorizer: authorizer, room: room,
                     onBodyStart: onBodyStart, onProgress: onProgress, onNext: onNext, onFinish: onFinish)
@@ -460,9 +454,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
                 onNext(next)
                 return
             }
-            connection.send(
-                content: response.data(closes: true), contentContext: isEarly ? .defaultMessage : .finalMessage, isComplete: true,
-                completion: .contentProcessed { [self] _ in linger() })
+            connection.send(response.data(closes: true), isLast: !isEarly) { [self] in
+                if isEarly || connection.losesAnswers { linger() } else { connection.cancel() }
+            }
         } else {
             connection.cancel()
         }
@@ -482,7 +476,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     }
 
     private func discard() {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.chunkSize) { [self] _, _, isComplete, error in
+        connection.receive(atMost: Self.chunkSize) { [self] _, isComplete, error in
             if isComplete || error != nil { connection.cancel() } else { discard() }
         }
     }

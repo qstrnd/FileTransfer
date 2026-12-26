@@ -55,7 +55,7 @@ struct TransferBenchmark {
             service = HybridNearbyService(
                 direct: direct, server: server, endpointResolver: resolver,
                 httpSender: HTTPTransferSendCoordinator(
-                    uploadGate: uploads, endpointResolver: resolver, directFallback: direct,
+                    uploadGate: uploads, endpointResolver: resolver, link: direct,
                     authorizer: tokens, store: UnfinishedSendStore(folder: folder.appending(path: "out"))),
                 activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: Background(), certificate: certificate)
             service.delegate = self

@@ -42,35 +42,13 @@ private final class FakeEndpointResolver: PeerEndpointResolving {
 }
 
 @MainActor
-private final class FakeDirectFallback: DirectBatchSending {
-    /// When false, sends return [] — simulating "no connection / peer gone".
-    var available = true
-    private(set) var mediaCalls: [(files: [MediaFileToSend], transferID: String)] = []
-    private(set) var fileCalls: [(files: [FileToSend], transferID: String)] = []
+private final class FakeLink: PeerTransferLink {
+    let gate = FakeUploadGate()
+    var uploads: any FileUploadGate { gate }
+    var onUpload: (@MainActor (any UploadConnection) -> Void)?
     private(set) var abandoned: [String] = []
-    private var pendingCompletions: [@MainActor (Result<Void, TransferSendError>) -> Void] = []
-
-    func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
-        guard available else { return [] }
-        mediaCalls.append((files, transferID))
-        pendingCompletions.append(contentsOf: Array(repeating: onItemCompleted, count: files.count))
-        return files.map { _ in Progress(totalUnitCount: 100) }
-    }
-
     func abandonTransfer(_ transferID: String, to peer: Peer) { abandoned.append(transferID) }
-
-    func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
-        guard available else { return [] }
-        fileCalls.append((files, transferID))
-        pendingCompletions.append(contentsOf: Array(repeating: onItemCompleted, count: files.count))
-        return files.map { _ in Progress(totalUnitCount: 100) }
-    }
-
-    func completeAll(with result: Result<Void, TransferSendError>) {
-        let completions = pendingCompletions
-        pendingCompletions = []
-        for completion in completions { completion(result) }
-    }
+    func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer) {}
 }
 
 private struct InstantChecksummer: Checksumming {
@@ -89,7 +67,7 @@ private struct Harness {
     let coordinator: HTTPTransferSendCoordinator
     let uploadGate: FakeUploadGate
     let resolver: FakeEndpointResolver
-    let direct: FakeDirectFallback
+    let direct: FakeLink
     let endpoint = PeerEndpoint(host: "10.0.0.9", port: 1234)
     let peer = Peer(displayName: "🦊 Bob", deviceID: UUID())
     let authorizer = UploadTokenAuthorizer()
@@ -98,11 +76,11 @@ private struct Harness {
          store: (any UnfinishedSendGate)? = nil, checkEvery: Duration = .seconds(5)) {
         uploadGate = FakeUploadGate()
         resolver = FakeEndpointResolver()
-        direct = FakeDirectFallback()
+        direct = FakeLink()
         coordinator = HTTPTransferSendCoordinator(
             uploadGate: uploadGate,
             endpointResolver: resolver,
-            directFallback: direct,
+            link: direct,
             checksummer: InstantChecksummer(),
             retryPolicy: retryPolicy,
             authorizer: authorizer,
@@ -183,7 +161,7 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
         harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .rejected(status: 413))
         #expect(error == .serverRejected(status: 413))
-        #expect(harness.direct.fileCalls.isEmpty)
+        #expect(harness.direct.gate.requests.isEmpty)
     }
 
     @Test func progress_isWhatTheReceiverHas_notWhatWasHandedToTheSystem() async {
@@ -221,7 +199,7 @@ struct HTTPTransferSendCoordinatorTests {
         #expect(ids.count == 1)
     }
 
-    @Test func transportFailure_retriesThenFallsBackToDirect_withSameTransferID() async throws {
+    @Test func transportFailure_retriesThenUsesTheConnection_withSameTransferID() async throws {
         let harness = Harness()
         let fileURL = harness.makeTempFile("doc.pdf")
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -239,20 +217,21 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
         #expect(harness.uploadGate.requests.count == 2, "second attempt expected after backoff")
 
-        // Attempt 2 fails → maxAttempts (2) exhausted → direct fallback.
+        // Attempt 2 fails → maxAttempts (2) exhausted → over the connection.
         harness.uploadGate.finish(harness.uploadGate.requests[1].itemKey, with: .transport("refused"))
         await harness.settle()
 
-        #expect(harness.direct.fileCalls.count == 1)
-        #expect(harness.direct.fileCalls[0].transferID == transferID, "fallback must preserve the batch transferID")
-        #expect(outcomes.isEmpty, "items handed to the connection are not terminal yet")
+        let request = try #require(harness.direct.gate.requests.first)
+        #expect(harness.direct.gate.requests.count == 1 && request.endpoint == nil)
+        #expect(request.headers[TransferHTTPHeaders.transferID] == transferID, "it's still the same batch")
+        #expect(outcomes.isEmpty, "not over yet")
 
-        harness.direct.completeAll(with: .success(()))
+        harness.direct.gate.finish(request.itemKey, with: .delivered)
         #expect(outcomes.count == 1)
         #expect((try? outcomes[0].get()) != nil)
     }
 
-    @Test func non422ClientRejection_fallsBackImmediately() async throws {
+    @Test func non422ClientRejection_usesTheConnectionImmediately() async throws {
         let harness = Harness()
         let fileURL = harness.makeTempFile("x.heic")
         defer { try? FileManager.default.removeItem(at: fileURL) }
@@ -265,14 +244,13 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
 
         #expect(harness.uploadGate.requests.count == 1, "400 must not be retried over HTTP")
-        #expect(harness.direct.mediaCalls.count == 1)
+        #expect(harness.direct.gate.requests.count == 1)
     }
 
-    @Test func directUnavailable_reportsHonestFailure() async throws {
+    @Test func refusedBothWays_reportsHonestFailure() async throws {
         let harness = Harness()
         let fileURL = harness.makeTempFile("y.mov")
         defer { try? FileManager.default.removeItem(at: fileURL) }
-        harness.direct.available = false
 
         var outcomes: [Result<Void, TransferSendError>] = []
         let files = [MediaFileToSend(url: fileURL, logicalIndex: 0, logicalTotal: 1, kind: .regular, suggestedName: nil)]
@@ -281,12 +259,14 @@ struct HTTPTransferSendCoordinatorTests {
 
         harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .rejected(status: 404))
         await harness.settle()
+        harness.direct.gate.finish(harness.uploadGate.requests[0].itemKey, with: .rejected(status: 400))
+        await harness.settle()
 
         #expect(outcomes.count == 1)
         if case .failure(let error) = outcomes[0] {
-            #expect(error == .peerUnreachable)
+            #expect(error == .serverRejected(status: 400))
         } else {
-            Issue.record("expected failure when both transports are unavailable")
+            Issue.record("expected failure when neither way works")
         }
     }
 
@@ -317,7 +297,7 @@ struct HTTPTransferSendCoordinatorTests {
         #expect(outcomes.count == 2)
     }
 
-    @Test func fallback_cancelsRemainingHTTPUploads() async throws {
+    @Test func changingTheWay_takesTheWholeBatch() async throws {
         let harness = Harness(retryPolicy: TransferRetryPolicy(maxAttempts: 1))
         let urls = [harness.makeTempFile("a.jpg"), harness.makeTempFile("b.jpg")]
         defer { urls.forEach { try? FileManager.default.removeItem(at: $0) } }
@@ -329,23 +309,21 @@ struct HTTPTransferSendCoordinatorTests {
         _ = harness.coordinator.sendMedia(files, to: harness.peer, endpoint: harness.endpoint) { outcomes.append($0) }
         await harness.settle()
         #expect(harness.uploadGate.requests.count == 2)
-        let transferID = harness.uploadGate.requests[0].headers[TransferHTTPHeaders.transferID]!
 
-        // First item fails terminally (maxAttempts 1) → batch falls back;
+        // First item fails terminally (maxAttempts 1) → the batch changes its way;
         // the second item's in-flight upload must be cancelled and re-sent via the connection.
         harness.uploadGate.finish(harness.uploadGate.requests[0].itemKey, with: .transport("reset"))
         await harness.settle()
 
-        #expect(harness.uploadGate.cancelledPrefixes == [transferID])
-        #expect(harness.direct.mediaCalls.count == 1)
-        #expect(harness.direct.mediaCalls[0].files.count == 2, "both undelivered items go to the connection")
+        #expect(harness.uploadGate.cancelledPrefixes == [harness.uploadGate.requests[1].itemKey])
+        #expect(harness.direct.gate.requests.count == 2, "both undelivered items go over the connection")
 
         // The cancelled task's outcome must not double-drive the state machine.
         harness.uploadGate.finish(harness.uploadGate.requests[1].itemKey, with: .cancelled)
         await harness.settle()
         #expect(outcomes.isEmpty)
 
-        harness.direct.completeAll(with: .success(()))
+        for request in harness.direct.gate.requests { harness.direct.gate.finish(request.itemKey, with: .delivered) }
         #expect(outcomes.count == 2)
     }
 

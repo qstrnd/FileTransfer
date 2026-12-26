@@ -1,0 +1,126 @@
+import Domain
+import Foundation
+
+/// Uploads over the connection to a device, for when its server can't be
+/// reached. The device takes them the same way.
+@MainActor
+final class ConnectionUploads: FileUploadGate {
+    weak var events: (any FileUploadEvents)?
+    /// To the device that proved this key.
+    private let connection: (_ key: String) -> PeerChannel.Connection?
+    private let onChange: (_ isRunning: Bool) -> Void
+    private let turns: AsyncTurns
+    private var running: [String: Task<Void, Never>] = [:] { didSet { onChange(!running.isEmpty) } }
+
+    init(
+        atOnce: Int, connection: @escaping (_ key: String) -> PeerChannel.Connection?,
+        onChange: @escaping (_ isRunning: Bool) -> Void
+    ) {
+        turns = AsyncTurns(atOnce)
+        self.connection = connection
+        self.onChange = onChange
+    }
+
+    @discardableResult
+    func upload(_ request: FileUploadRequest) -> Progress {
+        running[request.itemKey]?.cancel()
+        running[request.itemKey] = Task { [weak self, turns] in
+            var outcome = FileUploadOutcome.transport("not connected")
+            do {
+                try await turns.take()
+                defer { turns.give() }
+                if let connection = self?.connection(request.serverKey) {
+                    let answer = try await PeerChannel.upload(request, over: connection) { sent in
+                        guard !Task.isCancelled else { return }
+                        self?.events?.uploadProgressed(
+                            itemKey: request.itemKey, sentBytes: sent, totalBytes: request.expectedBytes)
+                    }
+                    outcome = FileUploadOutcome(status: answer.status)
+                }
+            } catch {
+                outcome = .transport(String(describing: error))
+            }
+            // Whoever cancelled it knows, and may have started it again.
+            guard !Task.isCancelled, let self else { return }
+            running[request.itemKey] = nil
+            events?.uploadFinished(itemKey: request.itemKey, outcome: outcome)
+        }
+        return Progress(totalUnitCount: max(1, request.expectedBytes))
+    }
+
+    func cancelUploads(withPrefix prefix: String) {
+        for (key, task) in running where key.hasPrefix(prefix) {
+            task.cancel()
+            running[key] = nil
+        }
+    }
+
+    func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer {
+        guard let connection = connection(request.serverKey) else { return .failed(.transport("not connected")) }
+        do {
+            let answer = try await PeerChannel.askForMissing(request, over: connection)
+            return MissingBytesAnswer(
+                status: answer.status, missing: answer.headers[TransferHTTPHeaders.missing.lowercased()], size: request.expectedBytes)
+        } catch {
+            return .failed(.transport(String(describing: error)))
+        }
+    }
+}
+
+/// Sends each upload the way it asks for: to the server, or over the connection.
+@MainActor
+final class RoutedUploads: FileUploadGate {
+    private enum Way { case toServer, overConnection }
+
+    /// Reports what comes from one way.
+    private final class Listener: FileUploadEvents {
+        let way: Way
+        weak var router: RoutedUploads?
+        init(_ way: Way) { self.way = way }
+
+        func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64) {
+            guard router?.ways[itemKey] == way else { return }
+            router?.events?.uploadProgressed(itemKey: itemKey, sentBytes: sentBytes, totalBytes: totalBytes)
+        }
+
+        func uploadFinished(itemKey: String, outcome: FileUploadOutcome) {
+            guard let router else { return }
+            // An upload that was stopped to go the other way can still say that
+            // it ended, which isn't true for the one that took its place. That
+            // the file arrived always counts, also from an earlier launch.
+            if let way = router.ways[itemKey], way != self.way, outcome != .delivered { return }
+            router.ways[itemKey] = nil
+            router.events?.uploadFinished(itemKey: itemKey, outcome: outcome)
+        }
+
+        func wokenForUploads() { router?.events?.wokenForUploads() }
+    }
+
+    private let toServer: any FileUploadGate, overConnection: any FileUploadGate
+    private let listeners = [Listener(.toServer), Listener(.overConnection)]
+    /// Of the uploads that are running.
+    private var ways: [String: Way] = [:]
+    weak var events: (any FileUploadEvents)?
+
+    init(toServer: any FileUploadGate, overConnection: any FileUploadGate) {
+        (self.toServer, self.overConnection) = (toServer, overConnection)
+        for listener in listeners { listener.router = self }
+        toServer.events = listeners[0]
+        overConnection.events = listeners[1]
+    }
+
+    @discardableResult
+    func upload(_ request: FileUploadRequest) -> Progress {
+        ways[request.itemKey] = request.endpoint == nil ? .overConnection : .toServer
+        return gate(for: request).upload(request)
+    }
+
+    private func gate(for request: FileUploadRequest) -> any FileUploadGate { request.endpoint == nil ? overConnection : toServer }
+    func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer { await gate(for: request).missingBytes(of: request) }
+
+    func cancelUploads(withPrefix prefix: String) {
+        for key in ways.keys where key.hasPrefix(prefix) { ways[key] = nil }
+        toServer.cancelUploads(withPrefix: prefix)
+        overConnection.cancelUploads(withPrefix: prefix)
+    }
+}

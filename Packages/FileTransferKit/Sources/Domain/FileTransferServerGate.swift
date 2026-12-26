@@ -47,6 +47,8 @@ public protocol FileTransferServerGate: AnyObject {
     func start()
     /// Stops listening and cancels any in-flight receptions.
     func stop()
+    /// Takes an upload that comes over the connection to its sender.
+    func receive(_ connection: any UploadConnection)
     /// Uploads arriving right now.
     var activeReceptionCount: Int { get }
     /// True while an upload is arriving, or the next one of an unfinished batch

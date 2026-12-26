@@ -3,7 +3,7 @@ import Domain
 import Foundation
 import OSLog
 
-/// Per-batch state machine for the HTTP send path. Any number of batches run
+/// Per-batch state machine for sending files. Any number of batches run
 /// side by side, to one device or several.
 ///
 /// For each batch it computes checksums, starts uploads through the
@@ -18,11 +18,10 @@ import OSLog
 /// again or answers. With an `UnfinishedSendGate` it's on disk too, so it can
 /// also go on after a restart (`unfinished(for:)`, `resume`).
 ///
-/// If nothing gets through over HTTP at all while the peer is connected, the
-/// batch's undelivered remainder goes over the connection, preserving the
-/// transferID so the receiver sees one coherent incoming transfer.
-/// `onItemCompleted` fires exactly once per file no matter which transport
-/// carried it.
+/// A batch goes to the peer's server, or over the connection to the peer. When
+/// one stops working while the peer is connected, the other takes over where it
+/// was: the receiver keeps what arrived in one place, whichever way it came.
+/// `onItemCompleted` fires exactly once per file no matter which way it took.
 @MainActor
 final class HTTPTransferSendCoordinator: HTTPTransferSending {
     nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HTTPTransfer")
@@ -31,7 +30,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private let checksummer: any Checksumming
     private let retryPolicy: TransferRetryPolicy
     private let endpointResolver: any PeerEndpointResolving
-    private weak var directFallback: (any DirectBatchSending)?
+    private weak var link: (any PeerTransferLink)?
     private let activityGate: (any TransferActivityGate)?
     private let authorizer: any UploadAuthorizing
     /// Nil keeps sends in memory only.
@@ -52,7 +51,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     init(
         uploadGate: any FileUploadGate,
         endpointResolver: any PeerEndpointResolving,
-        directFallback: any DirectBatchSending,
+        link: any PeerTransferLink,
         checksummer: any Checksumming = StreamingSHA256Hasher(),
         retryPolicy: TransferRetryPolicy = TransferRetryPolicy(),
         activityGate: (any TransferActivityGate)? = nil,
@@ -65,9 +64,9 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         self.lateChecksumFrom = lateChecksumFrom
         self.checkEvery = checkEvery
         self.authorizer = authorizer
-        self.uploadGate = UploadTurns(uploadGate)
+        self.uploadGate = UploadTurns(RoutedUploads(toServer: uploadGate, overConnection: link.uploads))
         self.endpointResolver = endpointResolver
-        self.directFallback = directFallback
+        self.link = link
         self.checksummer = checksummer
         self.retryPolicy = retryPolicy
         self.activityGate = activityGate
@@ -84,7 +83,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         case paused               // until the peer is back
         case delivered
         case failed
-        case handedToDirect
     }
 
     private final class Item {
@@ -110,7 +108,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         // Pieces
         /// Bytes the receiver has for sure.
         var arrived: Int64 = 0
-        /// The receiver got some of it at some point, so HTTP works between the two.
+        /// The receiver got some of it at some point.
         var hasArrived = false
         /// Pieces still to be uploaded.
         var waiting: [Range<Int64>] = []
@@ -149,18 +147,14 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private final class Batch {
         let transferID: String
         var peer: Peer
-        var endpoint: PeerEndpoint
+        /// The peer's server. Nil while it goes over the connection.
+        var endpoint: PeerEndpoint?
         /// The last one the peer gave out. The receiver takes it for this batch
         /// also after that connection.
         var pass: UploadPass?
         var items: [String: Item] = [:]
         /// Nil for a batch of an earlier launch nobody has resumed yet.
         var onItemCompleted: (@MainActor (Result<Void, TransferSendError>) -> Void)?
-        var fellBackToDirect = false
-        var directMirrorTask: Task<Void, Never>?
-        /// The direct transfer carrying each item handed to the connection, by item key, so
-        /// cancelling the item can cancel the transfer that carries it.
-        var directProgressByItemKey: [String: Progress] = [:]
         /// Looks for the peer while the batch is paused.
         var searchTask: Task<Void, Never>?
         /// Either side disconnected on purpose: wait for a new connection.
@@ -169,7 +163,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var quietChecks = 0
         var isSaveDue = false
 
-        init(transferID: String, peer: Peer, endpoint: PeerEndpoint) {
+        init(transferID: String, peer: Peer, endpoint: PeerEndpoint?) {
             self.transferID = transferID
             self.peer = peer
             self.endpoint = endpoint
@@ -204,7 +198,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     var onWake: (@MainActor () -> Void)?
 
     func sendMedia(
-        _ files: [MediaFileToSend], to peer: Peer, endpoint: PeerEndpoint,
+        _ files: [MediaFileToSend], to peer: Peer, endpoint: PeerEndpoint?,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress] {
         let transferID = Self.newTransferID()
@@ -224,7 +218,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     }
 
     func sendFiles(
-        _ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint,
+        _ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint?,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress] {
         let transferID = Self.newTransferID()
@@ -244,7 +238,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     // MARK: - Batch lifecycle
 
     private func startBatch(
-        transferID: String, items: [Item], peer: Peer, endpoint: PeerEndpoint,
+        transferID: String, items: [Item], peer: Peer, endpoint: PeerEndpoint?,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress] {
         let batch = Batch(transferID: transferID, peer: peer, endpoint: endpoint)
@@ -396,7 +390,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     }
 
     private func uploadWhole(_ item: Item, in batch: Batch, attempt: Int) {
-        guard !batch.fellBackToDirect else { return }
         item.state = .uploading(attempt: attempt)
         item.arrived = 0
         item.waiting = []
@@ -415,7 +408,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     /// Asks the peer what it needs of the item, and sends that.
     private func askAndUpload(_ item: Item, in batch: Batch, attempt: Int) {
-        guard !batch.fellBackToDirect, !item.isDone else { return }
+        guard !item.isDone else { return }
         guard item.sha256Hex != nil else {
             item.state = .preparing
             Task { [weak self] in
@@ -579,7 +572,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         guard let id = peer.deviceID else { return }
         // Cancelled while it was away: it can delete what it has.
         for send in cancelledSends where send.peerID == id {
-            directFallback?.abandonTransfer(send.id, to: peer)
+            link?.abandonTransfer(send.id, to: peer)
             store?.remove(send.id)
         }
         cancelledSends.removeAll { $0.peerID == id }
@@ -594,7 +587,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     }
 
     func hold(_ peer: Peer) {
-        for batch in batches.values where batch.peer == peer && !batch.fellBackToDirect {
+        for batch in batches.values where batch.peer == peer {
             batch.isOnHold = true
             batch.searchTask?.cancel()
             for item in batch.items.values where !item.isDone && !item.isPaused { pause(item, in: batch) }
@@ -618,7 +611,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         Task { [weak self] in
             while let self, !self.isIdle {
                 try? await Task.sleep(for: self.checkEvery)
-                for batch in self.batches.values where batch.isActive && !batch.fellBackToDirect { self.checkForStandstill(batch) }
+                for batch in self.batches.values where batch.isActive { self.checkForStandstill(batch) }
             }
             self?.isWatching = false
         }
@@ -658,7 +651,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         Task { [weak self] in
             let answer = await self?.uploadGate.missingBytes(of: request)
             item.isAsked = false
-            guard let self, !batch.fellBackToDirect, case .uploading = item.state else { return }
+            guard let self, case .uploading = item.state else { return }
             switch answer {
             case .complete:
                 Self.log.info("\(item.itemKey, privacy: .public) is there, though no answer came")
@@ -764,10 +757,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         switch item.state {
         case .delivered, .failed:
             return
-        case .handedToDirect:
-            // The direct transfer reports the cancellation through its own
-            // completion, which settles one handed-over item.
-            batch.directProgressByItemKey[itemKey]?.cancel()
         case .preparing, .asking, .waitingRetry, .uploading, .paused:
             item.retryTask?.cancel()
             item.retryTask = nil
@@ -789,33 +778,41 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         stopUploads(of: item)
         // Most likely the app is about to end. Everything is kept for next time.
         if outcome == .cancelled, store != nil, livePass(of: batch) == nil { return pause(item, in: batch) }
+        guard FileManager.default.isReadableFile(atPath: item.fileURL.path) else {
+            return complete(item, in: batch, with: .failure(.sourceFileMissing))
+        }
         switch retryPolicy.decision(outcome: outcome, attempt: attempt) {
         case .retry(let delay):
             retry(item, in: batch, after: delay, attempt: attempt + 1)
-        case .fallbackToDirect:
+        case .changeRoute:
+            let isUnreachable = switch outcome {
+            case .transport, .cancelled, .rejected(status: 503): true
+            default: false
+            }
             if store != nil, livePass(of: batch) == nil {
                 pause(item, in: batch)
-            } else if store != nil, item.hasArrived, outcome != .rejected(status: 422) {
-                // HTTP worked until now, so the peer is likely gone and the
-                // connection hasn't noticed yet. It would have to start the
-                // file over, too.
-                retry(item, in: batch, after: retryPolicy.maxDelay, attempt: 1)
+            } else if batch.endpoint != nil {
+                useConnection(for: batch, startingWith: item)
+            } else if store != nil, isUnreachable {
+                // Neither way works. Most likely the peer is gone and the
+                // connection hasn't noticed yet.
+                retry(item, in: batch, after: retryPolicy.maxDelay, attempt: 1, atServer: true)
             } else {
-                fallBackToDirect(batch, trigger: outcome)
+                complete(item, in: batch, with: .failure(Self.sendError(from: outcome)))
             }
         case .fail:
             complete(item, in: batch, with: .failure(Self.sendError(from: outcome)))
         }
     }
 
-    private func retry(_ item: Item, in batch: Batch, after delay: Duration, attempt: Int) {
+    private func retry(_ item: Item, in batch: Batch, after delay: Duration, attempt: Int, atServer: Bool = false) {
         Self.log.info("retrying \(item.itemKey, privacy: .public) (attempt \(attempt)) in \(delay.components.seconds)s")
         item.state = .waitingRetry
         item.retryTask = Task { [weak self] in
             try? await Task.sleep(for: delay)
             guard !Task.isCancelled, let self else { return }
-            await refreshEndpoint(of: batch)
-            guard !Task.isCancelled, !batch.fellBackToDirect, case .waitingRetry = item.state else { return }
+            if atServer || batch.endpoint != nil { await refreshEndpoint(of: batch) }
+            guard !Task.isCancelled, case .waitingRetry = item.state else { return }
             askAndUpload(item, in: batch, attempt: attempt)
         }
     }
@@ -828,105 +825,21 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         if let fresh = await endpointResolver.resolveEndpoint(for: deviceID) { batch.endpoint = fresh }
     }
 
-    private func fallBackToDirect(_ batch: Batch, trigger: FileUploadOutcome) {
-        guard !batch.fellBackToDirect else { return }
-        batch.fellBackToDirect = true
-
-        // Stop everything still in flight or scheduled for this batch.
+    /// The server doesn't take it, but the peer is connected.
+    private func useConnection(for batch: Batch, startingWith failed: Item) {
+        Self.log.warning("batch \(batch.transferID, privacy: .public) goes on over the connection")
+        batch.endpoint = nil
         for item in batch.items.values {
+            switch item.state {
+            case .uploading, .asking, .waitingRetry: break
+            // It takes the new way by itself once it's ready.
+            case .preparing, .paused, .delivered, .failed: continue
+            }
+            let hasBegun = item === failed || item.hasArrived || item.running.values.contains { $0.sent > 0 }
             item.retryTask?.cancel()
             item.retryTask = nil
-            item.running = [:]
-            item.waiting = []
-        }
-        uploadGate.cancelUploads(withPrefix: batch.transferID)
-
-        let undelivered = batch.items.values.filter { item in
-            switch item.state {
-            case .delivered, .failed: false
-            default: true
-            }
-        }
-        guard !undelivered.isEmpty else { return }
-        for item in undelivered { item.state = .handedToDirect }
-
-        Self.log.warning("batch \(batch.transferID, privacy: .public): HTTP exhausted (\(String(describing: trigger), privacy: .public)) — falling back to the connection for \(undelivered.count) item(s)")
-
-        let mediaFiles = undelivered.compactMap { if case .media(let f) = $0.source { f } else { nil } }
-        let regularFiles = undelivered.compactMap { if case .file(let f) = $0.source { f } else { nil } }
-
-        // Bridge each per-item terminal outcome straight through to the
-        // batch's completion closure — identity doesn't matter to the UI,
-        // only that the total count of terminal outcomes is exact.
-        var directProgresses: [Progress] = []
-        let onDirectItemCompleted: @MainActor (Result<Void, TransferSendError>) -> Void = { [weak self] result in
-            guard let self, let batch = batches[batch.transferID] else { return }
-            settleOneDirectItem(in: batch, result: result)
-        }
-
-        if let directFallback {
-            if !mediaFiles.isEmpty {
-                directProgresses += directFallback.sendMedia(mediaFiles, to: batch.peer,
-                                                       transferID: batch.transferID,
-                                                       onItemCompleted: onDirectItemCompleted)
-            }
-            if !regularFiles.isEmpty {
-                directProgresses += directFallback.sendFiles(regularFiles, to: batch.peer,
-                                                       transferID: batch.transferID,
-                                                       onItemCompleted: onDirectItemCompleted)
-            }
-        }
-
-        guard !directProgresses.isEmpty else {
-            if store != nil {
-                // It's gone, and only just: it may come back.
-                batch.fellBackToDirect = false
-                for item in undelivered { pause(item, in: batch) }
-                return
-            }
-            // The connection is also unavailable (no session / peer gone) — the honest end.
-            Self.log.error("batch \(batch.transferID, privacy: .public): direct fallback unavailable — failing \(undelivered.count) item(s)")
-            for item in undelivered {
-                complete(item, in: batch, with: .failure(.peerUnreachable))
-            }
-            return
-        }
-
-        for (source, item) in zip(directProgresses, undelivered) {
-            batch.directProgressByItemKey[item.itemKey] = source
-        }
-        mirrorDirectProgress(directProgresses, onto: undelivered.map(\.progress), in: batch)
-    }
-
-    /// Marks one still-handed-over item terminal and forwards the outcome.
-    private func settleOneDirectItem(in batch: Batch, result: Result<Void, TransferSendError>) {
-        guard let item = batch.items.values.first(where: {
-            if case .handedToDirect = $0.state { true } else { false }
-        }) else { return }
-        if case .success = result {
-            item.progress.completedUnitCount = item.progress.totalUnitCount
-        }
-        complete(item, in: batch, with: result)
-    }
-
-    /// Mirrors direct transfer progress onto the original per-item Progress
-    /// objects (the ones the send UI is polling) for the fallback's duration.
-    private func mirrorDirectProgress(_ sources: [Progress], onto targets: [Progress], in batch: Batch) {
-        batch.directMirrorTask = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(100))
-                guard let self, let batch = batches[batch.transferID] else { return }
-                let stillRunning = batch.items.values.contains {
-                    if case .handedToDirect = $0.state { true } else { false }
-                }
-                guard stillRunning else { return }
-                for (source, target) in zip(sources, targets)
-                where target.completedUnitCount < target.totalUnitCount {
-                    target.completedUnitCount =
-                        Int64(source.fractionCompleted * Double(target.totalUnitCount))
-                }
-                notifyActivityProgress(batch)
-            }
+            stopUploads(of: item)
+            if hasBegun { askAndUpload(item, in: batch, attempt: 1) } else { uploadWhole(item, in: batch, attempt: 1) }
         }
     }
 
@@ -948,7 +861,6 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         }
         if allDone {
             Self.log.info("batch \(batch.transferID, privacy: .public) finished")
-            batch.directMirrorTask?.cancel()
             batch.searchTask?.cancel()
             let anyFailed = batch.items.values.contains {
                 if case .failed = $0.state { true } else { false }
@@ -969,7 +881,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     /// Tells the peer to drop the batch, now or when it's back.
     private func giveUp(_ batch: Batch) {
         guard let store, let peerID = batch.peer.deviceID, livePass(of: batch) == nil else {
-            directFallback?.abandonTransfer(batch.transferID, to: batch.peer)
+            link?.abandonTransfer(batch.transferID, to: batch.peer)
             return
         }
         let send = UnfinishedSend(
@@ -1014,7 +926,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 extension HTTPTransferSendCoordinator: FileUploadEvents {
 
     func uploadProgressed(itemKey: String, sentBytes: Int64, totalBytes: Int64) {
-        guard let (batch, item) = lookup(itemKey), !batch.fellBackToDirect,
+        guard let (batch, item) = lookup(itemKey),
               case .uploading = item.state, item.running[itemKey] != nil else { return }
         item.running[itemKey]!.sent = sentBytes
         batch.quietChecks = 0
@@ -1025,7 +937,7 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
     }
 
     func peerReceived(_ bytes: Int64, ofItem itemKey: String, from peer: Peer) {
-        guard let (batch, item) = lookup(itemKey), batch.peer == peer, !batch.fellBackToDirect,
+        guard let (batch, item) = lookup(itemKey), batch.peer == peer,
               case .uploading = item.state else { return }
         batch.quietChecks = 0
         item.hasArrived = item.hasArrived || bytes > 0
@@ -1059,8 +971,6 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
         case .delivered:
             item.progress.completedUnitCount = item.progress.totalUnitCount
             complete(item, in: batch, with: .success(()))
-        case .cancelled where batch.fellBackToDirect:
-            break // expected: we cancelled it ourselves during fallback
         default:
             handleFailedAttempt(item, in: batch, outcome: outcome, attempt: attempt)
         }

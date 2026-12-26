@@ -24,6 +24,4 @@ public nonisolated struct PeerIntroduction: Codable, Equatable, Sendable {
 public nonisolated enum PeerAbility: String, CaseIterable, Sendable {
     /// Takes a file first and its checksum later.
     case lateChecksum
-    /// Goes on with a file sent over the connection where it broke off.
-    case continuedFiles
 }

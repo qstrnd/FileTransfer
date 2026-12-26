@@ -5,7 +5,7 @@ import Network
 import Security
 
 /// Reading and writing on a QUIC connection between two devices: length-framed
-/// `PeerMessage`s, and files. Knows nothing about who may do what; see
+/// `PeerMessage`s, and uploads. Knows nothing about who may do what; see
 /// `NetworkNearbyService` for that.
 ///
 /// Every connection has one control stream, opened by the device that asked,
@@ -15,7 +15,7 @@ nonisolated enum PeerChannel {
     typealias Connection = NetworkConnection<QUIC>
     typealias Stream = QUIC.Stream<QUICStream>
 
-    enum Failure: Error { case tooLong, closedEarly, unexpectedAnswer, noKey }
+    enum Failure: Error { case tooLong, closedEarly, noKey }
 
     private static let chunk = 1 << 20
 
@@ -77,55 +77,81 @@ nonisolated enum PeerChannel {
         return data
     }
 
-    // MARK: - Files
+    // MARK: - Uploads
 
-    /// Sends one file on a stream of its own and returns once the other side
-    /// has stored all of it.
-    @concurrent static func send(
-        _ url: URL, header: PeerFileHeader, over connection: Connection, onSent: @MainActor (Int64) -> Void
-    ) async throws {
-        let file = try FileHandle(forReadingFrom: url)
-        defer { try? file.close() }
-        let stream = try await connection.openStream()
-        try await send(.file(header), on: stream)
-        var sent: Int64 = 0
-        while sent < header.bytes {
-            try Task.checkCancellation()
-            let wanted = Int(min(Int64(chunk), header.bytes - sent))
-            guard let data = try file.read(upToCount: wanted), !data.isEmpty else { throw Failure.closedEarly }
-            try await stream.send(data)
-            sent += Int64(data.count)
-            await onSent(sent)
-        }
-        guard try await receive(on: stream, limit: { PeerMessage.maxBytesBeforeAccepting }) == .fileStored else {
-            throw Failure.unexpectedAnswer
+    /// What the other side says to an upload or a question.
+    struct Answer: Sendable {
+        let status: Int
+        /// By lowercase name.
+        let headers: [String: String]
+
+        /// Nil until all of it is there, or when it isn't one.
+        init?(_ data: Data) {
+            guard data.suffix(4) == Data("\r\n\r\n".utf8), let text = String(data: data, encoding: .utf8) else { return nil }
+            let lines = text.components(separatedBy: "\r\n"), first = lines[0].split(separator: " ")
+            guard first.count > 1, let status = Int(first[1]) else { return nil }
+            self.status = status
+            headers = Dictionary(lines.dropFirst().compactMap { line in
+                guard let colon = line.firstIndex(of: ":") else { return nil }
+                return (line[..<colon].lowercased(), line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+            }, uniquingKeysWith: { first, _ in first })
         }
     }
 
-    /// Stores the bytes that follow a file header at `url`. Leaves nothing
-    /// behind when they don't all arrive.
-    @concurrent static func store(
-        _ bytes: Int64, from stream: Stream, at url: URL, claim: StorageRoom.Claim, onReceived: @MainActor (Int64) -> Void
-    ) async throws {
-        do {
-            guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
-            let file = try FileHandle(forWritingTo: url)
-            defer { try? file.close() }
-            var received: Int64 = 0
-            var pace = ReportPace()
-            while received < bytes {
-                try Task.checkCancellation()
-                let most = Int(min(Int64(chunk), bytes - received))
-                let data = try await stream.receive(atLeast: 1, atMost: most).content
-                guard !data.isEmpty else { throw Failure.closedEarly }
-                try file.write(contentsOf: data)
-                claim.wrote(Int64(data.count))
-                received += Int64(data.count)
-                if pace.isDue() { await onReceived(received) }
+    private static func head(_ line: String, _ headers: [String: String]) -> Data {
+        Data((["\(line) HTTP/1.1"] + headers.map { "\($0): \($1)" } + ["Connection: close", "", ""]).joined(separator: "\r\n").utf8)
+    }
+
+    /// Sends a file, or a piece of one, on a stream of its own and returns what
+    /// the other side made of it. That can come before all of it is sent.
+    @concurrent static func upload(
+        _ request: FileUploadRequest, over connection: Connection, onSent: @escaping @MainActor @Sendable (Int64) -> Void
+    ) async throws -> Answer {
+        let file = try FileHandle(forReadingFrom: request.fileURL)
+        defer { try? file.close() }
+        let stream = try await connection.openStream()
+        try await send(.upload, on: stream)
+        try await stream.send(head("PUT /v1/transfer", request.headers.merging(["Content-Length": "\(request.expectedBytes)"]) { $1 }))
+        return try await withThrowingTaskGroup(of: Answer?.self) { group in
+            group.addTask { try await answer(on: stream) }
+            group.addTask {
+                var sent: Int64 = 0
+                while sent < request.expectedBytes {
+                    try Task.checkCancellation()
+                    let wanted = Int(min(Int64(chunk), request.expectedBytes - sent))
+                    guard let data = try file.read(upToCount: wanted), !data.isEmpty else { throw Failure.closedEarly }
+                    // They stop listening when they don't want it, and say why.
+                    do { try await stream.send(data) } catch { return nil }
+                    sent += Int64(data.count)
+                    await onSent(sent)
+                }
+                return nil
             }
-        } catch {
-            try? FileManager.default.removeItem(at: url)
-            throw error
+            defer { group.cancelAll() }
+            while let result = try await group.next() {
+                if let result { return result }
+            }
+            throw Failure.closedEarly
         }
+    }
+
+    /// Asks what the other side needs of a file.
+    @concurrent static func askForMissing(_ request: FileUploadRequest, over connection: Connection) async throws -> Answer {
+        let stream = try await connection.openStream()
+        try await send(.upload, on: stream)
+        try await stream.send(head(
+            "GET /v1/transfer/missing", request.headers.merging([TransferHTTPHeaders.size: "\(request.expectedBytes)"]) { $1 }))
+        return try await answer(on: stream)
+    }
+
+    private static func answer(on stream: Stream) async throws -> Answer {
+        var data = Data()
+        while data.count < 64 << 10 {
+            let more = try await stream.receive(atLeast: 1, atMost: 4 << 10).content
+            guard !more.isEmpty else { throw Failure.closedEarly }
+            data += more
+            if let answer = Answer(data) { return answer }
+        }
+        throw Failure.tooLong
     }
 }

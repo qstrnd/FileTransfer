@@ -32,7 +32,8 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
     public let peerName: String
     public var items: [Item]
     /// Where and how the device could last be reached.
-    public var endpoint: PeerEndpoint
+    /// Nil when it went over the connection.
+    public var endpoint: PeerEndpoint?
     public var pass: UploadPass?
     /// Cancelled while the device was away; it still has to be told.
     public var isCancelled = false
@@ -43,7 +44,7 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
         peerID: UUID,
         peerName: String,
         items: [Item],
-        endpoint: PeerEndpoint,
+        endpoint: PeerEndpoint?,
         pass: UploadPass? = nil,
         isCancelled: Bool = false,
         lastChange: Date

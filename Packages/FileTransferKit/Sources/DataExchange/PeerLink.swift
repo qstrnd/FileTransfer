@@ -14,12 +14,6 @@ final class PeerLink {
         case closed
     }
 
-    final class OutgoingFile {
-        let progress: Progress
-        var delivery = DeliveryProgress()
-        init(_ progress: Progress) { self.progress = progress }
-    }
-
     /// Who is on the other end. For a link we opened, what we expect until
     /// they answer; after that, what they proved.
     var peer: Peer
@@ -30,10 +24,6 @@ final class PeerLink {
     /// Set once they said who they are.
     var introduction: PeerIntroduction?
     private(set) var connection: PeerChannel.Connection?
-    /// Batches already announced to the delegate.
-    var announcedTransfers: Set<String> = []
-    /// Files on their way to the other device, by item key.
-    var outgoing: [String: OutgoingFile] = [:]
 
     /// How far working out a code with the other device has got.
     enum Comparison {

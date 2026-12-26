@@ -45,11 +45,16 @@ public final class NetworkNearbyService: NearbySessionService {
     /// no longer here, and nothing it does is reported.
     private var links: [Peer.ID: PeerLink] = [:]
     private var strangers = ConnectionLimit(total: maxStrangers, perHost: maxStrangersPerHost)
-    private let room: StorageRoom
     /// How often each key got a number for a code, while the app runs.
     private var comparisonsAnswered: [String: Int] = [:]
-    private var filesArriving = 0 { didSet { updateScreen() } }
-    private var filesLeaving = 0 { didSet { updateScreen() } }
+    private var uploadsArriving = 0 { didSet { updateScreen() } }
+    private var isUploading = false { didSet { updateScreen() } }
+    public var onUpload: (@MainActor (any UploadConnection) -> Void)?
+    private lazy var connectionUploads = ConnectionUploads(atOnce: Self.filesAtOnce) { [weak self] key in
+        self?.links.values.first { $0.phase == .connected && $0.peer.keyFingerprint == key }?.connection
+    } onChange: { [weak self] in
+        self?.isUploading = $0
+    }
     private let keepScreenOn: @MainActor (Bool) -> Void
 
     /// A device found by Bonjour. One can be listed twice for a while: its
@@ -79,7 +84,6 @@ public final class NetworkNearbyService: NearbySessionService {
         certificate: @autoclosure @escaping () -> DeviceCertificate? = .device,
         knownDevices: @escaping () -> [UUID] = { [] },
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
-        room: StorageRoom = .shared,
         usesBonjour: Bool = true,
         // Longer than the prompt on the other device, so that one runs out first.
         requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
@@ -90,7 +94,6 @@ public final class NetworkNearbyService: NearbySessionService {
         self.knownDevices = knownDevices
         self.uploadAuthorizer = uploadAuthorizer
         self.usesBonjour = usesBonjour
-        self.room = room
         self.requestTimeout = requestTimeout
     }
 
@@ -583,11 +586,7 @@ public final class NetworkNearbyService: NearbySessionService {
         case (.connected, .abandoned(let transferID)):
             delegate?.didAbandonTransfer(transferID: transferID, from: link.peer)
         case (.connected, .received(let itemKey, let bytes)):
-            if let file = link.outgoing[itemKey] {
-                file.progress.completedUnitCount = file.delivery.received(bytes, of: file.progress.totalUnitCount)
-            } else {
-                delegate?.didReportReceived(bytes, ofItem: itemKey, from: link.peer)
-            }
+            delegate?.didReportReceived(bytes, ofItem: itemKey, from: link.peer)
 
         case (.connected, .compareKeys(let commitment)):
             received(commitment: commitment, on: link)
@@ -627,100 +626,26 @@ public final class NetworkNearbyService: NearbySessionService {
             link.startWriting(on: stream)
             guard received(hello: introduction, isReconnect: isReconnect, key: key, on: link) else { return }
             try await converse(on: stream, over: connection, with: link)
-        case .file(let header):
-            guard await link.isAccepted() else { return }
-            try await receive(header, on: stream, from: link)
+        case .upload:
+            guard await link.isAccepted(), let onUpload else { return }
+            uploadsArriving += 1
+            defer { uploadsArriving -= 1 }
+            let upload = StreamUploadConnection(stream)
+            onUpload(upload)
+            await upload.waitUntilOver()
         default:
             break
         }
     }
 
-    public var isReceiving: Bool { filesArriving > 0 }
-
-    /// These files stop when the app is suspended, which a locked screen does.
-    private func updateScreen() { keepScreenOn(filesArriving + filesLeaving > 0) }
-
-    private func receive(_ header: PeerFileHeader, on stream: PeerChannel.Stream, from link: PeerLink) async throws {
-        guard let item = header.item else {
-            Self.log.warning("file refused — bad header")
-            return
-        }
-        guard let claim = room.claim(header.bytes) else {
-            Self.log.warning("file refused — not enough free space")
-            return
-        }
-        filesArriving += 1
-        defer { filesArriving -= 1 }
-        // A Live Photo's video belongs to its photo, which announces the batch.
-        if item.kind != .livePhotoVideo, link.announcedTransfers.insert(item.transferID).inserted {
-            switch item.payload {
-            case .media: delegate?.didStartReceivingMedia(transferID: item.transferID, totalCount: item.total, from: link.peer)
-            case .file: delegate?.didStartReceivingFile(transferID: item.transferID, totalCount: item.total, from: link.peer)
-            }
-        }
-        let url = FileManager.default.temporaryDirectory
-            .appendingPathComponent("peer_recv_\(UUID().uuidString).\(item.fileExtension)")
-        try await PeerChannel.store(header.bytes, from: stream, at: url, claim: claim) { link.post(.received(itemKey: item.itemKey, bytes: $0)) }
-        // Told before it's shown: the sender counts it as delivered from here.
-        try? await PeerChannel.send(.fileStored, on: stream)
-        switch item.payload {
-        case .media:
-            delegate?.didReceiveMediaItem(
-                transferID: item.transferID, index: item.index, totalCount: item.total,
-                at: url, kind: item.kind, fileName: item.fileName, from: link.peer
-            )
-        case .file:
-            delegate?.didReceiveFile(
-                transferID: item.transferID, index: item.index, totalCount: item.total,
-                at: url, name: item.fileName ?? "file", from: link.peer
-            )
-        }
-    }
+    /// These uploads stop when the app is suspended, which a locked screen does.
+    private func updateScreen() { keepScreenOn(uploadsArriving > 0 || isUploading) }
 }
 
-// MARK: - Sending files
+// MARK: - Uploads
 
-extension NetworkNearbyService: DirectBatchSending {
-    public func sendMedia(
-        _ files: [MediaFileToSend], to peer: Peer,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        sendMedia(files, to: peer, transferID: Self.newTransferID(), onItemCompleted: onItemCompleted)
-    }
-
-    public func sendFiles(
-        _ files: [FileToSend], to peer: Peer,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        sendFiles(files, to: peer, transferID: Self.newTransferID(), onItemCompleted: onItemCompleted)
-    }
-
-    public func sendMedia(
-        _ files: [MediaFileToSend], to peer: Peer, transferID: String,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        send(files.map { file in
-            let ext = file.url.pathExtension.lowercased()
-            return (file.url, IncomingTransferItemInfo(
-                transferID: transferID, index: file.logicalIndex, total: file.logicalTotal,
-                payload: .media, kind: file.kind, fileName: file.suggestedName,
-                fileExtension: ext.isEmpty ? (file.kind == .livePhotoVideo ? "mov" : "jpg") : ext
-            ))
-        }, transferID: transferID, to: peer, onItemCompleted: onItemCompleted)
-    }
-
-    public func sendFiles(
-        _ files: [FileToSend], to peer: Peer, transferID: String,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        send(files.map { file in
-            let ext = file.url.pathExtension.lowercased()
-            return (file.url, IncomingTransferItemInfo(
-                transferID: transferID, index: file.index, total: file.total,
-                payload: .file, kind: .regular, fileName: file.name, fileExtension: ext.isEmpty ? "bin" : ext
-            ))
-        }, transferID: transferID, to: peer, onItemCompleted: onItemCompleted)
-    }
+extension NetworkNearbyService: PeerTransferLink {
+    public var uploads: any FileUploadGate { connectionUploads }
 
     public func abandonTransfer(_ transferID: String, to peer: Peer) {
         post(.abandoned(transferID: transferID), to: peer)
@@ -729,75 +654,5 @@ extension NetworkNearbyService: DirectBatchSending {
     public func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer) {
         guard let link = links[peer.id], link.phase == .connected else { return }
         link.post(.received(itemKey: itemKey, bytes: bytes))
-    }
-
-    private static func newTransferID() -> String { UUID().uuidString.replacingOccurrences(of: "-", with: "") }
-
-    /// Sends a batch, a few files at a time. Every file ends in exactly one
-    /// `onItemCompleted`; if any failed, the other side is told to drop the
-    /// batch rather than wait for the rest.
-    private func send(
-        _ files: [(url: URL, item: IncomingTransferItemInfo)], transferID: String, to peer: Peer,
-        onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
-    ) -> [Progress] {
-        guard let link = links[peer.id], link.phase == .connected, let connection = link.connection else { return [] }
-        let turns = AsyncTurns(Self.filesAtOnce)
-        var remaining = files.count, anyFailed = false
-        return files.map { file in
-            let bytes = (try? FileManager.default.attributesOfItem(atPath: file.url.path)[.size] as? Int64) ?? nil
-            let progress = Progress(totalUnitCount: max(1, bytes ?? 0))
-            filesLeaving += 1
-            let task = Task { [weak self] in
-                defer { self?.filesLeaving -= 1 }
-                let result: Result<Void, TransferSendError>
-                do {
-                    guard let bytes else { throw CocoaError(.fileNoSuchFile) }
-                    try await turns.take()
-                    defer { turns.give() }
-                    let outgoing = PeerLink.OutgoingFile(progress)
-                    link.outgoing[file.item.itemKey] = outgoing
-                    defer { link.outgoing[file.item.itemKey] = nil }
-                    try await PeerChannel.send(file.url, header: PeerFileHeader(file.item, bytes: bytes), over: connection) { sent in
-                        if let shown = outgoing.delivery.sent(sent) { progress.completedUnitCount = shown }
-                    }
-                    progress.completedUnitCount = progress.totalUnitCount
-                    result = .success(())
-                } catch {
-                    Self.log.error("file not sent: \(String(describing: error), privacy: .public)")
-                    result = .failure(
-                        progress.isCancelled ? .cancelled
-                            : error is CocoaError ? .sourceFileMissing
-                            : .directFailed(String(describing: error)))
-                    anyFailed = true
-                }
-                remaining -= 1
-                if remaining == 0, anyFailed { self?.abandonTransfer(transferID, to: peer) }
-                onItemCompleted(result)
-            }
-            progress.cancellationHandler = { task.cancel() }
-            link.run(task)
-            return progress
-        }
-    }
-}
-
-/// Lets a fixed number of tasks through at a time, in order.
-@MainActor
-private final class AsyncTurns {
-    private var free: Int
-    private var waiting: [CheckedContinuation<Void, Never>] = []
-
-    init(_ count: Int) { free = count }
-
-    func take() async throws {
-        if free > 0 { free -= 1 } else { await withCheckedContinuation { waiting.append($0) } }
-        if Task.isCancelled {
-            give()
-            throw CancellationError()
-        }
-    }
-
-    func give() {
-        if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
     }
 }

@@ -29,7 +29,7 @@ struct HTTPUploadAuthorizationTests {
             listener.newConnectionHandler = { [unowned self] connection in
                 connections += 1
                 let handler = HTTPConnectionHandler(
-                    connection: connection, queue: queue, store: store, authorizer: authorizer,
+                    connection: ServerUploadConnection(connection), queue: queue, store: store, authorizer: authorizer,
                     onBodyStart: { _, _, _, _ in },
                     onNext: { [unowned self] in handlers.append($0) },
                     onFinish: { [unowned self] _, outcome in
@@ -114,7 +114,7 @@ struct HTTPUploadAuthorizationTests {
     @Test func nothingIsSentToAServerWithAnotherKey() async throws {
         let outcome = try await upload(token: auth.issueToken(for: peer, name: "🦊 Fox"), serverKey: "another key")
         guard case .transport = outcome else { Issue.record("got \(outcome)"); return }
-        #expect(TransferRetryPolicy().decision(outcome: outcome, attempt: 3) == .fallbackToDirect)
+        #expect(TransferRetryPolicy().decision(outcome: outcome, attempt: 3) == .changeRoute)
     }
 
     /// A new TLS connection for each would take longer than most photos.

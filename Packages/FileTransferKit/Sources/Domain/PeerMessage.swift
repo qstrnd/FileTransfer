@@ -35,10 +35,9 @@ public nonisolated enum PeerMessage: Codable, Equatable, Sendable {
     /// Whether the person there says the codes are the same.
     case keysMatch(Bool)
 
-    /// Starts a stream of its own, followed by the file's bytes.
-    case file(PeerFileHeader)
-    /// Answers `file` once every byte is stored.
-    case fileStored
+    /// Starts a stream of its own. What follows is an upload like the server
+    /// gets, see `UploadConnection`.
+    case upload
 
     /// Longest message accepted, so a peer can't make this device reserve memory.
     public static let maxBytes = 16 << 20
@@ -70,46 +69,5 @@ public nonisolated enum PeerMessage: Codable, Equatable, Sendable {
             $0 == "\u{200D}" || !CharacterSet.controlCharacters.contains($0)
         }))
         return String(visible.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxNameLength))
-    }
-}
-
-/// Describes a file sent over the connection itself.
-public nonisolated struct PeerFileHeader: Codable, Equatable, Sendable {
-    public let transferID: String
-    public let index: Int
-    public let total: Int
-    /// `IncomingTransferItemInfo.Payload`
-    public let payload: String
-    /// `MediaFileKind`
-    public let kind: String
-    public let name: String?
-    public let fileExtension: String
-    public let bytes: Int64
-
-    public init(_ item: IncomingTransferItemInfo, bytes: Int64) {
-        transferID = item.transferID
-        index = item.index
-        total = item.total
-        payload = item.payload.rawValue
-        kind = item.kind.rawValue
-        name = item.fileName
-        fileExtension = item.fileExtension
-        self.bytes = bytes
-    }
-
-    /// The item with everything the peer chose checked or cleaned. Nil when it
-    /// makes no sense.
-    public var item: IncomingTransferItemInfo? {
-        guard SafeFileName.isSafeIdentifier(transferID),
-              total > 0, total <= TransferHTTPHeaders.maxItemsPerTransfer, (0..<total).contains(index),
-              bytes >= 0,
-              let payload = IncomingTransferItemInfo.Payload(rawValue: payload),
-              let kind = MediaFileKind(rawValue: kind) else { return nil }
-        let safeName = name.flatMap(SafeFileName.sanitize)
-        guard payload == .media || safeName != nil else { return nil }
-        return IncomingTransferItemInfo(
-            transferID: transferID, index: index, total: total, payload: payload, kind: kind,
-            fileName: safeName, fileExtension: SafeFileName.sanitizeExtension(fileExtension)
-        )
     }
 }

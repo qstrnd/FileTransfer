@@ -10,8 +10,8 @@ import OSLog
 /// The connection to the device (`NetworkNearbyService`) finds it and carries
 /// requests, texts and pings. Photos and files are uploaded to the device's own
 /// HTTPS server when it can be reached, because the system can continue an
-/// upload while the app is in the background; otherwise they go over the
-/// connection too (see `TransportPolicy`). The rest of the app can't tell the
+/// upload while the app is in the background; otherwise the same uploads go over
+/// the connection too (see `TransportPolicy`). The rest of the app can't tell the
 /// difference.
 @MainActor
 public final class HybridNearbyService: NearbySessionService {
@@ -60,11 +60,12 @@ public final class HybridNearbyService: NearbySessionService {
         self.httpSender = httpSender ?? HTTPTransferSendCoordinator(
             uploadGate: BackgroundURLSessionUploadClient.shared,
             endpointResolver: endpointResolver,
-            directFallback: direct,
+            link: direct,
             activityGate: activityGate,
             store: unfinishedSends
         )
         direct.delegate = self
+        direct.onUpload = { [server] in server.receive($0) }
         server.delegate = self
         self.httpSender.onIdle = { [weak self] in
             self?.transferStackActivityChanged()
@@ -156,11 +157,9 @@ public final class HybridNearbyService: NearbySessionService {
         }
         stopDeferred = false
         direct.start(displayName: displayName)
-        if TransferFeatureFlags.httpDataPlane {
-            server.start()
-            endpointResolver.start()
-            httpSender.setLocalIdentity(deviceID: deviceID)
-        }
+        server.start()
+        if TransferFeatureFlags.httpDataPlane { endpointResolver.start() }
+        httpSender.setLocalIdentity(deviceID: deviceID)
         // Started again while running, for a new name: transfers go on.
         guard !isStarted else { return }
         isStarted = true
@@ -187,7 +186,7 @@ public final class HybridNearbyService: NearbySessionService {
     /// even after the process suspends.
     public func refreshDiscovery() { direct.refreshDiscovery() }
 
-    public var isReceiving: Bool { server.activeReceptionCount > 0 || direct.isReceiving }
+    public var isReceiving: Bool { server.activeReceptionCount > 0 }
 
     public func stop() {
         waitForKey?.cancel()
@@ -264,23 +263,15 @@ public final class HybridNearbyService: NearbySessionService {
     @discardableResult
     public func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
         defer { transferStackActivityChanged() }
-        switch dataTransport(for: .media, to: peer, files: files.map(\.url)) {
-        case .http(let endpoint):
-            return httpSender.sendMedia(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
-        case .direct:
-            return direct.sendMedia(files, to: peer, onItemCompleted: onItemCompleted)
-        }
+        return httpSender.sendMedia(
+            files, to: peer, endpoint: endpoint(for: .media, to: peer, files: files.map(\.url)), onItemCompleted: onItemCompleted)
     }
 
     @discardableResult
     public func sendFiles(_ files: [FileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] {
         defer { transferStackActivityChanged() }
-        switch dataTransport(for: .file, to: peer, files: files.map(\.url)) {
-        case .http(let endpoint):
-            return httpSender.sendFiles(files, to: peer, endpoint: endpoint, onItemCompleted: onItemCompleted)
-        case .direct:
-            return direct.sendFiles(files, to: peer, onItemCompleted: onItemCompleted)
-        }
+        return httpSender.sendFiles(
+            files, to: peer, endpoint: endpoint(for: .file, to: peer, files: files.map(\.url)), onItemCompleted: onItemCompleted)
     }
 
     public func resumeSends(
@@ -291,32 +282,28 @@ public final class HybridNearbyService: NearbySessionService {
     }
 
     public func setAside(transferID: String) -> Bool {
-        // What came over the connection isn't kept.
-        guard !directTransferIDs.contains(transferID), server.setAside(transferID: transferID) else { return false }
+        guard server.setAside(transferID: transferID) else { return false }
         if receiveTallies.removeValue(forKey: transferID) != nil {
             activityGate?.endActivity(key: transferID, outcome: .failure)
         }
         return true
     }
 
-    /// Batches of which something came over the connection.
-    private var directTransferIDs: Set<String> = []
-
-    private func dataTransport(for payload: TransferPayloadKind, to peer: Peer, files: [URL]) -> TransferTransport {
-        guard TransferFeatureFlags.httpDataPlane else { return .direct }
-        // HTTP needs the upload token the peer sent over the connection; without one
-        // (older peer, or it hasn't arrived yet) the receiver would refuse.
-        guard let deviceID = peer.deviceID, uploadAuthorizer.outboundPass(for: deviceID) != nil else {
-            return .direct
-        }
-        let endpoint = endpointResolver.cachedEndpoint(for: deviceID)
+    /// The peer's server, or nil to use the connection.
+    private func endpoint(for payload: TransferPayloadKind, to peer: Peer, files: [URL]) -> PeerEndpoint? {
+        guard TransferFeatureFlags.httpDataPlane, let deviceID = peer.deviceID else { return nil }
         let totalBytes = files.reduce(Int64(0)) { sum, url in
             let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int64
             return sum + (size ?? 0)
         }
-        let transport = policy.transport(payload: payload, totalBytes: totalBytes, endpoint: endpoint)
-        Self.log.info("route \(files.count) file(s), \(totalBytes) bytes → \(String(describing: transport), privacy: .public)")
-        return transport
+        let transport = policy.transport(
+            payload: payload, totalBytes: totalBytes, endpoint: endpointResolver.cachedEndpoint(for: deviceID))
+        guard case .http(let endpoint) = transport else {
+            Self.log.info("\(files.count) file(s), \(totalBytes) bytes go over the connection")
+            return nil
+        }
+        Self.log.info("\(files.count) file(s), \(totalBytes) bytes go to the server")
+        return endpoint
     }
 }
 
@@ -358,19 +345,6 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
         httpSender.peerReady(peer)
         transferStackActivityChanged()
         if !httpSender.unfinished(for: peer).isEmpty { delegate?.didFindUnfinishedSends(to: peer) }
-    }
-
-    // The connection tells these; what the server gets goes to the functions
-    // after them.
-
-    public func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {
-        directTransferIDs.insert(transferID)
-        startedMedia(transferID: transferID, totalCount: totalCount, from: peer)
-    }
-
-    public func didStartReceivingFile(transferID: String, totalCount: Int, from peer: Peer) {
-        directTransferIDs.insert(transferID)
-        startedFiles(transferID: transferID, totalCount: totalCount, from: peer)
     }
 
     private func startedMedia(transferID: String, totalCount: Int, from peer: Peer) {

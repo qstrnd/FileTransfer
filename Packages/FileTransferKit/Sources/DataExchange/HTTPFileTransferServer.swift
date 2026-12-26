@@ -20,6 +20,8 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     public weak var delegate: (any FileTransferServerDelegate)?
 
     private var listener: NWListener?
+    /// Also takes uploads over connections, so it can run without a listener.
+    private var isRunning = false
     public private(set) var activeReceptionCount = 0
     /// Nil until the server listens.
     public var port: UInt16? { listener?.port?.rawValue }
@@ -62,7 +64,8 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     // MARK: - FileTransferServerGate
 
     public func start() {
-        guard listener == nil, let certificate = certificate() else { return }
+        guard !isRunning, let certificate = certificate() else { return }
+        isRunning = true
         store.removeExpired()
         listen(on: usualPort, with: certificate)
         // Arrived in full just before the app was ended.
@@ -118,7 +121,8 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     }
 
     public func stop() {
-        guard listener != nil || !handlerRefs.isEmpty else { return }
+        guard isRunning || !handlerRefs.isEmpty else { return }
+        isRunning = false
         Self.log.info("server stopping — cancelling \(self.handlerRefs.count) connection(s)")
         listener?.cancel()
         listener = nil
@@ -193,6 +197,11 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
             return connection.cancel()
         }
         open.append(connection)
+        receive(ServerUploadConnection(connection))
+    }
+
+    public func receive(_ connection: any UploadConnection) {
+        guard isRunning else { return connection.cancel() }
         let queue = DispatchQueue(label: "com.qstrnd.FileTransfer.http-conn")
         let handler = HTTPConnectionHandler(
             connection: connection,
@@ -212,7 +221,7 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
             },
             onNext: { [weak self] next in
                 Task { @MainActor [weak self] in
-                    guard let self, listener != nil else { return next.cancel() }
+                    guard let self, isRunning else { return next.cancel() }
                     handlerRefs[ObjectIdentifier(next)] = next
                 }
             },
