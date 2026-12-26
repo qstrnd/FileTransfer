@@ -43,6 +43,8 @@ Not chosen: Wi-Fi Aware (needs its own pairing step, and doesn't cover the Mac a
 - If two devices ask each other at once, both keep the connection opened by the one with the higher ID, and nobody sees a request.
 - `HTTPFileTransferServer` serves HTTPS with the same key. The uploading side compares it with the one proved on the connection. The expected key is stored in the upload task, because the system can start the app in the background just to ask about it.
 
+- Before iOS 26.4 the system stops the app when a stream is released after its connection ended. `PeerChannel.using` and `letGo` avoid that. So after a change to the connection, also run the connection tests on an iOS 26.0 simulator, once with `-test-iterations 3`: they can't fail on the version CI uses.
+
 If background uploads turn out to fail on real devices because of that question, the way out is to encrypt the file contents with a key sent over the connection, and upload over HTTP.
 
 ## What the test program showed
