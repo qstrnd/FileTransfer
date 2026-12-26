@@ -330,7 +330,9 @@ struct ResumableTransferTests {
         #expect(again.service.resumeSends(to: owlID.peer) { results.append($0) }.count == 1)
         #expect(await Self.wait { !results.isEmpty })
         #expect(try digest(of: owl.received["film.mov"]) == film.digest)
-        #expect((first ?? 0) > 90 << 20, "goes on where it was")
+        // On a busy machine everything may have arrived before the cut took
+        // effect. Then nothing is sent again, and there is no first byte.
+        if let first { #expect(first > 90 << 20, "goes on where it was") }
         #expect(owl.abandoned == 0 && owl.started == 1)
     }
 

@@ -21350,6 +21350,71 @@
           }
         }
       }
+    },
+    "FileTransfer wasn’t allowed to paste, so there’s nothing to send.": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer durfte nicht einsetzen, daher gibt es nichts zu senden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer no tuvo permiso para pegar, así que no hay nada que enviar."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer n’a pas été autorisé à coller, il n’y a donc rien à envoyer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer non ha avuto il permesso di incollare, quindi non c’è nulla da inviare."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FileTransfer não teve permissão para colar, então não há nada para enviar."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer не разрешили вставить данные, поэтому отправлять нечего."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransferにペーストが許可されなかったため、送信するものがありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer에 붙여넣기가 허용되지 않아 보낼 항목이 없습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer 未获准粘贴，因此没有可发送的内容。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "لم يُسمح لـ FileTransfer باللصق، لذلك لا يوجد ما يمكن إرساله."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

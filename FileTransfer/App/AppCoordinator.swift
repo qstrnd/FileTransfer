@@ -122,7 +122,7 @@ final class AppCoordinator {
     private func followIntents() {
         SendIntentInbox.onArrival = { [weak self] in self?.searchViewModel?.refreshSharedItems() }
         LaunchActionInbox.handler = { [weak self] in self?.start($0) }
-        FileTransferShortcuts.updateAppShortcutParameters()
+        SystemDeviceList.update()
     }
 
     /// Leaving the app ends connections; covering a screen inside it doesn't.
@@ -133,8 +133,8 @@ final class AppCoordinator {
             MainActor.assumeIsolated {
                 self?.wasInBackground = true
                 self?.searchViewModel?.handleBackground()
-                // Siri learns the names of new devices.
-                FileTransferShortcuts.updateAppShortcutParameters()
+                // Siri and the widget learn the names of new devices.
+                SystemDeviceList.update()
             }
         }
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -289,18 +289,20 @@ final class AppCoordinator {
     /// items. Before onboarding is done there's no Search screen yet; it
     /// picks the items up when it starts.
     func handleOpenURL(_ url: URL) {
-        if let action = LaunchAction(url: url) { return start(action) }
+        if let request = LaunchRequest(url: url, key: WidgetDeviceStore()?.linkKey) { return start(request.action, deviceID: request.deviceID) }
         guard ShareHandoffLink.isShareLink(url) else { return }
         searchViewModel?.refreshSharedItems()
     }
 
     /// From a widget, a control or a shortcut.
-    private func start(_ action: LaunchAction) {
+    private func start(_ action: LaunchAction, deviceID: UUID? = nil) {
+        // One forgotten since is chosen in the app again.
+        let device = deviceID.flatMap { id in DeviceQuery.known().first { $0.id == id } }
         Task {
             do {
                 switch action {
-                case .clipboard: try await SendIntentInbox.leaveClipboard()
-                case .latestPhoto: try await SendIntentInbox.leaveLatestPhoto()
+                case .clipboard: try await SendIntentInbox.leaveClipboard(for: device)
+                case .latestPhoto: try await SendIntentInbox.leaveLatestPhoto(for: device)
                 case .browser:
                     await AppActivity.untilActive()
                     searchViewModel?.browserAccess?.openSheet()

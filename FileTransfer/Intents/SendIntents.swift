@@ -109,11 +109,12 @@ struct OpenBrowserAccessIntent: AppIntent {
 }
 
 enum SendIntentError: Error, CustomLocalizedStringResourceConvertible {
-    case emptyClipboard, noPhotos, photosNotAllowed
+    case emptyClipboard, pasteNotAllowed, noPhotos, photosNotAllowed
 
     var localizedStringResource: LocalizedStringResource {
         switch self {
         case .emptyClipboard: "There’s nothing on the clipboard to send."
+        case .pasteNotAllowed: "FileTransfer wasn’t allowed to paste, so there’s nothing to send."
         case .noPhotos: "There’s no photo to send."
         case .photosNotAllowed: "FileTransfer isn’t allowed to see your photos. You can change this in Settings."
         }
@@ -132,7 +133,8 @@ enum SendIntentInbox {
         do {
             try await leave(providers, for: device)
         } catch ShareHandoffError.empty {
-            throw SendIntentError.emptyClipboard
+            // Counting the items needs no permission; reading them does.
+            throw UIPasteboard.general.numberOfItems == 0 ? SendIntentError.emptyClipboard : .pasteNotAllowed
         }
     }
 
