@@ -54,6 +54,53 @@ nonisolated enum PeerChannel {
         return fingerprint
     }
 
+    // MARK: - Streams
+
+    /// Uses `stream` for as long as `work` takes. Every stream goes through
+    /// here.
+    ///
+    /// Before iOS 26.4 the system stops the app when a stream is released
+    /// after its connection ended, so there such a stream is never released. While
+    /// the connection lives, letting go of a stream is what closes it.
+    static func using<Result: Sendable>(
+        _ stream: Stream, over connection: Connection, isolation: isolated (any Actor)? = #isolation,
+        _ work: () async throws -> Result
+    ) async throws -> Result {
+        if #available(iOS 26.4, *) { return try await work() }
+        do {
+            let result = try await work()
+            if Task.isCancelled || !isReady(connection) { keep(stream, unlessStillReady: connection) }
+            return result
+        } catch {
+            keep(stream, unlessStillReady: connection)
+            throw error
+        }
+    }
+
+    /// A stream often hears of the end before its connection does, so which of
+    /// the two ended is only clear a moment later.
+    private static func keep(_ stream: Stream, unlessStillReady connection: Connection) {
+        nonisolated(unsafe) let kept = Unmanaged.passRetained(stream)
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            if isReady(connection) { kept.release() }
+        }
+    }
+
+    /// Before iOS 26.4 the system also stops the app when it is itself the last
+    /// to hold a connection it's cleaning up. So this device lets go last.
+    static func letGo(of connection: Connection) {
+        if #available(iOS 26.4, *) { return }
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            withExtendedLifetime(connection) {}
+        }
+    }
+
+    private static func isReady(_ connection: Connection) -> Bool {
+        if case .ready = connection.state { true } else { false }
+    }
+
     // MARK: - Messages
 
     static func send(_ message: PeerMessage, on stream: Stream) async throws {
@@ -110,6 +157,15 @@ nonisolated enum PeerChannel {
         let file = try FileHandle(forReadingFrom: request.fileURL)
         defer { try? file.close() }
         let stream = try await connection.openStream()
+        return try await using(stream, over: connection) {
+            try await upload(request, from: file, on: stream, onSent: onSent)
+        }
+    }
+
+    private static func upload(
+        _ request: FileUploadRequest, from file: FileHandle, on stream: Stream,
+        onSent: @escaping @MainActor @Sendable (Int64) -> Void
+    ) async throws -> Answer {
         try await send(.upload, on: stream)
         try await stream.send(head("PUT /v1/transfer", request.headers.merging(["Content-Length": "\(request.expectedBytes)"]) { $1 }))
         return try await withThrowingTaskGroup(of: Answer?.self) { group in
@@ -138,10 +194,12 @@ nonisolated enum PeerChannel {
     /// Asks what the other side needs of a file.
     @concurrent static func askForMissing(_ request: FileUploadRequest, over connection: Connection) async throws -> Answer {
         let stream = try await connection.openStream()
-        try await send(.upload, on: stream)
-        try await stream.send(head(
-            "GET /v1/transfer/missing", request.headers.merging([TransferHTTPHeaders.size: "\(request.expectedBytes)"]) { $1 }))
-        return try await answer(on: stream)
+        return try await using(stream, over: connection) {
+            try await send(.upload, on: stream)
+            try await stream.send(head(
+                "GET /v1/transfer/missing", request.headers.merging([TransferHTTPHeaders.size: "\(request.expectedBytes)"]) { $1 }))
+            return try await answer(on: stream)
+        }
     }
 
     private static func answer(on stream: Stream) async throws -> Answer {

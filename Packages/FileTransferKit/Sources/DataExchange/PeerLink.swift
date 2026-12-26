@@ -107,6 +107,7 @@ final class PeerLink {
         tasks.forEach { $0.cancel() }
         tasks = []
         // Letting go of it is what closes it.
+        if let connection { PeerChannel.letGo(of: connection) }
         connection = nil
         shutWaiters.forEach { $0.resume() }
         shutWaiters = []

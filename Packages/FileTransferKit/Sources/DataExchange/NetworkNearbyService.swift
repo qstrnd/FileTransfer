@@ -286,10 +286,12 @@ public final class NetworkNearbyService: NearbySessionService {
             guard let self else { return }
             do {
                 let control = try await connection.openStream()
-                try await PeerChannel.send(.hello(PeerIntroduction(name: displayName), isReconnect: isReconnect), on: control)
-                link.startWriting(on: control)
-                link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
-                try await converse(on: control, over: connection, with: link)
+                try await PeerChannel.using(control, over: connection) {
+                    try await PeerChannel.send(.hello(PeerIntroduction(name: self.displayName), isReconnect: isReconnect), on: control)
+                    link.startWriting(on: control)
+                    link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
+                    try await self.converse(on: control, over: connection, with: link)
+                }
             } catch {
                 Self.log.info("link ended: \(String(describing: error), privacy: .public)")
             }
@@ -610,7 +612,11 @@ public final class NetworkNearbyService: NearbySessionService {
         try? await connection.inboundStreams { [weak self] stream in
             // An error thrown from here would end the whole connection, and a
             // cancelled file is no reason for that.
-            do { try await self?.handle(stream, over: connection, on: link) } catch {
+            do {
+                try await PeerChannel.using(stream, over: connection) {
+                    try await self?.handle(stream, over: connection, on: link)
+                }
+            } catch {
                 Self.log.info("stream ended: \(String(describing: error), privacy: .public)")
             }
         }

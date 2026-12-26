@@ -37,9 +37,10 @@ nonisolated final class ServerUploadConnection: UploadConnection {
 
 /// A stream of the connection between the two devices.
 nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sendable {
-    private let stream: PeerChannel.Stream
     private let lock = NSLock()
     // Guarded by `lock`.
+    /// Let go of once over, however long this object stays around.
+    private var stream: PeerChannel.Stream?
     private var queue = DispatchQueue.main
     private var ended: (@Sendable (String?) -> Void)?
     private var tasks: [Int: Task<Void, Never>] = [:]
@@ -54,7 +55,7 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     func onEnd(_ handler: @escaping @Sendable (String?) -> Void) { lock.withLock { ended = handler } }
 
     func receive(atMost count: Int, _ handler: @escaping @Sendable (Data?, Bool, String?) -> Void) {
-        run { [stream] in
+        run { stream in
             do {
                 let data = try await stream.receive(atLeast: 1, atMost: count).content
                 return { handler(data, data.isEmpty, nil) }
@@ -65,19 +66,19 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     }
 
     func send(_ data: Data, isLast: Bool, _ done: @escaping @Sendable () -> Void) {
-        run { [stream] in
+        run { stream in
             try? await stream.send(data)
             return done
         }
     }
 
-    private func run(_ work: @escaping @Sendable () async -> @Sendable () -> Void) {
+    private func run(_ work: @escaping @Sendable (PeerChannel.Stream) async -> @Sendable () -> Void) {
         lock.withLock {
-            guard !isOver else { return }
+            guard !isOver, let stream else { return }
             let queue = queue, id = started
             started += 1
             tasks[id] = Task { [weak self] in
-                let report = await work()
+                let report = await work(stream)
                 self?.isDone(id)
                 queue.async(execute: report)
             }
@@ -91,6 +92,7 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
             defer { isOver = true; self.waiter = nil }
             tasks.values.forEach { $0.cancel() }
             tasks = [:]
+            stream = nil
             return (isOver ? nil : self.ended.map { handler in (handler, queue) }, self.waiter)
         }
         if let (handler, queue) = ended { queue.async { handler(nil) } }
