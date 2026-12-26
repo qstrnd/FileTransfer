@@ -2,8 +2,7 @@ import Foundation
 
 /// What a widget or a Control Center button starts in the app.
 ///
-/// It never names a device: any web page can open such a link too, so the user
-/// always chooses in the app who gets it.
+/// `LaunchRequest` adds the device a widget sends to.
 public nonisolated enum LaunchAction: String, CaseIterable, Sendable {
     case clipboard, latestPhoto, browser
 

@@ -34,7 +34,7 @@ struct DeviceQuery: EntityStringQuery {
 
     /// The one something was last sent to first.
     @MainActor
-    private static func known() -> [DeviceEntity] {
+    static func known() -> [DeviceEntity] {
         UserDefaultsConnectionHistoryStore().allRecords()
             .filter { $0.keyFingerprint != nil }
             .sorted { ($0.lastSent ?? $0.lastConnected) > ($1.lastSent ?? $1.lastConnected) }
