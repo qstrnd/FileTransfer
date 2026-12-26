@@ -18,7 +18,7 @@ public final class NetworkNearbyService: NearbySessionService {
     static let bonjourType = "_ft-nearby._udp"
     private static let deviceIDKey = "id", nameKey = "name"
     /// Requests from devices nobody accepted yet, at one time.
-    private static let maxStrangers = 16
+    static let maxStrangers = 16, maxStrangersPerHost = 4
     /// Files of one batch on their way at one time.
     private static let filesAtOnce = 3
 
@@ -41,7 +41,8 @@ public final class NetworkNearbyService: NearbySessionService {
     /// Links that count, one per device. A link that was replaced or closed is
     /// no longer here, and nothing it does is reported.
     private var links: [Peer.ID: PeerLink] = [:]
-    private var strangers = 0
+    private var strangers = ConnectionLimit(total: maxStrangers, perHost: maxStrangersPerHost)
+    private let room: StorageRoom
     /// How often each key got a number for a code, while the app runs.
     private var comparisonsAnswered: [String: Int] = [:]
     private var filesArriving = 0 { didSet { updateScreen() } }
@@ -62,6 +63,7 @@ public final class NetworkNearbyService: NearbySessionService {
     public init(
         certificate: DeviceCertificate = .device,
         uploadAuthorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared,
+        room: StorageRoom = .shared,
         usesBonjour: Bool = true,
         // Longer than the prompt on the other device, so that one runs out first.
         requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
@@ -71,6 +73,7 @@ public final class NetworkNearbyService: NearbySessionService {
         self.certificate = certificate
         self.uploadAuthorizer = uploadAuthorizer
         self.usesBonjour = usesBonjour
+        self.room = room
         self.requestTimeout = requestTimeout
     }
 
@@ -158,7 +161,7 @@ public final class NetworkNearbyService: NearbySessionService {
     private func browse() async throws {
         let browser = NetworkBrowser(
             for: .bonjour(Self.bonjourType, includeTxtRecord: true),
-            using: NWParameters().peerToPeerIncluded(true)
+            using: NWParameters().peerToPeerIncluded(true).prohibitedInterfaceTypes([.cellular])
         )
         try await browser.run { [weak self] endpoints in
             self?.devicesFound(endpoints.compactMap { endpoint in
@@ -270,21 +273,21 @@ public final class NetworkNearbyService: NearbySessionService {
     // MARK: - Being asked
 
     private func serve(_ connection: PeerChannel.Connection) async {
-        guard strangers < Self.maxStrangers else {
+        let endpoint = connection.remoteEndpoint
+        guard strangers.add(endpoint) else {
             Self.log.warning("too many requests — refusing one")
             return
         }
-        strangers += 1
         let link = PeerLink(peer: Peer(displayName: ""), phase: .asking, connection: connection)
         link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
         link.run(Task { [weak self] in
             // Someone who connects has to say who they are.
-            try? await Task.sleep(for: .seconds(10))
+            try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled, link.peer.deviceID == nil else { return }
             self?.ended(link)
         })
         _ = await link.isAccepted()
-        strangers -= 1
+        strangers.remove(endpoint)
         // The connection lives as long as this call.
         await link.waitUntilShut()
     }
@@ -589,6 +592,10 @@ public final class NetworkNearbyService: NearbySessionService {
             Self.log.warning("file refused — bad header")
             return
         }
+        guard let claim = room.claim(header.bytes) else {
+            Self.log.warning("file refused — not enough free space")
+            return
+        }
         filesArriving += 1
         defer { filesArriving -= 1 }
         // A Live Photo's video belongs to its photo, which announces the batch.
@@ -600,7 +607,7 @@ public final class NetworkNearbyService: NearbySessionService {
         }
         let url = FileManager.default.temporaryDirectory
             .appendingPathComponent("peer_recv_\(UUID().uuidString).\(item.fileExtension)")
-        try await PeerChannel.store(header.bytes, from: stream, at: url) { link.post(.received(itemKey: item.itemKey, bytes: $0)) }
+        try await PeerChannel.store(header.bytes, from: stream, at: url, claim: claim) { link.post(.received(itemKey: item.itemKey, bytes: $0)) }
         // Told before it's shown: the sender counts it as delivered from here.
         try? await PeerChannel.send(.fileStored, on: stream)
         switch item.payload {

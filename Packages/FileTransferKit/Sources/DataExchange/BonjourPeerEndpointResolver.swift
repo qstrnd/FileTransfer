@@ -24,6 +24,12 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
     private var probes: [UUID: NWConnection] = [:]
     private var resolutionWaiters: [UUID: [CheckedContinuation<PeerEndpoint?, Never>]] = [:]
 
+    private static var parameters: NWParameters {
+        let parameters = NWParameters.tcp
+        parameters.prohibitedInterfaceTypes = [.cellular]
+        return parameters
+    }
+
     public init() {}
 
     // MARK: - PeerEndpointResolving
@@ -32,7 +38,7 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
         guard browser == nil else { return }
         let browser = NWBrowser(
             for: .bonjour(type: HTTPFileTransferServer.bonjourServiceType, domain: nil),
-            using: .tcp
+            using: Self.parameters
         )
         browser.stateUpdateHandler = { state in
             if case .failed(let error) = state {
@@ -108,7 +114,7 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
     private func resolve(deviceID: UUID, service: NWEndpoint) {
         guard probes[deviceID] == nil else { return } // already resolving
 
-        let probe = NWConnection(to: service, using: .tcp)
+        let probe = NWConnection(to: service, using: Self.parameters)
         probes[deviceID] = probe
         probe.stateUpdateHandler = { [weak self, weak probe] state in
             switch state {

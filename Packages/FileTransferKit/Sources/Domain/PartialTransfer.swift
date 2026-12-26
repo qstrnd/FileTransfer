@@ -71,5 +71,18 @@ public nonisolated struct PartialTransfer: Codable, Sendable {
             && shown.allSatisfy { $0.kind != .livePhotoStill || videos.contains($0.index) }
     }
 
+    /// Whether `info` can be one of this batch's items. The first one settles
+    /// how many there are, and once they're all here the batch is closed: its
+    /// upload token still works then, but only to hear what has arrived.
+    public func takes(_ info: IncomingTransferItemInfo) -> Bool {
+        guard !isFinished else { return false }
+        return items.values.allSatisfy { known in
+            guard known.info.total == info.total, known.info.payload == info.payload else { return false }
+            guard known.info.index == info.index, known.info.kind != info.kind else { return true }
+            // Only a Live Photo is two files.
+            return Set([known.info.kind, info.kind]) == [.livePhotoStill, .livePhotoVideo]
+        }
+    }
+
     public func isExpired(now: Date) -> Bool { now.timeIntervalSince(lastChange) > Self.keptFor }
 }

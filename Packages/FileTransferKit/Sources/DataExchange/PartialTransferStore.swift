@@ -23,6 +23,8 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
         case alreadyComplete
         /// The sender can go on where it broke off, and should.
         case hasPart
+        /// It doesn't belong to the batch it names.
+        case refused
     }
 
     /// An item that arrived in full, as a file of its own to hand over.
@@ -75,6 +77,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
             var transfer = transfers[key]
                 ?? PartialTransfer(id: info.transferID, senderID: sender.deviceID, senderName: sender.displayName, lastChange: .now)
             if let known = transfer.items[info.itemKey], known.isComplete { return .alreadyComplete }
+            guard transfer.takes(info) else { return .refused }
             try FileManager.default.createDirectory(at: place(key), withIntermediateDirectories: true)
             let url = file(info, key)
 

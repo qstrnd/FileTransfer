@@ -54,6 +54,8 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
         let parameters = NWParameters(tls: tls)
         parameters.allowLocalEndpointReuse = true
+        // Never reachable from the internet side of the phone.
+        parameters.prohibitedInterfaceTypes = [.cellular]
         return parameters
     }
 
@@ -166,11 +168,35 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         return store.setAside(transferID)
     }
 
-    public func requireNewToken(from senderID: UUID) { store.forgetTokens(of: senderID) }
+    public func requireNewToken(from senderID: UUID) {
+        store.forgetTokens(of: senderID)
+        for handler in handlerRefs.values { handler.cancel(from: senderID) }
+    }
 
     // MARK: - Connections
 
+    /// A sender uses up to 12, and a few more for questions.
+    private var limit = ConnectionLimit(total: 128, perHost: 32)
+    /// Those that count. Longer than their handlers: a refused one lingers.
+    private var open: [NWConnection] = []
+
+    private func forgetClosed() {
+        open.removeAll { connection in
+            switch connection.state {
+            case .cancelled, .failed: limit.remove(connection.endpoint)
+            default: return false
+            }
+            return true
+        }
+    }
+
     private func accept(_ connection: NWConnection) {
+        forgetClosed()
+        guard listener != nil, limit.add(connection.endpoint) else {
+            Self.log.warning("too many connections — refusing one")
+            return connection.cancel()
+        }
+        open.append(connection)
         let queue = DispatchQueue(label: "com.qstrnd.FileTransfer.http-conn")
         let handler = HTTPConnectionHandler(
             connection: connection,

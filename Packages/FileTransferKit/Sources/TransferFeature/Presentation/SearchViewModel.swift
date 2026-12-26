@@ -35,7 +35,11 @@ public final class SearchViewModel {
     }
     @ObservationIgnored private var storedPeerStates: [Peer: PeerConnectionState] = [:]
     private var peerStatesRevision = 0
-    var pendingInvitationFrom: Peer? = nil
+    /// The device asking to connect. Others wait (see `ConnectionRequestQueue`).
+    var pendingInvitationFrom: Peer? = nil {
+        didSet { if pendingInvitationFrom == nil, oldValue != nil { showNextRequest() } }
+    }
+    @ObservationIgnored private var requests = ConnectionRequestQueue()
     /// Set briefly when an incoming invitation expires before the user responds.
     var expiredInvitationFrom: Peer? = nil
     /// Set when a text message arrives; cleared when the user dismisses the alert.
@@ -194,8 +198,8 @@ public final class SearchViewModel {
     private var reconnectingPeers: Set<Peer.ID> = []
     /// The current connection attempt per peer, so an older one's timer is ignored.
     private var connectAttempts: [Peer.ID: UUID] = [:]
-    /// The request `pendingInvitationFrom` shows, so an older one's timer is ignored.
-    private var pendingInvitationID: UUID?
+    /// The latest request of each device, so an older one's timer is ignored.
+    private var requestIDs: [Peer.ID: UUID] = [:]
     /// Subset of reconnectingPeers: those initiated within 10 s of launch or foreground-return.
     /// Used to show "Connections are restored" on the relaunched side instead of "NAME is connected".
     private var recentlyLaunchedPeers: Set<Peer.ID> = []
@@ -392,6 +396,7 @@ public final class SearchViewModel {
     private func performBackgroundStop() {
         // Clear state first so the .notConnected callbacks that service.stop()
         // triggers find an already-clean peerStates and don't show spurious toasts.
+        requests.removeAll()
         withAnimation {
             peerStates = [:]
             discoveredPeers = []
@@ -476,6 +481,7 @@ public final class SearchViewModel {
         // Clear state BEFORE stopping so that any async delegate callbacks
         // triggered by session.disconnect() land on an already-clean map
         // and cannot re-set peers to .connected.
+        requests.removeAll()
         withAnimation {
             peerStates = [:]
             discoveredPeers = []
@@ -1068,12 +1074,16 @@ public final class SearchViewModel {
         // so the state machine doesn't apply here — set .connected directly.
         withAnimation { peerStates[peer] = .connected }
         service.acceptInvitation(from: peer)
+        requests.accepted(peer)
         pendingInvitationFrom = nil
     }
 
     public func declineInvitation() {
         log.info("declineInvitation — from=\(self.pendingInvitationFrom?.displayName ?? "nil", privacy: .public)")
-        if let peer = pendingInvitationFrom { service.declineInvitation(from: peer) }
+        if let peer = pendingInvitationFrom {
+            service.declineInvitation(from: peer)
+            requests.turnedDown(peer)
+        }
         haptics.light()
         pendingInvitationFrom = nil
     }
@@ -1126,7 +1136,7 @@ extension SearchViewModel: PeerSessionEvents {
               ConnectionPolicy.connectsByItself(to: peer, choice: settings.autoConnect, history: connectionHistory),
               (peerStates[peer] ?? .idle) == .idle,
               // The user is being asked about it, and nothing else may answer.
-              pendingInvitationFrom != peer,
+              !isAsking(peer),
               !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
         // A device that was just opened always asks: the other one may not have
         // noticed yet that it was gone. Otherwise one of the two does. If both
@@ -1140,7 +1150,7 @@ extension SearchViewModel: PeerSessionEvents {
             try? await Task.sleep(for: .milliseconds(500))
             // Either side may have disconnected on purpose meanwhile, or it
             // asked in a way that needs the user's answer.
-            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle, pendingInvitationFrom != peer,
+            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle, !isAsking(peer),
                   !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
             log.info("peerDiscovered — auto-reconnecting to \(peer.displayName, privacy: .public)")
             initiateConnect(to: peer, isReconnect: true)
@@ -1202,6 +1212,7 @@ extension SearchViewModel: PeerSessionEvents {
         lastPongReceived[peer.id] = .now
         goodbyes.remove(peer.id)
         // Both asked, and tapping the device answered its request.
+        requests.remove(peer)
         if pendingInvitationFrom == peer { pendingInvitationFrom = nil }
 
         if preState == .connected {
@@ -1334,18 +1345,42 @@ extension SearchViewModel: PeerSessionEvents {
         askToAccept(peer)
     }
 
-    /// Shows the accept/decline prompt.
+    /// The user is being asked about it, or will be.
+    private func isAsking(_ peer: Peer) -> Bool { pendingInvitationFrom == peer || requests.waiting.contains(peer) }
+
+    private func showNextRequest() {
+        Task {
+            try? await Task.sleep(for: ConnectionRequestQueue.pause)
+            guard pendingInvitationFrom == nil, let peer = requests.next() else { return }
+            pendingInvitationFrom = peer
+            haptics.warning()
+        }
+    }
+
+    /// Shows the accept/decline prompt, once it's this device's turn.
     private func askToAccept(_ peer: Peer) {
+        switch requests.add(peer, shown: pendingInvitationFrom) {
+        case .show:
+            pendingInvitationFrom = peer
+            haptics.warning()
+        case .wait:
+            log.info("askToAccept — another request is on screen")
+        case .refuse:
+            log.warning("askToAccept — too many requests; declining")
+            service.declineInvitation(from: peer)
+            return
+        }
         let requestID = UUID()
-        pendingInvitationID = requestID
-        pendingInvitationFrom = peer
-        haptics.warning()
+        requestIDs[peer.id] = requestID
 
         // Auto-dismiss the alert once the request times out so the alert
         // does not linger forever. Show a brief banner so the user knows why it disappeared.
         Task {
             try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout))
-            guard pendingInvitationFrom == peer, pendingInvitationID == requestID else { return }
+            guard requestIDs[peer.id] == requestID, isAsking(peer) else { return }
+            requests.remove(peer)
+            guard pendingInvitationFrom == peer else { return service.declineInvitation(from: peer) }
+            requests.turnedDown(peer)
             log.info("didReceiveInvitation — timeout; auto-dismissing alert for \(peer.displayName, privacy: .public)")
             withAnimation {
                 pendingInvitationFrom = nil
@@ -1388,7 +1423,7 @@ extension SearchViewModel: PeerSessionEvents {
 
     public func invitationCancelled(by peer: Peer) {
         log.info("invitationCancelled — by \(peer.displayName, privacy: .public)")
-        // Another device's request may have taken the prompt over since.
+        requests.remove(peer)
         guard pendingInvitationFrom == peer else { return }
         pendingInvitationFrom = nil
         toastCenter.show(id: "cancelledRequest", duration: 4) {
@@ -1489,6 +1524,8 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     public func contactReceived(data: Data, from peer: Peer) {
+        // Nobody sends contacts while it's off, except to try something.
+        guard TransferFeatureFlags.contactSharing else { return }
         guard let rawContacts = try? CNContactVCardSerialization.contacts(with: data) else { return }
 
         let contactItems = rawContacts.map { contact in

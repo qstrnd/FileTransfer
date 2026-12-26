@@ -39,6 +39,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private static let maxHeadBytes = 16 * 1024
     private static let chunkSize = 256 * 1024
     private static let idleTimeout: TimeInterval = 30
+    /// For all of a request's head, so nobody can hold a connection by sending
+    /// a byte now and then before saying who they are.
+    private static let headTimeout: TimeInterval = 10
     /// How long a sender whose upload was refused may take to stop.
     private static let lingerTimeout: TimeInterval = 5
 
@@ -46,6 +49,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private let queue: DispatchQueue
     private let store: PartialTransferStore
     private let authorizer: any UploadAuthorizing
+    private let room: StorageRoom
+    /// While the body arrives.
+    private var claim: StorageRoom.Claim?
     private let onFinish: @Sendable (HTTPConnectionHandler, Outcome) -> Void
     /// The handler of the connection's next request, already at work.
     private let onNext: @Sendable (HTTPConnectionHandler) -> Void
@@ -90,12 +96,14 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         queue: DispatchQueue,
         store: PartialTransferStore,
         authorizer: any UploadAuthorizing,
+        room: StorageRoom = .shared,
         onBodyStart: @escaping @Sendable (HTTPConnectionHandler, IncomingTransferItemInfo, TransferHTTPHeaders.Sender, _ earlier: [PartialTransferStore.Finished]?) -> Void,
         onProgress: @escaping @Sendable (IncomingTransferItemInfo, TransferHTTPHeaders.Sender, Int64, Int64) -> Void = { _, _, _, _ in },
         onNext: @escaping @Sendable (HTTPConnectionHandler) -> Void = { _ in },
         onFinish: @escaping @Sendable (HTTPConnectionHandler, Outcome) -> Void
     ) {
         self.onNext = onNext
+        self.room = room
         self.connection = connection
         self.queue = queue
         self.store = store
@@ -107,7 +115,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
 
     func start() {
         watch()
-        resetIdleTimer()
+        resetIdleTimer(Self.headTimeout)
         connection.start(queue: queue)
         receiveHead()
     }
@@ -149,7 +157,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
     private func receiveHead() {
         connection.receive(minimumIncompleteLength: 1, maximumLength: Self.chunkSize) { [weak self] data, _, isComplete, error in
             guard let self, !finished else { return }
-            resetIdleTimer()
+            if headBuffer.isEmpty { resetIdleTimer(Self.headTimeout) }
             if !isFirst, headBuffer.isEmpty, data?.isEmpty ?? true, error != nil || isComplete {
                 // The sender has nothing more.
                 finish(.answered, response: nil)
@@ -230,7 +238,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         isReusable = !wantsClose
         fileSize = part?.size ?? length
         offset = part?.range.lowerBound ?? 0
-        guard Self.hasRoom(for: fileSize - store.receivedCount(of: itemKey, from: decoded.sender.deviceID)) else {
+        claim = room.claim(length, whole: fileSize - store.receivedCount(of: itemKey, from: decoded.sender.deviceID))
+        guard claim != nil else {
             finish(.failed("not enough free space for \(fileSize) bytes"), response: .payloadTooLarge)
             return
         }
@@ -248,6 +257,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             case .hasPart:
                 Self.log.info("has a part of \(itemKey, privacy: .public) — responding 416")
                 finish(.answered, response: .hasPart)
+                return
+            case .refused:
+                finish(.failed("doesn't belong to its batch"), response: .forbidden)
                 return
             case .write(let url, let known):
                 let handle = try FileHandle(forWritingTo: url)
@@ -268,6 +280,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         hasher = SHA256()
         wholeDigest = decoded.sha256Hex
         bodyStarted = true
+        resetIdleTimer()
         // Announce the transfer as soon as its first item starts arriving.
         onBodyStart(self, decoded.item, decoded.sender, earlier)
 
@@ -307,6 +320,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
                 finish(.failed("file write failed: \(error)"), response: .serverError)
                 return
             }
+            claim?.wrote(Int64(usable.count))
             hasher.update(data: usable)
             let start = offset + receivedBytes
             receivedBytes += Int64(usable.count)
@@ -406,6 +420,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         idleTimer = nil
         try? fileHandle?.close()
         fileHandle = nil
+        claim = nil
         keepPart()
         // First, so that the app has the file by the time the sender says so.
         report(outcome)
@@ -418,7 +433,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
             if isReusable, item == nil ? isQuestion : !isEarly {
                 connection.send(content: response.data(closes: false), completion: .contentProcessed { _ in })
                 let next = HTTPConnectionHandler(
-                    connection: connection, queue: queue, store: store, authorizer: authorizer,
+                    connection: connection, queue: queue, store: store, authorizer: authorizer, room: room,
                     onBodyStart: onBodyStart, onProgress: onProgress, onNext: onNext, onFinish: onFinish)
                 next.goOn()
                 onNext(next)
@@ -440,16 +455,6 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         }
     }
 
-    /// Keeps a safety margin so a peer can't fill the disk.
-    private static let freeSpaceReserve: Int64 = 500 * 1024 * 1024
-
-    private static func hasRoom(for length: Int64) -> Bool {
-        let values = try? FileManager.default.temporaryDirectory
-            .resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-        guard let available = values?.volumeAvailableCapacityForImportantUsage else { return true }
-        return length <= available - freeSpaceReserve
-    }
-
     private func linger() {
         queue.asyncAfter(deadline: .now() + Self.lingerTimeout) { [connection] in connection.cancel() }
         discard()
@@ -466,10 +471,17 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         store.pause(item.itemKey, from: sender.deviceID)
     }
 
-    private func resetIdleTimer() {
+    /// Ends an upload under way, if it's from this device.
+    func cancel(from senderID: UUID) {
+        queue.async { [self] in
+            if sender?.deviceID == senderID { finish(.failed("its sender may not upload any more"), response: nil) }
+        }
+    }
+
+    private func resetIdleTimer(_ timeout: TimeInterval = idleTimeout) {
         idleTimer?.cancel()
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        timer.schedule(deadline: .now() + Self.idleTimeout)
+        timer.schedule(deadline: .now() + timeout)
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             finish(!isFirst && !bodyStarted ? .answered : .failed("idle timeout"), response: nil)

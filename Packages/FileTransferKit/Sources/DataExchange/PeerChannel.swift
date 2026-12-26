@@ -38,6 +38,8 @@ nonisolated enum PeerChannel {
                 .tls.certificateValidator { _, _ in true }
         }
         .peerToPeerIncluded(true)
+        // Never reachable from the internet side of the phone.
+        .prohibitedInterfaceTypes([.cellular])
     }
 
     /// The key the other side proved. Only valid once something was received.
@@ -103,7 +105,7 @@ nonisolated enum PeerChannel {
     /// Stores the bytes that follow a file header at `url`. Leaves nothing
     /// behind when they don't all arrive.
     @concurrent static func store(
-        _ bytes: Int64, from stream: Stream, at url: URL, onReceived: @MainActor (Int64) -> Void
+        _ bytes: Int64, from stream: Stream, at url: URL, claim: StorageRoom.Claim, onReceived: @MainActor (Int64) -> Void
     ) async throws {
         do {
             guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
@@ -117,6 +119,7 @@ nonisolated enum PeerChannel {
                 let data = try await stream.receive(atLeast: 1, atMost: most).content
                 guard !data.isEmpty else { throw Failure.closedEarly }
                 try file.write(contentsOf: data)
+                claim.wrote(Int64(data.count))
                 received += Int64(data.count)
                 if pace.isDue() { await onReceived(received) }
             }

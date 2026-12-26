@@ -991,16 +991,50 @@ struct SearchViewModelTests {
         #expect(vm.pendingInvitationFrom == p)
     }
 
-    @Test func invitationCancelled_byAnotherDevice_keepsTheAlert() {
-        let (vm, _, toasts) = makeVMWithToast()
+    /// A tap meant for the first device must not let the second one in.
+    @Test func aSecondRequest_waitsForItsTurn() async {
+        let (vm, service, toasts) = makeVMWithToast()
         let first = peer("🦊 Fox"), second = peer("🐬 Dolphin")
         vm.invitationReceived(from: first)
         vm.invitationReceived(from: second)
+        #expect(vm.pendingInvitationFrom == first)
 
-        vm.invitationCancelled(by: first)
-
-        #expect(vm.pendingInvitationFrom == second)
+        vm.acceptInvitation()
+        #expect(vm.peerStates[first] == .connected && vm.peerStates[second] == nil)
+        #expect(vm.pendingInvitationFrom == nil, "a second tap hits nothing")
+        #expect(await waitUntil { vm.pendingInvitationFrom == second })
+        #expect(service.acceptCallCount == 1)
         #expect(toasts.shownIDs.isEmpty)
+    }
+
+    @Test func aWaitingRequestThatIsWithdrawn_isNeverShown() async {
+        let (vm, _, toasts) = makeVMWithToast()
+        let first = peer("🦊 Fox"), second = peer("🐬 Dolphin"), third = peer("🦉 Owl")
+        vm.invitationReceived(from: first)
+        vm.invitationReceived(from: second)
+        vm.invitationReceived(from: third)
+        vm.invitationCancelled(by: second)
+        #expect(vm.pendingInvitationFrom == first)
+        #expect(toasts.shownIDs.isEmpty)
+
+        vm.declineInvitation()
+        #expect(await waitUntil { vm.pendingInvitationFrom != nil })
+        #expect(vm.pendingInvitationFrom == third)
+    }
+
+    @Test func aDeviceThatKeepsAsking_isRefusedWithoutAPrompt() async {
+        let (vm, service, _) = makeVMWithToast()
+        let fox = peer("🦊 Fox")
+        for _ in 0..<3 {
+            vm.invitationReceived(from: fox)
+            vm.declineInvitation()
+        }
+        #expect(service.declineCallCount == 3)
+        vm.invitationReceived(from: fox)
+        #expect(vm.pendingInvitationFrom == nil && service.declineCallCount == 4)
+        // Others can still ask.
+        vm.invitationReceived(from: Peer(displayName: "🦉 Owl", deviceID: UUID(), keyFingerprint: "another key"))
+        #expect(vm.pendingInvitationFrom?.displayName == "🦉 Owl")
     }
 
     // MARK: - reconnectInvitationReceived

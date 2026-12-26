@@ -113,8 +113,10 @@ public final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
             guard let response = response as? HTTPURLResponse else { return .failed(.transport("no response")) }
             switch response.statusCode {
             case 200:
-                guard let ranges = response.value(forHTTPHeaderField: TransferHTTPHeaders.missing).flatMap(ByteRangeSet.init(text:))
-                else { return .unsupported }
+                guard let text = response.value(forHTTPHeaderField: TransferHTTPHeaders.missing) else { return .unsupported }
+                guard let ranges = ByteRangeSet(text: text, size: request.expectedBytes) else {
+                    return .failed(.transport("the answer makes no sense"))
+                }
                 return .missing(ranges)
             case 409: return .complete
             case 404: return .unsupported
