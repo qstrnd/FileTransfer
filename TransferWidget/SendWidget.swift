@@ -79,7 +79,7 @@ struct SendWidgetView: View {
             .accessibilityLabel(Text(action.title))
         case .systemMedium:
             HStack(spacing: 0) {
-                ForEach([WidgetAction.clipboard, .latestPhoto, .browser], id: \.self) { action in
+                ForEach([WidgetAction.clipboard, .latestPhoto, .browser], id: \.rawValue) { action in
                     Link(destination: action.launch.url) {
                         VStack(spacing: 10) {
                             symbol(action, size: 60)
