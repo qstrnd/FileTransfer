@@ -10,7 +10,12 @@ struct RootView: View {
     @State private var coordinator: AppCoordinator
     @Namespace private var hero
 
-    init(coordinator: AppCoordinator = RootView.launchCoordinator()) {
+    /// Made once: SwiftUI creates this view again and again, and a second
+    /// coordinator would answer the app's events as well, with connections of
+    /// its own under this device's name.
+    private static let launched = launchCoordinator()
+
+    init(coordinator: AppCoordinator = RootView.launched) {
         _coordinator = State(initialValue: coordinator)
     }
 

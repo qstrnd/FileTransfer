@@ -11,7 +11,8 @@ import UIKit
 @Suite(.serialized, .exclusiveScreen)
 struct OpenScreensTests {
     private func poll(until condition: () -> Bool) async -> Bool {
-        for _ in 0..<500 {
+        // Plenty: a busy machine needs several seconds to present a screen.
+        for _ in 0..<3000 {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(10))
         }

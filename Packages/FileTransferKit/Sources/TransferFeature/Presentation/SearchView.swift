@@ -133,6 +133,16 @@ public struct SearchView: View {
             hideDelay: 0.45
         ))
         .background(PinnedWindow(
+            content: DisconnectAlert(
+                peers: viewModel.disconnectQuestion,
+                onDisconnect: { viewModel.answerDisconnectQuestion(true) },
+                onStay: { viewModel.answerDisconnectQuestion(false) }
+            ),
+            isVisible: viewModel.disconnectQuestion != nil,
+            isInteractive: true,
+            hideDelay: 0.45
+        ))
+        .background(PinnedWindow(
             content: TrustAlert(
                 request: viewModel.devices.trust.request,
                 onConfirm: { viewModel.confirmTrust() },

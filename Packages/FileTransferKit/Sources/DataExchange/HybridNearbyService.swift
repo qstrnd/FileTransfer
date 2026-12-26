@@ -215,10 +215,15 @@ public final class HybridNearbyService: NearbySessionService {
     public func connect(to peer: Peer, isReconnect: Bool) { direct.connect(to: peer, isReconnect: isReconnect) }
     public func cancelConnection(to peer: Peer)           { direct.cancelConnection(to: peer) }
     public func disconnect(from peer: Peer) {
-        // On purpose, so nothing goes on between the two until they connect again.
+        keepApart(from: peer)
+        direct.disconnect(from: peer)
+    }
+
+    /// One of the two disconnected on purpose, so nothing goes on between them
+    /// until they connect again.
+    private func keepApart(from peer: Peer) {
         httpSender.hold(peer)
         if let id = peer.deviceID { server.requireNewToken(from: id) }
-        direct.disconnect(from: peer)
     }
     public func send(text: String, to peer: Peer)         { direct.send(text: text, to: peer) }
     public func sendContact(data: Data, to peer: Peer)    { direct.sendContact(data: data, to: peer) }
@@ -297,6 +302,10 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     public func didLose(peer: Peer)                      { delegate?.didLose(peer: peer) }
     public func didConnect(peer: Peer)                   { delegate?.didConnect(peer: peer) }
     public func didDisconnect(peer: Peer)                { delegate?.didDisconnect(peer: peer) }
+    public func didSayGoodbye(peer: Peer) {
+        keepApart(from: peer)
+        delegate?.didSayGoodbye(peer: peer)
+    }
     public func didReceiveInvitation(from peer: Peer)    { delegate?.didReceiveInvitation(from: peer) }
     public func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
     public func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }

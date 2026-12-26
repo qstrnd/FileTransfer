@@ -85,6 +85,14 @@ public final class SearchViewModel {
     /// aside until more arrives, or dropped when it can't go on.
     /// Longer than the sender's HTTP retries (about 100 s at worst).
     nonisolated static let receiveStallTimeout: TimeInterval = 120
+    /// The same once the connection to the sender is gone too: until then it's
+    /// shown as connected, and it most likely isn't there anymore.
+    nonisolated static let receiveStallTimeoutWithoutConnection: TimeInterval = 10
+    /// How long a device Bonjour lost gets to answer over its connection.
+    nonisolated static let lostPeerGrace: Duration = .seconds(3)
+    /// Wait before connecting again after a connection broke. A device that's
+    /// gone is lost by Bonjour within that time.
+    nonisolated static let reconnectDelay: Duration = .seconds(4)
     /// Live transfer history — reads directly from the @Observable store.
     var transferHistory: [TransferRecord] { historyStore.records }
 
@@ -209,6 +217,11 @@ public final class SearchViewModel {
     /// Peers the user explicitly disconnected from this session.
     /// Auto-reconnect is suppressed for these peers until handleForeground resets the session.
     private var manuallyDisconnectedPeers: Set<Peer.ID> = []
+    /// Peers that disconnected on purpose. This device doesn't connect to them
+    /// by itself until they went away and came back.
+    private var goodbyes: Set<Peer.ID> = []
+    /// Asked whether to disconnect, since a transfer with them is running.
+    private(set) var disconnectQuestion: [Peer]?
     /// Peers whose session dropped mid-transfer (e.g. the sender backgrounded
     /// and later suspended while its upload keeps running in nsurlsessiond).
     /// They stay visibly connected until the transfer finishes, then the
@@ -457,6 +470,8 @@ public final class SearchViewModel {
         lastPongReceived = [:]
         pendingLostPeers = []
         manuallyDisconnectedPeers = []
+        goodbyes = []
+        disconnectQuestion = nil
         pendingDisconnects = [:]
         // Clear state BEFORE stopping so that any async delegate callbacks
         // triggered by session.disconnect() land on an already-clean map
@@ -518,6 +533,7 @@ public final class SearchViewModel {
     private func initiateConnect(to peer: Peer, isReconnect: Bool) {
         let current = peerStates[peer] ?? .idle
         log.info("connect — peer=\(peer.displayName, privacy: .public) isReconnect=\(isReconnect) currentState=\(String(describing: current), privacy: .public)")
+        goodbyes.remove(peer.id)
         guard ConnectionPolicy.canInitiate(from: current),
               let next = current.applying(.initiateConnection) else {
             log.warning("connect — blocked by policy from state \(String(describing: current), privacy: .public)")
@@ -550,8 +566,19 @@ public final class SearchViewModel {
         }
     }
 
-    func disconnectAll() {
-        connectedPeers.forEach { disconnect(from: $0) }
+    func disconnectAll() { askToDisconnect(from: connectedPeers) }
+
+    /// Disconnects, but asks first while a transfer with any of them is running.
+    public func askToDisconnect(from peers: [Peer]) {
+        guard peers.contains(where: hasActiveTransfer) else { return peers.forEach(disconnect) }
+        haptics.warning()
+        disconnectQuestion = peers
+    }
+
+    func answerDisconnectQuestion(_ disconnects: Bool) {
+        let peers = disconnectQuestion ?? []
+        disconnectQuestion = nil
+        if disconnects { peers.filter(connectedPeers.contains).forEach(disconnect) }
     }
 
     /// Sends text to every connected device, or only to `target` (a quick
@@ -981,6 +1008,26 @@ public final class SearchViewModel {
         }
     }
 
+    /// `peer` asks to connect or appeared again, so its old connection is over.
+    /// A transfer it was in goes on over the new one.
+    private func settlePendingDisconnect(of peer: Peer) {
+        guard pendingDisconnects.removeValue(forKey: peer.id) != nil else { return }
+        log.info("\(peer.displayName, privacy: .public) is back — dropping its old connection")
+        lastPongReceived.removeValue(forKey: peer.id)
+        pendingLostPeers.remove(peer.id)
+        peerStates[peer] = .idle
+    }
+
+    /// Stops showing what was arriving from `peer`. The part that's here is
+    /// kept, and the transfer goes on once the two are connected again.
+    private func setAsideTransfers(from peer: Peer) {
+        let ids = receivingMediaTransfers.filter { !$0.isComplete && $0.senderID == peer.id }.map(\.id)
+            + receivingFileTransfers.filter { !$0.isComplete && $0.senderID == peer.id }.map(\.id)
+        for id in ids {
+            if service.setAside(transferID: id) { setAside(id, from: peer) } else { transferAbandoned(transferID: id, from: peer) }
+        }
+    }
+
     // MARK: - Reconnect toasts
 
     /// Shows the per-peer "NAME is connected" toast — for the receiving side of a reconnect.
@@ -1007,6 +1054,8 @@ public final class SearchViewModel {
         haptics.light()
         manuallyDisconnectedPeers.insert(peer.id)
         withAnimation(.spring(duration: 0.4)) { peerStates[peer] = next }
+        pendingDisconnects.removeValue(forKey: peer.id)
+        setAsideTransfers(from: peer)
         log.debug("disconnect — state \(String(describing: current), privacy: .public) → \(String(describing: next), privacy: .public)")
         service.disconnect(from: peer)
     }
@@ -1042,7 +1091,7 @@ extension SearchViewModel: PeerSessionEvents {
             return
         }
         // If we deferred a peerLost for this peer, the peer came back — cancel the deferral.
-        pendingLostPeers.remove(peer.id)
+        if pendingLostPeers.remove(peer.id) != nil { settlePendingDisconnect(of: peer) }
         presence.markSeen(peer, at: .now)
         // A visitor on the web page gives its name up to a device with the app.
         if browserAccess?.visitors.contains(where: { $0.displayName == peer.displayName }) == true {
@@ -1070,22 +1119,26 @@ extension SearchViewModel: PeerSessionEvents {
         }
     }
 
-    private func maybeAutoReconnect(to peer: Peer) {
+    /// - Parameter isRetry: The connection just broke, so there's no waiting for
+    ///   the other side to try.
+    private func maybeAutoReconnect(to peer: Peer, isRetry: Bool = false) {
         guard let peerDeviceID = peer.deviceID,
               ConnectionPolicy.connectsByItself(to: peer, choice: settings.autoConnect, history: connectionHistory),
               (peerStates[peer] ?? .idle) == .idle,
-              !manuallyDisconnectedPeers.contains(peer.id) else { return }
-        // When returning from background we always initiate so that the toast
-        // ("Connections are restored") appears on the correct device. For cold
-        // launch the UUID tiebreaker prevents both sides from sending simultaneous
-        // crossing invitations.
-        guard isReturningFromBackground || deviceID.uuidString > peerDeviceID.uuidString else { return }
+              !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
+        // A device that was just opened always asks: the other one may not have
+        // noticed yet that it was gone. Otherwise one of the two does. If both
+        // ask at once, the service keeps one of the two connections.
+        guard isReturningFromBackground || isRecentlyLaunched || isRetry
+                || deviceID.uuidString > peerDeviceID.uuidString else { return }
 
         log.info("peerDiscovered — scheduling auto-reconnect to \(peer.displayName, privacy: .public)")
         Task {
             // Brief settle delay before inviting.
             try? await Task.sleep(for: .milliseconds(500))
-            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle else { return }
+            // Either side may have disconnected on purpose meanwhile.
+            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle,
+                  !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
             log.info("peerDiscovered — auto-reconnecting to \(peer.displayName, privacy: .public)")
             initiateConnect(to: peer, isReconnect: true)
         }
@@ -1101,15 +1154,32 @@ extension SearchViewModel: PeerSessionEvents {
         if state == .connecting || state == .connected {
             log.info("didLose — deferring eviction; peer is \(String(describing: state), privacy: .public) for \(peer.displayName, privacy: .public)")
             pendingLostPeers.insert(peer.id)
+            if state == .connected { checkConnection(to: peer) }
             return
         }
         withAnimation(.spring(duration: 0.35)) { evictPeer(peer) }
+    }
+
+    /// Most likely `peer` was closed. Writing to it brings that to light at
+    /// once when its system refuses, and otherwise the missing answer does.
+    private func checkConnection(to peer: Peer) {
+        let asked = Date.now
+        service.sendPing(to: peer)
+        Task {
+            try? await Task.sleep(for: Self.lostPeerGrace)
+            guard pendingLostPeers.contains(peer.id), pendingDisconnects[peer.id] == nil,
+                  peerStates[peer] == .connected, !hasActiveTransfer(with: peer),
+                  lastPongReceived[peer.id].map({ $0 < asked }) ?? true else { return }
+            log.info("didLose — no answer from \(peer.displayName, privacy: .public)")
+            service.disconnect(from: peer)
+        }
     }
 
     /// Removes `peer` from the list and forgets its state.
     private func evictPeer(_ peer: Peer) {
         discoveredPeers.removeAll { $0 == peer }
         peerStates.removeValue(forKey: peer)
+        goodbyes.remove(peer.id)
         presence.forget(peer)
     }
 
@@ -1127,6 +1197,7 @@ extension SearchViewModel: PeerSessionEvents {
         }
 
         lastPongReceived[peer.id] = .now
+        goodbyes.remove(peer.id)
         // Both asked, and tapping the device answered its request.
         if pendingInvitationFrom == peer { pendingInvitationFrom = nil }
 
@@ -1160,13 +1231,20 @@ extension SearchViewModel: PeerSessionEvents {
         }
     }
 
+    public func peerSaidGoodbye(_ peer: Peer) {
+        log.info("didSayGoodbye — \(peer.displayName, privacy: .public)")
+        goodbyes.insert(peer.id)
+        setAsideTransfers(from: peer)
+    }
+
     public func peerDisconnected(_ peer: Peer) {
         devices.trust.disconnected(peer)
         // A session drop mid-transfer is not a user-visible disconnect: the
         // data plane (HTTP upload in nsurlsessiond) keeps delivering after
         // the peer backgrounds and suspends. Keep them shown as connected and
-        // defer the disconnect until the transfer finishes.
-        if (peerStates[peer] ?? .idle) == .connected, hasActiveTransfer(with: peer) {
+        // defer the disconnect until the transfer finishes. A goodbye is one
+        // that ends the transfer too.
+        if (peerStates[peer] ?? .idle) == .connected, !goodbyes.contains(peer.id), hasActiveTransfer(with: peer) {
             log.info("didDisconnect — deferred, transfer in progress with \(peer.displayName, privacy: .public)")
             pendingDisconnects[peer.id] = peer
             return
@@ -1200,6 +1278,9 @@ extension SearchViewModel: PeerSessionEvents {
             toastCenter.show(id: "disconnectedPeer", duration: 3) {
                 PeerToastCapsule(peer: peer, message: String(localized: "disconnected", comment: "Follows a device name in a toast"))
             }
+            disconnectQuestion?.removeAll { $0 == peer }
+            if disconnectQuestion?.isEmpty == true { disconnectQuestion = nil }
+            if !wasLost { reconnectSoon(to: peer) }
         }
 
         if next == .rejected || current == .connecting {
@@ -1223,7 +1304,18 @@ extension SearchViewModel: PeerSessionEvents {
         }
     }
 
+    /// The connection broke though `peer` is still nearby, e.g. since the Wi-Fi
+    /// was gone for a moment.
+    private func reconnectSoon(to peer: Peer) {
+        Task {
+            try? await Task.sleep(for: Self.reconnectDelay)
+            guard let peer = discoveredPeers.first(where: { $0 == peer }) else { return }
+            maybeAutoReconnect(to: peer, isRetry: true)
+        }
+    }
+
     public func invitationReceived(from peer: Peer) {
+        settlePendingDisconnect(of: peer)
         log.info("didReceiveInvitation — from \(peer.displayName, privacy: .public)")
         let inviteState = peerStates[peer] ?? .idle
         guard inviteState == .idle else {
@@ -1262,6 +1354,7 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     public func reconnectInvitationReceived(from peer: Peer) {
+        settlePendingDisconnect(of: peer)
         log.info("reconnectInvitationReceived — from \(peer.displayName, privacy: .public)")
         let reconnectState = peerStates[peer] ?? .idle
         guard reconnectState == .idle else {
@@ -1640,7 +1733,9 @@ extension SearchViewModel: PeerSessionEvents {
                 lastReceiveActivity[id] = now
                 continue
             }
-            guard now.timeIntervalSince(last) > Self.receiveStallTimeout else { continue }
+            let isCutOff = pendingDisconnects.values.contains { $0.displayName == sender }
+            let timeout = isCutOff ? Self.receiveStallTimeoutWithoutConnection : Self.receiveStallTimeout
+            guard now.timeIntervalSince(last) > timeout else { continue }
             log.warning("incoming transfer \(id, privacy: .public) stalled")
             let peer = Peer(displayName: sender)
             if service.setAside(transferID: id) { setAside(id, from: peer) } else { transferAbandoned(transferID: id, from: peer) }
@@ -1703,7 +1798,7 @@ extension SearchViewModel: BrowserAccessEvents {
         if isBrowserVisitor(peer) {
             browserAccess?.openSheet()
         } else if peerStates[peer] == .connected {
-            disconnect(from: peer)
+            askToDisconnect(from: [peer])
         } else {
             connect(to: peer)
         }

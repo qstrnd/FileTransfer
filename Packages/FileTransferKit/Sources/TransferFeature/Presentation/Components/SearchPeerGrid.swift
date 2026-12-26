@@ -71,7 +71,7 @@ struct SearchPeerGrid: View {
             peer: peer, state: state,
             onTap: { viewModel.select(peer) },
             onCancel: { viewModel.cancelConnect(to: peer) },
-            onDisconnect: { viewModel.disconnect(from: peer) },
+            onDisconnect: { viewModel.askToDisconnect(from: [peer]) },
             isBrowserVisitor: viewModel.isBrowserVisitor(peer),
             isTrusted: viewModel.devices.isTrusted(peer),
             onTrust: viewModel.canTrust(peer) ? { viewModel.devices.startTrusting(peer) } : nil,
