@@ -262,6 +262,25 @@ struct NetworkNearbyServiceTests {
         #expect(fox.codes == owl.codes && Set(fox.codes).count == 2)
     }
 
+    /// Someone in between could otherwise try until a code fits.
+    @Test func startingOverAgainAndAgain_isRefused_alsoAfterConnectingAgain() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        let limit = NetworkNearbyService.maxComparisonsAnswered
+        for _ in 0..<limit { fox.service.compareKeys(with: owl.peer) }
+        fox.service.sendPing(to: owl.peer)
+        #expect(await Self.wait { fox.events.contains("pong 🦉 Owl") })
+        #expect(!fox.events.contains("other code 🦉 Owl"))
+        fox.service.disconnect(from: owl.peer)
+        #expect(await Self.wait { owl.events.last == "disconnected 🦊 Fox" })
+        fox.service.connect(to: owl.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+        let shown = owl.codes.count
+        fox.service.compareKeys(with: owl.peer)
+        #expect(await Self.wait { fox.events.last == "other code 🦉 Owl" })
+        #expect(owl.codes.count == shown)
+    }
+
     @Test func bothAskingAtOnce_stillGetOneCode() async {
         let (fox, owl) = await connectedPair()
         defer { fox.service.stop(); owl.service.stop() }
