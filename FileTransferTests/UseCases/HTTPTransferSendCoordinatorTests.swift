@@ -369,7 +369,8 @@ struct HTTPTransferSendCoordinatorTests {
         await harness.settle()
         let transferID = harness.uploadGate.requests[0].headers[TransferHTTPHeaders.transferID]!
 
-        harness.uploadGate.finish(harness.uploadGate.requests[1].itemKey, with: .delivered)
+        // Which one is ready first isn't certain.
+        harness.uploadGate.finish("\(transferID)/1/regular", with: .delivered)
         progresses[0].cancel()
         await harness.settle()
 

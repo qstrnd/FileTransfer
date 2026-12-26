@@ -12,7 +12,7 @@ Uploads need a per-session token and peer file names are sanitized (see the secu
 
 ## New connection (Network framework): check on real devices
 
-Simulators share the Mac's network, so none of this can be checked there. The list is in [docs/connection-migration.md](docs/connection-migration.md#real-device-checks). Both devices need a build with the new connection; older builds don't see it.
+Simulators share the Mac's network, so none of this can be checked there. The list is in [docs/testing/two-iphones-and-a-mac.md](docs/testing/two-iphones-and-a-mac.md). Both devices need a build with the new connection; older builds don't see it.
 
 ## Localization follow-ups
 

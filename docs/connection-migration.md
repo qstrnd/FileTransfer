@@ -20,7 +20,7 @@ No version was on the App Store, so there were no public users to keep compatibl
 | Finding devices | Multipeer browser and advertiser | Bonjour through `NetworkBrowser` / `NetworkListener`, with peer-to-peer Wi-Fi on |
 | Asking to connect, text, pings | `MCSession`, one per device | One QUIC connection per device |
 | Files on the same Wi-Fi | HTTP upload, unencrypted | The same upload over HTTPS |
-| Files without a shared Wi-Fi | `MCSession.sendResource` | A QUIC stream per file |
+| Files without a shared Wi-Fi | `MCSession.sendResource` | The same upload, on a QUIC stream |
 | Proof of identity | None | A key per device, checked on every connection |
 
 HTTP uploads stay because a background `URLSession` is what lets a transfer continue while the app is suspended. A QUIC connection stops then.
@@ -29,17 +29,16 @@ Not chosen: Wi-Fi Aware (needs its own pairing step, and doesn't cover the Mac a
 
 ## Identity
 
-- On first launch the app makes a P-256 key, keeps it in the Keychain, and wraps it in a self-signed certificate. No library is needed: about 40 lines, and `SecIdentityCreate` is public from iOS 11.2.
+- On first launch the app makes a P-256 key in the Secure Enclave (in the Keychain where there's none, and on devices that had one there already), and wraps it in a self-signed certificate. No library is needed: about 40 lines, and `SecIdentityCreate` is public from iOS 11.2.
 - Both sides must present their certificate. The key's fingerprint is saved when the user first accepts a device; from then on that device connects without a request only if the fingerprint matches.
-- Devices accepted before the change have no saved key, so they ask once more.
-- The device ID is still announced over Bonjour, as today, as a hint for whom to call. It no longer grants anything.
-- A request from a known ID with another key waits for the user. Auto-connect neither answers it nor connects to that device meanwhile.
+- The device ID is worked out from the key, so a device can't claim another's.
+- Bonjour announces a random value and a tag that only devices knowing the ID can recognize. Both are new at every start. A device not met before is known by its ID once it's connected.
 - Nothing tells devices apart by name.
 
 ## How it fits together
 
-- `NetworkNearbyService` finds devices and holds one `PeerLink` per device. `PeerChannel` reads and writes `PeerMessage`s and files on the QUIC connection.
-- The device that asks opens the control stream and says hello. Texts keep their order there; every file gets a stream of its own.
+- `NetworkNearbyService` finds devices and holds one `PeerLink` per device. `PeerChannel` reads and writes `PeerMessage`s and uploads on the QUIC connection.
+- The device that asks opens the control stream and says hello. Texts keep their order there; every upload gets a stream of its own. It's the request the HTTPS server gets, and `HTTPConnectionHandler` answers both (`UploadConnection`), so storing, checking and resuming exist once.
 - A wrong key is refused right after the connection is made, not during the handshake: refusing it there makes the system retry on every interface without saying so.
 - If two devices ask each other at once, both keep the connection opened by the one with the higher ID, and nobody sees a request.
 - `HTTPFileTransferServer` serves HTTPS with the same key. The uploading side compares it with the one proved on the connection. The expected key is stored in the upload task, because the system can start the app in the background just to ask about it.
@@ -57,8 +56,4 @@ Two separate programs on one Mac, over QUIC with both identities checked:
 
 ## Real-device checks
 
-- Two iPhones with Wi-Fi on but no shared network, then with one on mobile data. This is what Multipeer does today and simulators can't show.
-- iPhone ↔ Mac, both directions, with a file over 1 GB. Mac transfers have failed before.
-- Three devices: disconnect one, the others stay.
-- Lock the sender mid-transfer; walk out of range and back; decline; cancel.
-- Browsing while sending. Apple warns that a running search slows peer-to-peer Wi-Fi and says to stop it before connecting, while [another project](https://github.com/realitydeslab/netcode-transport-network-framework) reports that stopping too early prevents the connection. Measure both.
+See [testing/two-iphones-and-a-mac.md](testing/two-iphones-and-a-mac.md). Also measure browsing while sending: Apple warns that a running search slows peer-to-peer Wi-Fi and says to stop it before connecting, while [another project](https://github.com/realitydeslab/netcode-transport-network-framework) reports that stopping too early prevents the connection.

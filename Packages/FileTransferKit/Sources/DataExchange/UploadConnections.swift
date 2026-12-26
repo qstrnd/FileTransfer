@@ -42,7 +42,8 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     // Guarded by `lock`.
     private var queue = DispatchQueue.main
     private var ended: (@Sendable (String?) -> Void)?
-    private var tasks: [Task<Void, Never>] = []
+    private var tasks: [Int: Task<Void, Never>] = [:]
+    private var started = 0
     private var isOver = false
     private var waiter: CheckedContinuation<Void, Never>?
 
@@ -73,22 +74,23 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     private func run(_ work: @escaping @Sendable () async -> @Sendable () -> Void) {
         lock.withLock {
             guard !isOver else { return }
-            tasks.removeAll(where: \.isCancelled)
-            let queue = queue
-            // One to read and one to write at most, each done before the next.
-            if tasks.count > 2 { tasks.removeFirst(tasks.count - 2) }
-            tasks.append(Task {
+            let queue = queue, id = started
+            started += 1
+            tasks[id] = Task { [weak self] in
                 let report = await work()
+                self?.isDone(id)
                 queue.async(execute: report)
-            })
+            }
         }
     }
+
+    private func isDone(_ id: Int) { lock.withLock { tasks[id] = nil } }
 
     func cancel() {
         let (ended, waiter) = lock.withLock {
             defer { isOver = true; self.waiter = nil }
-            tasks.forEach { $0.cancel() }
-            tasks = []
+            tasks.values.forEach { $0.cancel() }
+            tasks = [:]
             return (isOver ? nil : self.ended.map { handler in (handler, queue) }, self.waiter)
         }
         if let (handler, queue) = ended { queue.async { handler(nil) } }
