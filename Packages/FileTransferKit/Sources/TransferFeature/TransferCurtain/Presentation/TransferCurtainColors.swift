@@ -53,23 +53,34 @@ extension UIColor {
     /// "+N" on `historyHiddenCountDim`.
     static var historyHiddenCountText: UIColor { .white }
 
-    /// The card for items shared from another app. Deep enough for white text
-    /// in both appearances.
-    static var sharedCardFill: UIColor {
+    /// Tints the glass card for items shared from another app, enough for its
+    /// text to stay readable over whatever is behind it.
+    static var sharedCardGlass: UIColor {
         UIColor { traits in
             traits.userInterfaceStyle == .dark
-                ? UIColor(red: 20/255, green: 84/255, blue: 184/255, alpha: 1)
+                ? UIColor(red: 48/255, green: 54/255, blue: 68/255, alpha: 0.6)
+                : UIColor(red: 240/255, green: 243/255, blue: 248/255, alpha: 0.6)
+        }
+    }
+
+    /// The card's second line. `.secondaryLabel` is too faint on tinted glass.
+    static var sharedCardSubtitle: UIColor {
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 190/255, green: 192/255, blue: 200/255, alpha: 1)
+                : UIColor(red: 84/255, green: 86/255, blue: 94/255, alpha: 1)
+        }
+    }
+
+    /// The card's Send button. Deep enough for white text in both appearances.
+    static var sharedCardSend: UIColor {
+        UIColor { traits in
+            traits.userInterfaceStyle == .dark
+                ? UIColor(red: 28/255, green: 104/255, blue: 224/255, alpha: 1)
                 : UIColor(red: 0/255, green: 98/255, blue: 220/255, alpha: 1)
         }
     }
 
-    /// Text on `sharedCardFill`, and the fill of its Send button.
-    static var sharedCardText: UIColor { .white }
-
-    /// The quieter button and the symbol's background on `sharedCardFill`.
-    static var sharedCardSecondaryFill: UIColor {
-        UIColor { traits in
-            UIColor(white: 1, alpha: traits.userInterfaceStyle == .dark ? 0.16 : 0.2)
-        }
-    }
+    /// Text on `sharedCardSend`.
+    static var sharedCardSendText: UIColor { .white }
 }
