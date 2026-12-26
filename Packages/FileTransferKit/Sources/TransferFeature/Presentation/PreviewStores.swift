@@ -18,6 +18,7 @@ final class PreviewConnectionHistory: ConnectionHistoryStore {
     func hasConnected(to deviceID: UUID) -> Bool { false }
     func record(_ record: ConnectionRecord) {}
     func allRecords() -> [ConnectionRecord] { [] }
+    func remove(_ deviceID: UUID) {}
 }
 
 final class PreviewAttachmentCache: AttachmentCacheGate {

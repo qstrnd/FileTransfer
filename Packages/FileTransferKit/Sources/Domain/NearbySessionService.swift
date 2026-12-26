@@ -15,6 +15,11 @@ public protocol NearbySessionServiceDelegate: AnyObject {
     /// The device answering a request proved another key than `peer` had before.
     /// The connection is refused; `didDisconnect` follows.
     func didFindDifferentKey(for peer: Peer)
+    /// Both devices worked out the code to compare, whichever of them asked.
+    /// `peer` has the key the code covers.
+    func didCompareKeys(with peer: Peer, code: String)
+    /// Whether the person at `peer` says the codes are the same.
+    func didAnswerComparison(_ matches: Bool, from peer: Peer)
     func didReceive(message: TransferMessage)
     func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer)
     func didReceiveMediaItem(
@@ -49,6 +54,8 @@ extension NearbySessionServiceDelegate {
     public func didReceiveReconnectInvitation(from peer: Peer) {}
     public func didCancelInvitation(from peer: Peer) {}
     public func didFindDifferentKey(for peer: Peer) {}
+    public func didCompareKeys(with peer: Peer, code: String) {}
+    public func didAnswerComparison(_ matches: Bool, from peer: Peer) {}
     public func didStartReceivingMedia(transferID: String, totalCount: Int, from peer: Peer) {}
     public func didReceiveMediaItem(
         transferID: String, index: Int, totalCount: Int,
@@ -105,6 +112,10 @@ public protocol NearbySessionService: AnyObject {
     func sendPong(to peer: Peer)
     func acceptInvitation(from peer: Peer)
     func declineInvitation(from peer: Peer)
+    /// Starts working out a code with `peer` that both people can compare.
+    func compareKeys(with peer: Peer)
+    /// Tells `peer` whether the codes are the same.
+    func answerComparison(_ matches: Bool, to peer: Peer)
     /// Scans for nearby peers again, so `didDiscover` reports every peer that
     /// is still advertising. Existing connections are unaffected.
     func refreshDiscovery()
@@ -123,4 +134,6 @@ extension NearbySessionService {
     public func sendContact(data: Data, to peer: Peer) {}
     public func sendPing(to peer: Peer) {}
     public func sendPong(to peer: Peer) {}
+    public func compareKeys(with peer: Peer) {}
+    public func answerComparison(_ matches: Bool, to peer: Peer) {}
 }

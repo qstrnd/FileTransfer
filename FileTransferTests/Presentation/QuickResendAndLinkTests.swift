@@ -99,7 +99,7 @@ struct QuickResendAndLinkTests {
             onBack: {}
         )
         // Discovering a known device must not start an auto-reconnect here.
-        vm.settings.autoConnectOnStartup = false
+        vm.settings.autoConnect = .off
         return Harness(vm: vm, service: service, links: links, toasts: toasts, history: history)
     }
 

@@ -223,6 +223,8 @@ public final class HybridNearbyService: NearbySessionService {
     public func send(text: String, to peer: Peer)         { direct.send(text: text, to: peer) }
     public func sendContact(data: Data, to peer: Peer)    { direct.sendContact(data: data, to: peer) }
     public func sendPing(to peer: Peer)                   { direct.sendPing(to: peer) }
+    public func compareKeys(with peer: Peer)              { direct.compareKeys(with: peer) }
+    public func answerComparison(_ matches: Bool, to peer: Peer) { direct.answerComparison(matches, to: peer) }
     public func sendPong(to peer: Peer)                   { direct.sendPong(to: peer) }
     public func acceptInvitation(from peer: Peer)         { direct.acceptInvitation(from: peer) }
     public func declineInvitation(from peer: Peer)        { direct.declineInvitation(from: peer) }
@@ -299,6 +301,8 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
     public func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
     public func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }
     public func didFindDifferentKey(for peer: Peer)      { delegate?.didFindDifferentKey(for: peer) }
+    public func didCompareKeys(with peer: Peer, code: String) { delegate?.didCompareKeys(with: peer, code: code) }
+    public func didAnswerComparison(_ matches: Bool, from peer: Peer) { delegate?.didAnswerComparison(matches, from: peer) }
     public func didReceive(message: TransferMessage)     { delegate?.didReceive(message: message) }
     public func didReceiveContact(data: Data, from peer: Peer) { delegate?.didReceiveContact(data: data, from: peer) }
     public func didReceivePing(from peer: Peer)          { delegate?.didReceivePing(from: peer) }

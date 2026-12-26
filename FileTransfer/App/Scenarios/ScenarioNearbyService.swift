@@ -44,7 +44,9 @@ final class ScenarioNearbyService: NearbySessionService {
 
     func connect(to peer: Peer, isReconnect: Bool) {
         guard !unanswered.contains(peer.id) else { return }
-        Task { self.delegate?.didConnect(peer: peer) }
+        // The scripted device, with the key it proves.
+        let connected = scenario.peers.first { $0 == peer } ?? peer
+        Task { self.delegate?.didConnect(peer: connected) }
     }
 
     func disconnect(from peer: Peer) {
@@ -107,6 +109,10 @@ final class ScenarioNearbyService: NearbySessionService {
                 from: peer
             )
         }
+    }
+
+    func deliverCode(_ code: String, with peer: Peer) {
+        delegate?.didCompareKeys(with: peer, code: code)
     }
 
     func deliverInvitation(from peer: Peer) {

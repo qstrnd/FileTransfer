@@ -73,6 +73,8 @@ struct SearchPeerGrid: View {
             onCancel: { viewModel.cancelConnect(to: peer) },
             onDisconnect: { viewModel.disconnect(from: peer) },
             isBrowserVisitor: viewModel.isBrowserVisitor(peer),
+            isTrusted: viewModel.devices.isTrusted(peer),
+            onTrust: viewModel.canTrust(peer) ? { viewModel.devices.startTrusting(peer) } : nil,
             size: cellSize
         )
             .transition(.scale(scale: 0.8).combined(with: .opacity))

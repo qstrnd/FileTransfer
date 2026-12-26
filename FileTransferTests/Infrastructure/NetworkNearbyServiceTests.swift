@@ -61,6 +61,9 @@ struct NetworkNearbyServiceTests {
         func didReceiveReconnectInvitation(from peer: Peer) { log("reconnects", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didCancelInvitation(from peer: Peer) { log("cancelled", peer) }
         func didFindDifferentKey(for peer: Peer) { log("wrong key", peer) }
+        var codes: [String] = []
+        func didCompareKeys(with peer: Peer, code: String) { codes.append(code); log("code", peer) }
+        func didAnswerComparison(_ matches: Bool, from peer: Peer) { log(matches ? "same code" : "other code", peer) }
         func didReceive(message: TransferMessage) { events.append("text \(message.text) from \(message.senderName)") }
         func didReceivePing(from peer: Peer) { service.sendPong(to: peer) }
         func didReceivePong(from peer: Peer) { log("pong", peer) }
@@ -241,6 +244,52 @@ struct NetworkNearbyServiceTests {
         #expect(owl.events.filter { $0.hasPrefix("text") } == (0..<50).map { "text \($0) from 🦊 Fox" })
         owl.service.sendPing(to: fox.peer)
         #expect(await Self.wait { owl.events.last == "pong 🦊 Fox" })
+    }
+
+    @Test func bothDevicesGetTheSameCode_andTheAnswer() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.service.compareKeys(with: fox.peer)
+        #expect(await Self.wait { fox.codes.count == 1 && owl.codes.count == 1 })
+        #expect(fox.codes == owl.codes && fox.codes.first?.count == 6)
+        // The code covers the key the device proved.
+        #expect(fox.peers.last?.keyFingerprint == owl.certificate.fingerprint)
+        fox.service.answerComparison(true, to: owl.peer)
+        #expect(await Self.wait { owl.events.last == "same code 🦊 Fox" })
+        // Another comparison has another code.
+        fox.service.compareKeys(with: owl.peer)
+        #expect(await Self.wait { fox.codes.count == 2 && owl.codes.count == 2 })
+        #expect(fox.codes == owl.codes && Set(fox.codes).count == 2)
+    }
+
+    /// Someone in between could otherwise try until a code fits.
+    @Test func startingOverAgainAndAgain_isRefused_alsoAfterConnectingAgain() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        let limit = NetworkNearbyService.maxComparisonsAnswered
+        for _ in 0..<limit { fox.service.compareKeys(with: owl.peer) }
+        fox.service.sendPing(to: owl.peer)
+        #expect(await Self.wait { fox.events.contains("pong 🦉 Owl") })
+        #expect(!fox.events.contains("other code 🦉 Owl"))
+        fox.service.disconnect(from: owl.peer)
+        #expect(await Self.wait { owl.events.last == "disconnected 🦊 Fox" })
+        fox.service.connect(to: owl.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+        let shown = owl.codes.count
+        fox.service.compareKeys(with: owl.peer)
+        #expect(await Self.wait { fox.events.last == "other code 🦉 Owl" })
+        #expect(owl.codes.count == shown)
+    }
+
+    @Test func bothAskingAtOnce_stillGetOneCode() async {
+        let (fox, owl) = await connectedPair()
+        defer { fox.service.stop(); owl.service.stop() }
+        fox.service.compareKeys(with: owl.peer)
+        owl.service.compareKeys(with: fox.peer)
+        #expect(await Self.wait { !fox.codes.isEmpty && !owl.codes.isEmpty })
+        fox.service.sendPing(to: owl.peer)
+        #expect(await Self.wait { fox.events.last == "pong 🦉 Owl" })
+        #expect(fox.codes == owl.codes && fox.codes.count == 1)
     }
 
     @Test func disconnectingTellsBoth_andTheyCanConnectAgain() async {

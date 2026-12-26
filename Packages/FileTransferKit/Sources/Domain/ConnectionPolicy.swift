@@ -17,6 +17,26 @@ public nonisolated enum ConnectionPolicy {
         state.applying(.initiateConnection) != nil
     }
 
+    // MARK: - Connecting without asking
+
+    /// Whether a request from `peer` is let in without a prompt.
+    @MainActor public static func letsIn(_ peer: Peer, choice: AutoConnect, history: some ConnectionHistoryStore) -> Bool {
+        switch choice {
+        case .known: isKnown(peer, history: history)
+        case .trusted: isKnown(peer, history: history) && history.isTrusted(peer.deviceID)
+        case .off: false
+        }
+    }
+
+    /// Whether this device connects to `peer`, only discovered so far, by itself.
+    @MainActor public static func connectsByItself(to peer: Peer, choice: AutoConnect, history: some ConnectionHistoryStore) -> Bool {
+        switch choice {
+        case .known: canReconnect(to: peer, history: history)
+        case .trusted: canReconnect(to: peer, history: history) && history.isTrusted(peer.deviceID)
+        case .off: false
+        }
+    }
+
     // MARK: - Known devices
 
     /// Whether `peer` is a device accepted before, so its request needs no

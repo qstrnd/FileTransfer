@@ -6,7 +6,7 @@ Open items from the December 2026 to-do pass. Done items shipped as PRs #1–#10
 
 Uploads need a per-session token and peer file names are sanitized (see the security PR). Left as is, on purpose:
 
-- **First accept**: each device proves a key on every connection, and a known device is let in without asking only with the key it had before. The first time, the user's accept tap is the only check: nothing proves that the "🦊 Fox" asking is the Fox across the table. A short code shown on both screens would (ROADMAP item 5).
+- **Trusted devices** (roadmap item 5): checked with real connections on one machine only. On two real devices, trust one from its bubble, compare the code, and check that both show the checkmark. Then set Auto-connect to Trusted Devices and check that a device that isn't trusted has to ask. An older version of the app should make the other one say it needs the newest version.
 - **Data at rest**: received files and attachments use iOS's default protection (`completeUntilFirstUserAuthentication`). Stricter `.complete` would break receiving while the phone is locked.
 
 ## New connection (Network framework): check on real devices

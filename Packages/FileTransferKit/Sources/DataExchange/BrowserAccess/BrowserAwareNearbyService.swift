@@ -70,6 +70,10 @@ public final class BrowserAwareNearbyService: NearbySessionService {
                              asPhotos: false, with: visitor, onCompleted: onItemCompleted)
     }
 
+    // Not offered for a visitor: a browser has no key to compare.
+    public func compareKeys(with peer: Peer) { nearby.compareKeys(with: peer) }
+    public func answerComparison(_ matches: Bool, to peer: Peer) { nearby.answerComparison(matches, to: peer) }
+
     public func sendPing(to peer: Peer) {
         // The page reports in by itself; the server notices when it stops.
         if browser.visitor(for: peer) != nil { nearby.delegate?.didReceivePong(from: peer) } else { nearby.sendPing(to: peer) }

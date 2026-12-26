@@ -38,6 +38,10 @@ nonisolated struct AppScenario: Sendable {
         case receivedPhotos
         /// A nearby device asks to connect.
         case invitation
+        /// Comparing the code of a connected device.
+        case trusting
+        /// "Known Devices" in the ⋯ menu.
+        case knownDevices
         /// Waiting for a nearby device to answer a connection request.
         case connecting
         /// Photos on their way to two devices.
@@ -70,6 +74,9 @@ nonisolated struct AppScenario: Sendable {
         case message(from: Int, text: String)
         case photos(from: Int, count: Int)
         case invitation(from: Int)
+        case compareCode(with: Int, code: String)
+        /// This device opens "Known Devices".
+        case openKnownDevices
         /// This device taps a device that doesn't answer.
         case request(to: Int)
         /// This device sends photos to every connected device. The send
@@ -117,6 +124,8 @@ nonisolated struct AppScenario: Sendable {
     let connected: [Int]
     /// Index into `peers` of the device something was last sent to, if any.
     let lastRecipient: Int?
+    /// Indices into `peers` that are trusted; the last was here days ago.
+    let trusted: [Int]
     let history: [HistorySeed]
     let events: [Event]
     /// How far a scripted send gets before it stalls, 0…1.
@@ -137,9 +146,11 @@ nonisolated struct AppScenario: Sendable {
     init(id: ID, language: String = Bundle.main.preferredLocalizations.first ?? "en") {
         self.id = id
         let text = SampleText(language: language)
+        let provesKeys = id == .trusting || id == .knownDevices
         let peers = Self.peerEmojis.enumerated().map { index, emoji in
             Peer(displayName: "\(emoji) \(Self.name(for: emoji, language: language))",
-                 deviceID: Self.deviceID(index))
+                 deviceID: Self.deviceID(index),
+                 keyFingerprint: provesKeys ? "key \(index)" : nil)
         }
         let me = (emoji: Self.myEmoji, name: Self.name(for: Self.myEmoji, language: language))
         device = (emoji: "📱", name: "iPhone")
@@ -199,6 +210,16 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = []; history = shortHistory
             events = [.invitation(from: 2)]
+        case .trusting:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]; history = longHistory
+            events = [.compareCode(with: 1, code: "482913")]
+        case .knownDevices:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]; history = longHistory
+            events = [.openKnownDevices]
         case .connecting:
             self.me = me
             self.peers = peers
@@ -260,6 +281,7 @@ nonisolated struct AppScenario: Sendable {
         default: nil
         }
         lastRecipient = id == .quickResend ? 1 : nil
+        trusted = provesKeys ? [0, 2] : []
         sendFraction = 0.62
     }
 

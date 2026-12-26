@@ -158,6 +158,8 @@ public final class SearchViewModel {
     private let localNetworkAccessGate: any LocalNetworkAccessGate
     private let networkPathMonitor: any NetworkPathMonitoring
     private let connectionHistory: any ConnectionHistoryStore
+    /// The devices connected before, and which are trusted.
+    public let devices: KnownDevicesViewModel
     private let historyStore: any TransferHistoryStoring
     private let attachmentCache: any AttachmentCacheGate
     private let onBack: () -> Void
@@ -253,6 +255,7 @@ public final class SearchViewModel {
         self.localNetworkAccessGate = localNetworkAccessGate
         self.networkPathMonitor = networkPathMonitor
         self.connectionHistory = connectionHistory
+        self.devices = KnownDevicesViewModel(service: service, history: connectionHistory, haptics: haptics)
         self.historyStore = historyStore
         self.attachmentCache = attachmentCache
         self.mediaSavingGate = mediaSavingGate
@@ -276,6 +279,7 @@ public final class SearchViewModel {
             BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults)
         }
         sessionAdapter.events = self
+        devices.trust.onEnd = { [weak self] in self?.trustEnded(with: $0, $1) }
         sends.onEnd = { [weak self] in self?.sendEnded(successfully: $0) }
         // A path change (e.g. Airplane Mode toggled from Control Center, which
         // never backgrounds the app) is a hint to recheck — not a verdict by
@@ -1039,9 +1043,8 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     private func maybeAutoReconnect(to peer: Peer) {
-        guard settings.autoConnectOnStartup,
-              let peerDeviceID = peer.deviceID,
-              ConnectionPolicy.canReconnect(to: peer, history: connectionHistory),
+        guard let peerDeviceID = peer.deviceID,
+              ConnectionPolicy.connectsByItself(to: peer, choice: settings.autoConnect, history: connectionHistory),
               (peerStates[peer] ?? .idle) == .idle,
               !manuallyDisconnectedPeers.contains(peer.id) else { return }
         // When returning from background we always initiate so that the toast
@@ -1103,6 +1106,7 @@ extension SearchViewModel: PeerSessionEvents {
             // Receiving side already set .connected in acceptInvitation.
             haptics.success()
             connectionHistory.record(peer: peer)
+            devices.refresh()
             log.debug("didConnect — already connected (receiving side), history updated")
             return
         }
@@ -1110,6 +1114,7 @@ extension SearchViewModel: PeerSessionEvents {
         haptics.success()
         withAnimation { peerStates[peer] = next }
         connectionHistory.record(peer: peer)
+        devices.refresh()
         log.debug("didConnect — state → \(String(describing: next), privacy: .public); history updated")
         if quickResendUseCase.connectionSucceeded(peer) {
             quickSendPeer = peer
@@ -1126,6 +1131,7 @@ extension SearchViewModel: PeerSessionEvents {
     }
 
     public func peerDisconnected(_ peer: Peer) {
+        devices.trust.disconnected(peer)
         // A session drop mid-transfer is not a user-visible disconnect: the
         // data plane (HTTP upload in nsurlsessiond) keeps delivering after
         // the peer backgrounds and suspends. Keep them shown as connected and
@@ -1196,7 +1202,7 @@ extension SearchViewModel: PeerSessionEvents {
             return
         }
         // It may know us without marking the request, e.g. after losing its history.
-        if settings.autoConnectOnStartup, ConnectionPolicy.isKnown(peer, history: connectionHistory) {
+        if ConnectionPolicy.letsIn(peer, choice: settings.autoConnect, history: connectionHistory) {
             acceptKnownDevice(peer)
             return
         }
@@ -1234,7 +1240,7 @@ extension SearchViewModel: PeerSessionEvents {
             return
         }
         // With auto-connect off, don't silently accept — let the user decide.
-        guard settings.autoConnectOnStartup, ConnectionPolicy.isKnown(peer, history: connectionHistory) else {
+        guard ConnectionPolicy.letsIn(peer, choice: settings.autoConnect, history: connectionHistory) else {
             log.info("reconnectInvitationReceived — auto-connect off or peer not in history, asking about \(peer.displayName, privacy: .public)")
             askToAccept(peer)
             return
@@ -1272,9 +1278,53 @@ extension SearchViewModel: PeerSessionEvents {
         log.warning("peerKeyChanged — \(peer.displayName, privacy: .public)")
         guard !reconnectingPeers.contains(peer.id) else { return }
         connectionHistory.forgetKey(of: peer.deviceID)
+        devices.refresh()
         toastCenter.show(id: "keyChanged", duration: 6) {
             PeerToastCapsule(peer: peer, message: String(localized: "may be a different device. Connect again if you trust it.", comment: "Follows a device name in a toast: a device you connected to before couldn't prove it is the same one"))
         }
+    }
+
+    // MARK: - Trusted devices
+
+    /// A browser has no key to compare.
+    func canTrust(_ peer: Peer) -> Bool {
+        peerStates[peer] == .connected && !isBrowserVisitor(peer) && !devices.isTrusted(peer)
+    }
+
+    public func keysCompared(with peer: Peer, code: String) {
+        guard peerStates[peer] == .connected else { return }
+        haptics.warning()
+        devices.trust.codeArrived(code, from: peer)
+    }
+
+    public func comparisonAnswered(_ matches: Bool, by peer: Peer) { devices.trust.answered(matches, by: peer) }
+
+    func confirmTrust() {
+        haptics.light()
+        devices.trust.confirm()
+    }
+
+    private func trustEnded(with peer: Peer, _ outcome: TrustDeviceUseCase.Outcome) {
+        log.info("trustEnded — \(String(describing: outcome), privacy: .public)")
+        devices.refresh()
+        let message: String
+        switch outcome {
+        case .trusted:
+            haptics.success()
+            message = String(localized: "is trusted now", comment: "Follows a device name in a toast: the codes on both screens were the same")
+        case .refused:
+            haptics.heavy()
+            message = String(localized: "was not trusted", comment: "Follows a device name in a toast: comparing the codes was canceled there")
+        case .unanswered:
+            haptics.heavy()
+            message = String(localized: "needs the newest version of FileTransfer for this", comment: "Follows a device name in a toast: its app is too old to compare codes")
+        }
+        toastCenter.show(id: "trust", duration: 4) { PeerToastCapsule(peer: peer, message: message) }
+    }
+
+    func forget(_ record: ConnectionRecord) {
+        if let peer = connectedPeers.first(where: { $0.deviceID == record.deviceID }) { disconnect(from: peer) }
+        devices.forget(record.deviceID)
     }
 
     public func peerPinged(_ peer: Peer) {

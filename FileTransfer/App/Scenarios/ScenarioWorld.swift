@@ -67,6 +67,11 @@ final class ScenarioWorld {
         if let index = scenario.lastRecipient {
             connectionHistory.recordSend(to: [scenario.peers[index]])
         }
+        for index in scenario.trusted {
+            let peer = scenario.peers[index]
+            connectionHistory.record(peer: peer, connectedAt: .now - 73 * 60 * 60)
+            _ = connectionHistory.trust(peer)
+        }
         isSettled = scenario.me == nil
     }
 
@@ -108,6 +113,10 @@ final class ScenarioWorld {
                 service.deliverPhotos(ScenarioFiles.photos(count, in: folder, startingAt: 2), from: peers[from])
             case .invitation(let from):
                 service.deliverInvitation(from: peers[from])
+            case .compareCode(let with, let code):
+                service.deliverCode(code, with: peers[with])
+            case .openKnownDevices:
+                viewModel.devices.isOpen = true
             case .request(let to):
                 service.unanswered.insert(peers[to].id)
                 viewModel.connect(to: peers[to])
