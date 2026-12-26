@@ -20,7 +20,7 @@ public nonisolated enum DeviceKeyRead: @unchecked Sendable {
     /// It's there, but can't be read until the device is unlocked for the
     /// first time since it started.
     case locked
-    case failed
+    case failed(OSStatus)
 }
 
 /// This installation's certificate. Its key is made on first use and kept, on
@@ -57,9 +57,9 @@ public nonisolated final class DeviceCertificateStore: @unchecked Sendable {
                     save(key)
                     made = DeviceCertificate(key: key, name: name)
                 }
-            case .failed:
+            case .failed(let status):
                 // It won't get better by waiting. Other devices will ask.
-                Self.log.error("key not readable, using a temporary one")
+                Self.log.error("key not readable (\(status)), using a temporary one")
                 made = DeviceCertificate(key: P256.Signing.PrivateKey(), name: name)
             }
             return made
@@ -93,10 +93,10 @@ public nonisolated struct KeychainDeviceKey: DeviceKeyStorage {
         var found: CFTypeRef?
         switch SecItemCopyMatching(query.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found) {
         case errSecSuccess:
-            return (found as? Data).flatMap { try? P256.Signing.PrivateKey(rawRepresentation: $0) }.map(DeviceKeyRead.key) ?? .failed
+            return (found as? Data).flatMap { try? P256.Signing.PrivateKey(rawRepresentation: $0) }.map(DeviceKeyRead.key) ?? .failed(errSecDecode)
         case errSecItemNotFound: return readInEnclave()
         case errSecInteractionNotAllowed: return .locked
-        default: return .failed
+        case let status: return .failed(status)
         }
     }
 
@@ -112,10 +112,10 @@ public nonisolated struct KeychainDeviceKey: DeviceKeyStorage {
             kSecReturnRef: true,
         ] as CFDictionary, &found)
         switch status {
-        case errSecSuccess: return found.map { .enclaveKey($0 as! SecKey) } ?? .failed
+        case errSecSuccess: return found.map { .enclaveKey($0 as! SecKey) } ?? .failed(errSecDecode)
         case errSecItemNotFound: return .none
         case errSecInteractionNotAllowed: return .locked
-        default: return .failed
+        case let status: return .failed(status)
         }
     }
 

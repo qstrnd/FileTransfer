@@ -60,7 +60,7 @@ struct DeviceCertificateStoreTests {
     }
 
     @Test func anUnreadableKeyIsLeftAlone() {
-        storage.state = .failed
+        storage.state = .failed(-1)
         #expect(launch().certificate != nil && storage.saves == 0)
     }
 }

@@ -50,6 +50,16 @@ struct DeviceIdentityTests {
     }
 }
 
+struct MacEntitlementsTests {
+    /// Without it the Keychain refuses the Mac app, which then has another key,
+    /// and is another device, at every start. Only a signed Mac build shows it.
+    @Test func theMacAppMayUseTheKeychain() throws {
+        let file = URL(filePath: #filePath).appending(path: "../../../FileTransfer/FileTransfer-macOS.entitlements").standardized
+        let entitlements = try PropertyListSerialization.propertyList(from: Data(contentsOf: file), format: nil) as? [String: Any]
+        #expect(entitlements?["keychain-access-groups"] as? [String] == ["$(AppIdentifierPrefix)com.qstrnd.FileTransfer"])
+    }
+}
+
 struct MacNameFromHostNameTests {
     @Test func stripsDomainAndHyphens() {
         #expect(DeviceInfo.macName(fromHostName: "Andys-MacBook-Pro.local") == "Andys MacBook Pro")

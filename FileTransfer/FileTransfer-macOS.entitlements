@@ -17,6 +17,12 @@
 	<!-- Saving received photos and videos to Photos. -->
 	<key>com.apple.security.personal-information.photos-library</key>
 	<true/>
+	<!-- Keeping the key other devices know this Mac by. Without a group of its
+	     own, a Mac app can't use the Keychain. -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)com.qstrnd.FileTransfer</string>
+	</array>
 	<!-- Shared with the share extension, which leaves shared items here. -->
 	<key>com.apple.security.application-groups</key>
 	<array>
