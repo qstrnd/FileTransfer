@@ -31,7 +31,7 @@ Nothing below matters if a transfer fails. These close the known gaps.
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 
 4. ~~**Share extension.** "FileTransfer" in the system share sheet sends the selected items to a nearby device. This is the single biggest usage driver for a transfer app. The extension can't hold a connection itself, so it passes the items to the app through an App Group and opens it at a send screen. Effort: medium to large.~~ Done: the extension copies the items into an App Group and opens the app, which offers them in a card until they're sent or discarded. Checked in the simulator (Photos and Safari); a send to another device and the Mac build still need real hardware and a registered App Group (see TODO.md).
-5. ~~**Trusted devices.** Pair two devices once with a short code shown on both screens. After that, a trusted device connects without a request and its name can't be spoofed. Effort: medium to large (pairing UI).~~ Done: a six-digit code made from both devices' keys, compared once; Auto-connect can be limited to trusted devices, and Known Devices lists and forgets them. Checked by tests with real connections on one machine; two real devices are next.
+5. Dropped for now.
 6. ~~**Links and quick resend.** Send a URL that opens in the receiver's browser, which is a frequent want ("open this on my Mac"). Add a "Send to <last device>" shortcut. Effort: small.~~ Done: a lone http(s) URL arrives as a link that opens on the receiver's tap (sent as text, so older versions show text), and the ⋯ menu got "Send to <device>", since taken out again (`TransferFeatureFlags.quickResend`): it was unclear there. Checked by unit tests, and the new link views rendered in light and dark mode; the two-device flow is in TODO.md.
 7. ~~**Shortcuts and App Intents.** "Send clipboard to …" and "Send latest photo to …" for Shortcuts, Siri and the Action button. Builds on pasteboard sharing and auto-connect. Effort: medium.~~ Done, plus files, texts and the browser QR code. A shortcut leaves its items where the share extension does, and the app sends them once the named device is connected. Spoken phrases on a real device are next.
 
@@ -51,5 +51,5 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 
 ## Open questions
 
-- Is the main audience one person moving things between their own devices, or people sharing with others? The first favors trusted devices (5) and Shortcuts (7); the second favors the share extension (4) and receiving in a browser (8).
+- Is the main audience one person moving things between their own devices, or people sharing with others? The first favors Shortcuts (7); the second favors the share extension (4) and receiving in a browser (8).
 - ~~Will the app launch with ads, a paid unlock, or free?~~ Free with ads, and Remove Ads as a one-time purchase.

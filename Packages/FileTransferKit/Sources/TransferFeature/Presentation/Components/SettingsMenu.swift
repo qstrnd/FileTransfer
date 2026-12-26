@@ -48,7 +48,7 @@ struct SettingsMenu: View {
                 choiceMenu("Auto-connect", systemImage: "link",
                            current: Self.title(of: viewModel.autoConnect),
                            selection: $viewModel.autoConnect) {
-                    ForEach(AutoConnect.allCases, id: \.self) { Text(Self.title(of: $0)).tag($0) }
+                    ForEach(AutoConnect.available, id: \.self) { Text(Self.title(of: $0)).tag($0) }
                 }
                 choiceMenu("Keep History", systemImage: "clock.arrow.circlepath",
                            current: viewModel.historyRetention.title,

@@ -15,7 +15,7 @@ final class DuoSnapshotTests: XCTestCase {
     private static let scenarios = [
         "storyFind", "storyConnect", "storySend", "storyBrowser", "storyPermissions", "permissions", "feedback",
         "onboarding", "searching", "nearby", "connected",
-        "receivedText", "receivedLink", "receivedPhotos", "invitation", "trusting", "knownDevices", "connecting", "sending", "sendingPaused", "disconnecting", "sendingSeveral",
+        "receivedText", "receivedLink", "receivedPhotos", "invitation", "knownDevices", "connecting", "sending", "sendingPaused", "disconnecting", "sendingSeveral",
         "quickResend", "historyOff", "sharedItems", "sharedItemsWaiting", "browserAccess", "browserVisitor", "browserManage", "advertisement", "viewer",
     ]
 

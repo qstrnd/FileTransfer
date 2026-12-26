@@ -27,7 +27,7 @@ public final class KnownDevicesViewModel {
             // A device whose key is gone has to be accepted again, like a new one.
             .filter { $0.keyFingerprint != nil }
             .sorted { $0.lastConnected > $1.lastConnected }
-        trusted = Set(records.map(\.deviceID).filter { history.isTrusted($0) })
+        trusted = !TransferFeatureFlags.trustedDevices ? [] : Set(records.map(\.deviceID).filter { history.isTrusted($0) })
     }
 
     func isTrusted(_ peer: Peer) -> Bool { peer.deviceID.map(trusted.contains) ?? false }

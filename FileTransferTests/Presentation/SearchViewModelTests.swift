@@ -38,6 +38,8 @@ private final class SpyNearbyService: NearbySessionService {
     private(set) var cancelCalls: [Peer] = []
     func cancelConnection(to peer: Peer) { cancelCalls.append(peer) }
     func sendPing(to peer: Peer) { pingCalls.append(peer) }
+    private(set) var comparisonAnswers: [Bool] = []
+    func answerComparison(_ matches: Bool, to peer: Peer) { comparisonAnswers.append(matches) }
     func disconnect(from peer: Peer) { disconnectCalls.append(peer) }
     /// Runs when the view model rescans; stands in for the peers still nearby.
     var onRefreshDiscovery: () -> Void = {}
@@ -1316,6 +1318,21 @@ struct SearchViewModelTests {
         vm.peerLost(p)
         vm.peerDiscovered(p)
         #expect(await waitUntil { !service.connectCalls.isEmpty }, "but once it was away and came back")
+    }
+
+    // MARK: - Trusted devices (switched off)
+
+    @Test(.enabled(if: !TransferFeatureFlags.trustedDevices))
+    func askedToCompareCodes_declinesWithoutShowingAnything() {
+        let p = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: p)
+        #expect(history.trust(p))
+        let (vm, service, _) = makeVMWhileReceiving(from: p, history: history)
+        #expect(!vm.devices.isTrusted(p) && !vm.canTrust(p))
+        vm.keysCompared(with: p, code: "123456")
+        #expect(vm.devices.trust.request == nil)
+        #expect(service.comparisonAnswers == [false])
     }
 
     // MARK: - Abandoned incoming transfers

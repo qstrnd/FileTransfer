@@ -1411,11 +1411,14 @@ extension SearchViewModel: PeerSessionEvents {
 
     /// A browser has no key to compare.
     func canTrust(_ peer: Peer) -> Bool {
-        peerStates[peer] == .connected && !isBrowserVisitor(peer) && !devices.isTrusted(peer)
+        TransferFeatureFlags.trustedDevices
+            && peerStates[peer] == .connected && !isBrowserVisitor(peer) && !devices.isTrusted(peer)
     }
 
     public func keysCompared(with peer: Peer, code: String) {
         guard peerStates[peer] == .connected else { return }
+        // Asked by a version that has it.
+        guard TransferFeatureFlags.trustedDevices else { return service.answerComparison(false, to: peer) }
         haptics.warning()
         devices.trust.codeArrived(code, from: peer)
     }

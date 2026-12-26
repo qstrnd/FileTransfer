@@ -305,6 +305,7 @@ Some capabilities are gated off in `Domain/TransferFeatureFlags.swift` and are *
 
 - **Contact sharing** (`contactSharing`, off) — sending contacts is suspended. The "Contact" share action is hidden while the flag is off. Treat the contact send/receive path as frozen: no new features, and prefer not to reference it from new code.
 - **Quick resend** (`quickResend`, off) — "Send to <last device>" is hidden from the ⋯ menu because it was unclear there. Its scenario and snapshots still cover the dialog, so the code stays working.
+- **Trusted devices** (`trustedDevices`, off) — comparing codes, the checkmark, and "only trusted" under Auto-connect. Nothing of it may show or be mentioned to users while the flag is off, the privacy policy included; reviving it means adding all of that again. An "only trusted" choice stored before counts as Off.
 
 When a flag is off, keep its code paths intact (so it can be revived) but inert. New entry points for a suspended feature must stay behind its flag.
 
