@@ -45,6 +45,7 @@ graph TD
   App --> Services
   App --> Core
   Widget --> LiveActivity
+  Widget --> ShareHandoff
   Share --> ShareHandoff
 
   TransferFeature --> AdsFeature
@@ -88,7 +89,7 @@ graph TD
 | OnboardingFeature | FileTransferKit | Name and emoji | Domain, CoreUtilities, CoreSystem, CoreUI |
 | TransferFeature | FileTransferKit | The main screen, the curtain, history and viewer | Domain, ShareHandoff, AdsFeature, CoreRating, CoreUI, CoreSystemInterfaces, CoreUtilities |
 | FileTransfer (app) | app target | Wiring, scenarios, AdMob, the web page's files | all |
-| TransferWidget | app target | The Live Activity | LiveActivity |
+| TransferWidget | app target | The Live Activity, the Home Screen widget and the controls | LiveActivity, ShareHandoff |
 | ShareExtension | app target | The share sheet entry | ShareHandoff |
 
 `TransferFeature` importing `AdsFeature` is the only link between features: the main screen has a slot for the ad.

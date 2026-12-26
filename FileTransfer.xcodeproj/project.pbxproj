@@ -30,6 +30,7 @@
 		C0DE00000000000000000023 /* OnboardingFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000024 /* OnboardingFeature */; };
 		C0DE00000000000000000025 /* TransferFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000026 /* TransferFeature */; };
 		C0DE00000000000000000027 /* LiveActivity in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000028 /* LiveActivity */; };
+		C0DE0000000000000000002B /* ShareHandoff in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000002C /* ShareHandoff */; };
 		C0DE00000000000000000029 /* ShareHandoff in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000002A /* ShareHandoff */; };
 /* End PBXBuildFile section */
 
@@ -102,6 +103,13 @@
 			);
 			target = AF17DEC0DE00000000000004 /* TransferWidget */;
 		};
+		AF17DEC0DE00000000000010 /* Exceptions for "TransferWidget" folder in "FileTransfer" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				ControlIntents.swift,
+			);
+			target = A1628F1C2FE9C5CA00A4A1D3 /* FileTransfer */;
+		};
 		5E4AEE7E0000000000000006 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -134,6 +142,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				AF17DEC0DE0000000000000F /* Exceptions for "TransferWidget" folder in "TransferWidget" target */,
+				AF17DEC0DE00000000000010 /* Exceptions for "TransferWidget" folder in "FileTransfer" target */,
 			);
 			path = TransferWidget;
 			sourceTree = "<group>";
@@ -195,6 +204,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				C0DE00000000000000000027 /* LiveActivity in Frameworks */,
+				C0DE0000000000000000002B /* ShareHandoff in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -345,6 +355,7 @@
 			name = TransferWidget;
 			packageProductDependencies = (
 				C0DE00000000000000000028 /* LiveActivity */,
+				C0DE0000000000000000002C /* ShareHandoff */,
 			);
 			productName = TransferWidget;
 			productReference = AF17DEC0DE00000000000001 /* TransferWidget.appex */;
@@ -1155,6 +1166,10 @@
 		C0DE00000000000000000028 /* LiveActivity */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = LiveActivity;
+		};
+		C0DE0000000000000000002C /* ShareHandoff */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShareHandoff;
 		};
 		C0DE0000000000000000002A /* ShareHandoff */ = {
 			isa = XCSwiftPackageProductDependency;

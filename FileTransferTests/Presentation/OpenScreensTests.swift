@@ -34,8 +34,12 @@ struct OpenScreensTests {
         try await body(curtain)
     }
 
-    private func show(_ screen: UIViewController, over presenter: UIViewController) async {
-        await withCheckedContinuation { done in presenter.present(screen, animated: false) { done.resume() } }
+    private func show(_ screen: UIViewController, over presenter: UIViewController) async throws {
+        // On a busy machine the presenter may still be on its way into the
+        // window. UIKit then refuses, and never calls a completion.
+        try #require(await poll { presenter.viewIfLoaded?.window != nil && !presenter.isBeingPresented }, "The presenter never got into the window")
+        presenter.present(screen, animated: false)
+        try #require(await poll { screen.viewIfLoaded?.window != nil && !screen.isBeingPresented }, "The screen never appeared")
     }
 
     private func viewer() -> UIViewController {
@@ -51,8 +55,8 @@ struct OpenScreensTests {
     @Test func aShareClosesTheViewerAndWhatIsOnIt() async throws {
         try await withCurtain { curtain in
             let viewer = viewer()
-            await show(viewer, over: curtain)
-            await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
+            try await show(viewer, over: curtain)
+            try await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
             OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
         }
@@ -62,8 +66,8 @@ struct OpenScreensTests {
     @Test func aShareClosesTheViewerWhileItsShareSheetIsClosing() async throws {
         try await withCurtain { curtain in
             let viewer = viewer()
-            await show(viewer, over: curtain)
-            await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
+            try await show(viewer, over: curtain)
+            try await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
             viewer.dismiss(animated: true)
             OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
@@ -74,7 +78,7 @@ struct OpenScreensTests {
     @Test func otherScreensStay() async throws {
         try await withCurtain { curtain in
             let other = UIViewController()
-            await show(other, over: curtain)
+            try await show(other, over: curtain)
             OpenScreens.closeForSharedItems()
             for _ in 0..<50 { try? await Task.sleep(for: .milliseconds(10)) }
             #expect(curtain.presentedViewController === other && !other.isBeingDismissed)

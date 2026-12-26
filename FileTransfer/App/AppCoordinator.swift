@@ -121,7 +121,7 @@ final class AppCoordinator {
     /// What Shortcuts and Siri leave to send, and the screen they open.
     private func followIntents() {
         SendIntentInbox.onArrival = { [weak self] in self?.searchViewModel?.refreshSharedItems() }
-        SendIntentInbox.onOpenBrowserAccess = { [weak self] in self?.searchViewModel?.browserAccess?.openSheet() }
+        LaunchActionInbox.handler = { [weak self] in self?.start($0) }
         FileTransferShortcuts.updateAppShortcutParameters()
     }
 
@@ -289,8 +289,27 @@ final class AppCoordinator {
     /// items. Before onboarding is done there's no Search screen yet; it
     /// picks the items up when it starts.
     func handleOpenURL(_ url: URL) {
+        if let action = LaunchAction(url: url) { return start(action) }
         guard ShareHandoffLink.isShareLink(url) else { return }
         searchViewModel?.refreshSharedItems()
+    }
+
+    /// From a widget, a control or a shortcut.
+    private func start(_ action: LaunchAction) {
+        Task {
+            do {
+                switch action {
+                case .clipboard: try await SendIntentInbox.leaveClipboard()
+                case .latestPhoto: try await SendIntentInbox.leaveLatestPhoto()
+                case .browser:
+                    await AppActivity.untilActive()
+                    searchViewModel?.browserAccess?.openSheet()
+                }
+            } catch {
+                let reason = (error as? SendIntentError)?.localizedStringResource
+                searchViewModel?.showNothingToSend(reason.map { String(localized: $0) } ?? error.localizedDescription)
+            }
+        }
     }
 
     // MARK: - Factory

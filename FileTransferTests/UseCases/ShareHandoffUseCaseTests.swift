@@ -3,6 +3,7 @@
 import Foundation
 @testable import ShareHandoff
 import Testing
+import UIKit
 @testable import TransferFeature
 
 /// The App Group store and the use case over it, on a temporary folder: what
@@ -81,6 +82,25 @@ struct ShareHandoffUseCaseTests {
         #expect(manifest.items.map(\.kind) == [.file, .text])
         #expect(manifest.items.map(\.fileName) == ["Trip.pdf", nil])
         #expect(manifest.items.last?.text == "Hello" && manifest.recipient == fox)
+    }
+
+    @Test func theClipboard_isReadLikeAShare() async throws {
+        defer { try? FileManager.default.removeItem(at: base) }
+        let board = UIPasteboard.withUniqueName()
+        defer { UIPasteboard.remove(withName: board.name) }
+        let importer = SharedItemImporter(store: store)
+        func items() async throws -> [ShareHandoffItem.Kind] {
+            let id = try await importer.importItems(from: board.itemProviders)
+            return try #require(store.entries().first { $0.id == id }?.manifest).items.map(\.kind)
+        }
+        board.string = "Hello"
+        #expect(try await items() == [.text])
+        board.url = URL(string: "https://example.com")
+        #expect(try await items() == [.url])
+        board.image = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).image { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
+        #expect(try await items() == [.image])
+        board.items = []
+        await #expect(throws: ShareHandoffError.empty) { try await items() }
     }
 
     // MARK: - Store

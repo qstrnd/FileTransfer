@@ -328,6 +328,7 @@ CI (`.github/workflows/tests.yml`) runs the unit tests on every pull request, wh
   - *A test failed*: see below. A test that fails on CI but not locally is a timing bug in the test or app: CI simulators are slower.
 - **Scenario code stays Debug-only** (`#if DEBUG`): a Release build must never be able to start on scripted devices.
 - **Endless animations read `@Environment(\.freezesMotion)`** and hold a fixed frame when it's set (scenario mode sets it at the root). It's the one environment value outside app-scoped state, so a new looping animation can join it without threading a flag through every view. Snapshots of a moving animation never match.
+- **Sign the build when you try widgets or controls in the simulator** (leave out `CODE_SIGNING_ALLOWED=NO`, pass `CODE_SIGN_IDENTITY=-`). An unsigned extension can't ask iOS about its actions, and a control on it crashes.
 - **CI builds the `UnitTests` scheme** (the app and `FileTransferTests`), not `FileTransfer`, so it doesn't build the UI tests it never runs. Add a new unit test target to both schemes.
 - **A test that fails is a bug to find, never something to re-run until it passes.** A test that fails only sometimes is a timing bug in the test or the app.
 - **Measure before and after when you touch the transfer path**: `TEST_RUNNER_FT_BENCHMARK=1 xcodebuild test … -only-testing:FileTransferTests/TransferBenchmark` sends large, medium and many small files between two devices in one process, with and without an imitated Wi-Fi, and prints lines that start with `BENCH`. It never runs otherwise.
