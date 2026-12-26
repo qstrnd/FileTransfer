@@ -379,6 +379,53 @@ public final class NetworkNearbyService: NearbySessionService {
     public func sendPing(to peer: Peer) { post(.ping, to: peer) }
     public func sendPong(to peer: Peer) { post(.pong, to: peer) }
 
+    // MARK: - Comparing keys
+
+    public func compareKeys(with peer: Peer) {
+        guard let link = links[peer.id], link.phase == .connected else { return }
+        let nonce = KeyComparison.makeNonce()
+        link.comparison = .asked(nonce: nonce)
+        link.post(.compareKeys(commitment: KeyComparison.commitment(to: nonce, askingKey: certificate.fingerprint)))
+    }
+
+    public func answerComparison(_ matches: Bool, to peer: Peer) {
+        if !matches { links[peer.id]?.comparison = nil }
+        post(.keysMatch(matches), to: peer)
+    }
+
+    private func received(commitment: Data, on link: PeerLink) {
+        if case .asked = link.comparison, let id = link.peer.deviceID, deviceID.uuidString < id.uuidString {
+            // Both asked at once. By the same rule, the other device answers
+            // our question and drops its own.
+            return
+        }
+        let nonce = KeyComparison.makeNonce()
+        link.comparison = .answered(nonce: nonce, commitment: commitment)
+        link.post(.keyNonce(nonce))
+    }
+
+    private func received(nonce: Data, on link: PeerLink) {
+        guard let comparison = link.comparison, let key = link.peer.keyFingerprint else { return }
+        // Each number counts once: a second one would be a second try.
+        link.comparison = nil
+        guard nonce.count == KeyComparison.nonceLength else { return }
+        switch comparison {
+        case .asked(let own):
+            link.post(.keyNonce(own))
+            delegate?.didCompareKeys(with: link.peer, code: KeyComparison.code(
+                askingKey: certificate.fingerprint, answeringKey: key, askingNonce: own, answeringNonce: nonce))
+        case .answered(let own, let commitment):
+            guard KeyComparison.commitment(to: nonce, askingKey: key) == commitment else {
+                Self.log.warning("the number doesn't fit what was promised — refusing")
+                link.post(.keysMatch(false))
+                delegate?.didAnswerComparison(false, from: link.peer)
+                return
+            }
+            delegate?.didCompareKeys(with: link.peer, code: KeyComparison.code(
+                askingKey: key, answeringKey: certificate.fingerprint, askingNonce: nonce, answeringNonce: own))
+        }
+    }
+
     private func post(_ message: PeerMessage, to peer: Peer) {
         guard let link = links[peer.id], link.phase == .connected else {
             Self.log.warning("nothing sent — not connected")
@@ -446,6 +493,14 @@ public final class NetworkNearbyService: NearbySessionService {
             } else {
                 delegate?.didReportReceived(bytes, ofItem: itemKey, from: link.peer)
             }
+
+        case (.connected, .compareKeys(let commitment)):
+            received(commitment: commitment, on: link)
+        case (.connected, .keyNonce(let nonce)):
+            received(nonce: nonce, on: link)
+        case (.connected, .keysMatch(let matches)):
+            if !matches { link.comparison = nil }
+            delegate?.didAnswerComparison(matches, from: link.peer)
 
         default:
             // Not now, or not on this stream.

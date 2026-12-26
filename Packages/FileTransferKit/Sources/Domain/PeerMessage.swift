@@ -27,6 +27,12 @@ public nonisolated enum PeerMessage: Codable, Equatable, Sendable {
     /// How much of an item has arrived so far, for the sender's progress bar.
     case received(itemKey: String, bytes: Int64)
 
+    // Comparing a code on both screens, see `KeyComparison`.
+    case compareKeys(commitment: Data)
+    case keyNonce(Data)
+    /// Whether the person there says the codes are the same.
+    case keysMatch(Bool)
+
     /// Starts a stream of its own, followed by the file's bytes.
     case file(PeerFileHeader)
     /// Answers `file` once every byte is stored.

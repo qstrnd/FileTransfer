@@ -133,6 +133,25 @@ public struct SearchView: View {
             hideDelay: 0.45
         ))
         .background(PinnedWindow(
+            content: TrustAlert(
+                request: viewModel.devices.trust.request,
+                onConfirm: { viewModel.confirmTrust() },
+                onCancel: { viewModel.devices.trust.cancel() }
+            ),
+            isVisible: viewModel.devices.trust.request != nil,
+            isInteractive: true,
+            hideDelay: 0.45
+        ))
+        .sheet(isPresented: Bindable(viewModel.devices).isOpen) {
+            KnownDevicesView(
+                devices: viewModel.devices,
+                connectedPeers: viewModel.connectedPeers,
+                onTrust: { viewModel.devices.startTrusting($0) },
+                onForget: { viewModel.forget($0) },
+                onClose: { viewModel.devices.isOpen = false }
+            )
+        }
+        .background(PinnedWindow(
             content: ReceivedTextAlert(
                 message: viewModel.receivedMessage,
                 historyChoice: historyChoice(for:),
@@ -217,6 +236,7 @@ public struct SearchView: View {
             mediaPicker = nil
             filePicker = nil
             showContactPicker = false
+            viewModel.devices.isOpen = false
             viewModel.closeWindowsForSharedItems()
         }
         .sheet(item: $textShare) { destination in
@@ -341,6 +361,7 @@ public struct SearchView: View {
             onEditProfile: { viewModel.goBack() },
             onShowHowItWorks: onShowHowItWorks,
             onShowPermissions: onShowPermissions,
+            onShowDevices: { viewModel.devices.isOpen = true },
             onSendFeedback: onSendFeedback,
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },

@@ -14,6 +14,9 @@ struct PeerCell: View {
     var onDisconnect: (() -> Void)?
     /// On the web page in a browser, not a device with the app.
     var isBrowserVisitor = false
+    var isTrusted = false
+    /// Offered in the bubble's menu when set.
+    var onTrust: (() -> Void)?
     var size: CGFloat = 100
 
     // Both are driven by local state so they can fade independently
@@ -71,6 +74,12 @@ struct PeerCell: View {
                             .foregroundStyle(Color.accentColor)
                             .glassBubble(diameter: 28)
                             .accessibilityLabel(Text("In a browser"))
+                    } else if isTrusted {
+                        Image(systemName: "checkmark.seal.fill")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
+                            .glassBubble(diameter: 28)
+                            .accessibilityLabel(Text("Trusted"))
                     }
                 }
 
@@ -83,6 +92,9 @@ struct PeerCell: View {
         }
         .buttonStyle(.plain)
         .disabled(state == .connecting)
+        .modifier(PeerMenu(
+            onTrust: state == .connected ? onTrust : nil,
+            onDisconnect: state == .connected ? onDisconnect ?? onTap : nil))
         // Outside the button: a disabled button's label takes no taps. One badge
         // for both states, so it stays put when a request becomes a connection.
         .overlay(alignment: .top) {
@@ -140,6 +152,27 @@ struct PeerCell: View {
         withAnimation(.easeIn(duration: 0.2).delay(0.1)) { lockOpacity = 1 }
         // Fade-out is handled by onChange(of: state) when state → .idle,
         // so ring and lock disappear together over rejectedFadeDuration.
+    }
+}
+
+// MARK: - PeerMenu
+
+/// A connected bubble's menu; nothing for the others, whose tap says it all.
+private struct PeerMenu: ViewModifier {
+    let onTrust: (() -> Void)?
+    let onDisconnect: (() -> Void)?
+
+    func body(content: Content) -> some View {
+        // Always there, or connecting would make a new bubble. An empty menu
+        // doesn't open.
+        content.contextMenu {
+            if let onTrust {
+                Button("Trust This Device", systemImage: "checkmark.seal", action: onTrust)
+            }
+            if let onDisconnect {
+                Button("Disconnect", systemImage: "minus.circle", action: onDisconnect)
+            }
+        }
     }
 }
 

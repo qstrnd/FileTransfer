@@ -272,7 +272,7 @@ struct SearchViewModelTests {
         let peerID = UUID()
         history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
-        vm.settings.autoConnectOnStartup = false
+        vm.settings.autoConnect = .off
         vm.handleForeground()
         let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
 
@@ -289,7 +289,7 @@ struct SearchViewModelTests {
         let peerID = UUID()
         history.record(ConnectionRecord(deviceID: peerID, displayName: "🐟 Fish", lastConnected: .now, keyFingerprint: "key"))
         let (vm, service) = makeVM(history: history)
-        vm.settings.autoConnectOnStartup = false
+        vm.settings.autoConnect = .off
         let p = Peer(displayName: "🐟 Fish", deviceID: peerID, keyFingerprint: "key")
         vm.peerDiscovered(p)
 

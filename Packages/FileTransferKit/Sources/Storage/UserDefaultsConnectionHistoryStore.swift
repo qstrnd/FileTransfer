@@ -24,6 +24,10 @@ public final class UserDefaultsConnectionHistoryStore: ConnectionHistoryStore {
         save(records)
     }
 
+    public func remove(_ deviceID: UUID) {
+        save(allRecords().filter { $0.deviceID != deviceID })
+    }
+
     public func allRecords() -> [ConnectionRecord] {
         guard let data = defaults.data(forKey: key),
               let decoded = try? JSONDecoder().decode([ConnectionRecord].self, from: data)

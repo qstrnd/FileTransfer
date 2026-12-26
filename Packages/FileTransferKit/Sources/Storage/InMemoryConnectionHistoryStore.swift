@@ -20,5 +20,9 @@ public final class InMemoryConnectionHistoryStore: ConnectionHistoryStore {
         }
     }
 
+    public func remove(_ deviceID: UUID) {
+        records.removeAll { $0.deviceID == deviceID }
+    }
+
     public func allRecords() -> [ConnectionRecord] { records }
 }

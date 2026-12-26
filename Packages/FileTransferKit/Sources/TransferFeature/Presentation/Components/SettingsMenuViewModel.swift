@@ -29,12 +29,10 @@ public final class SettingsMenuViewModel {
     /// Whether new transfers are recorded to history at all.
     var isHistoryEnabled: Bool { historyRetention.isRecordingEnabled }
 
-    /// When on (the default), the app automatically (re)connects to previously
-    /// connected devices as they're discovered. When off, all connections are
-    /// initiated manually — nothing auto-connects and incoming reconnect
-    /// invitations fall back to the manual accept/decline alert.
-    var autoConnectOnStartup: Bool {
-        didSet { defaults.set(autoConnectOnStartup, forKey: Self.autoConnectKey) }
+    /// Which devices connect by themselves as they're discovered, and are let
+    /// in without the accept/decline alert.
+    var autoConnect: AutoConnect {
+        didSet { defaults.set(autoConnect.rawValue, forKey: Self.autoConnectKey) }
     }
 
     private let historyStore: any TransferHistoryStoring
@@ -42,7 +40,9 @@ public final class SettingsMenuViewModel {
     private let defaults: UserDefaults
 
     static let retentionKey = "ft.historyRetentionDays"
-    static let autoConnectKey = "ft.autoConnectOnStartup"
+    static let autoConnectKey = "ft.autoConnect"
+    /// On or off, before there were trusted devices.
+    static let formerAutoConnectKey = "ft.autoConnectOnStartup"
 
     public init(
         historyStore: any TransferHistoryStoring,
@@ -57,8 +57,8 @@ public final class SettingsMenuViewModel {
         // user hasn't chosen yet the key is absent (not 0), so default to 1 Month.
         let stored = defaults.object(forKey: Self.retentionKey) as? Int
         historyRetention = stored.flatMap(HistoryRetention.init(rawValue:)) ?? .month
-        // Absent key → on by default.
-        autoConnectOnStartup = defaults.object(forKey: Self.autoConnectKey) as? Bool ?? true
+        autoConnect = defaults.string(forKey: Self.autoConnectKey).flatMap(AutoConnect.init(rawValue:))
+            ?? (defaults.object(forKey: Self.formerAutoConnectKey) as? Bool == false ? .off : .known)
         historyStore.isRecordingEnabled = historyRetention.isRecordingEnabled
         cleanHistory()
     }

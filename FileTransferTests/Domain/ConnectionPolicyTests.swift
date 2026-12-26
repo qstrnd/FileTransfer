@@ -55,6 +55,37 @@ struct ConnectionPolicyTests {
         #expect(!ConnectionPolicy.isKnown(Peer(displayName: "🐟 Fish", keyFingerprint: "a"), history: history(key: "a")))
     }
 
+    @Test func onlyTrusted_letsInOnlyTrustedDevices() {
+        let history = history(key: "a")
+        let proven = fish(key: "a"), found = fish(key: nil)
+        #expect(ConnectionPolicy.letsIn(proven, choice: .known, history: history))
+        #expect(ConnectionPolicy.connectsByItself(to: found, choice: .known, history: history))
+        #expect(!ConnectionPolicy.letsIn(proven, choice: .trusted, history: history))
+        #expect(!ConnectionPolicy.connectsByItself(to: found, choice: .trusted, history: history))
+        #expect(!history.trust(fish(key: "b")) && !history.trust(found))
+        #expect(history.trust(proven))
+        #expect(ConnectionPolicy.letsIn(proven, choice: .trusted, history: history))
+        #expect(ConnectionPolicy.connectsByItself(to: found, choice: .trusted, history: history))
+        #expect(!ConnectionPolicy.letsIn(fish(key: "b"), choice: .trusted, history: history))
+        #expect(!ConnectionPolicy.letsIn(proven, choice: .off, history: history))
+        #expect(!ConnectionPolicy.connectsByItself(to: found, choice: .off, history: history))
+    }
+
+    @Test func trustGoesWithTheKey() {
+        let history = history(key: "a")
+        _ = history.trust(fish(key: "a"))
+        history.record(peer: fish(key: "a"))
+        history.recordSend(to: [fish(key: nil)])
+        #expect(history.isTrusted(id))
+        history.record(peer: fish(key: "b"))
+        #expect(!history.isTrusted(id))
+        _ = history.trust(fish(key: "b"))
+        history.forgetKey(of: id)
+        #expect(!history.isTrusted(id))
+        history.remove(id)
+        #expect(history.allRecords().isEmpty)
+    }
+
     @Test func canReconnect_onceAKeyIsSaved() {
         #expect(ConnectionPolicy.canReconnect(to: fish(key: nil), history: history(key: "a")))
         #expect(!ConnectionPolicy.canReconnect(to: Peer(displayName: "🐟 Fish"), history: history(key: "a")))

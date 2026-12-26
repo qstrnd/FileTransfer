@@ -11,6 +11,7 @@ struct SettingsMenu: View {
     var onEditProfile: () -> Void
     var onShowHowItWorks: () -> Void
     var onShowPermissions: () -> Void
+    var onShowDevices: () -> Void
     /// Opens the feedback form. Without one, "Send Feedback" opens the app's
     /// web page, which says how to write.
     var onSendFeedback: (() -> Void)? = nil
@@ -43,10 +44,11 @@ struct SettingsMenu: View {
                 Button("Permissions", systemImage: "hand.raised") { onShowPermissions() }
             }
             Section {
+                Button("Known Devices", systemImage: "laptopcomputer.and.iphone") { onShowDevices() }
                 choiceMenu("Auto-connect", systemImage: "link",
-                           current: Self.autoConnectTitle(viewModel.autoConnectOnStartup),
-                           selection: $viewModel.autoConnectOnStartup) {
-                    ForEach([true, false], id: \.self) { Text(Self.autoConnectTitle($0)).tag($0) }
+                           current: Self.title(of: viewModel.autoConnect),
+                           selection: $viewModel.autoConnect) {
+                    ForEach(AutoConnect.allCases, id: \.self) { Text(Self.title(of: $0)).tag($0) }
                 }
                 choiceMenu("Keep History", systemImage: "clock.arrow.circlepath",
                            current: viewModel.historyRetention.title,
@@ -110,9 +112,12 @@ struct SettingsMenu: View {
         }
     }
 
-    /// Says what it connects to instead of "On": only devices connected before.
-    private static func autoConnectTitle(_ isOn: Bool) -> String {
-        isOn ? String(localized: "Known Devices", comment: "Auto-connect choice: connect by itself to devices connected before")
-             : String(localized: "Off")
+    /// Says what it connects to instead of "On".
+    private static func title(of choice: AutoConnect) -> String {
+        switch choice {
+        case .known: String(localized: "Known Devices", comment: "Auto-connect choice: connect by itself to devices connected before")
+        case .trusted: String(localized: "Trusted Devices", comment: "Auto-connect choice: connect by itself only to devices whose code was compared")
+        case .off: String(localized: "Off")
+        }
     }
 }

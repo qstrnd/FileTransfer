@@ -30,6 +30,13 @@ final class PeerLink {
     /// Files on their way to the other device, by item key.
     var outgoing: [String: OutgoingFile] = [:]
 
+    /// How far working out a code with the other device has got.
+    enum Comparison {
+        case asked(nonce: Data)
+        case answered(nonce: Data, commitment: Data)
+    }
+    var comparison: Comparison?
+
     /// Messages leave in the order they were posted.
     private let outbox = AsyncStream.makeStream(of: PeerMessage.self)
     private var isWriting = false
