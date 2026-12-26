@@ -226,6 +226,33 @@ struct NetworkNearbyServiceTests {
         #expect(!impostor.events.contains { $0.hasPrefix("text") })
     }
 
+    @Test func reconnectingToADeviceThatIsAsking_doesNotLetAnImpostorIn() async {
+        let fox = Device("🦊 Fox"), impostor = Device("🦉 Owl")
+        defer { fox.service.stop(); impostor.service.stop() }
+        await impostor.finds(fox)
+        impostor.service.connect(to: fox.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "reconnects 🦉 Owl" })
+        // Auto-connect, while the user is still being asked.
+        let expected = Peer(displayName: "🦉 Owl", deviceID: impostor.id, keyFingerprint: "the real owl's key")
+        fox.service.connect(to: expected, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "disconnected 🦉 Owl" })
+        #expect(fox.events == ["reconnects 🦉 Owl", "wrong key 🦉 Owl", "disconnected 🦉 Owl"])
+        #expect(!impostor.events.contains { $0.hasPrefix("connected") })
+        // The request is still there for the user to answer.
+        fox.service.acceptInvitation(from: impostor.peer)
+        #expect(await Self.wait { impostor.events.last == "connected 🦊 Fox" })
+    }
+
+    @Test func reconnectingToADeviceThatIsAsking_withTheRightKey_connects() async {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
+        defer { fox.service.stop(); owl.service.stop() }
+        await owl.finds(fox)
+        owl.service.connect(to: fox.peer, isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "reconnects 🦉 Owl" })
+        fox.service.connect(to: Peer(displayName: "🦉 Owl", deviceID: owl.id, keyFingerprint: owl.certificate.fingerprint), isReconnect: true)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" && owl.events.last == "connected 🦊 Fox" })
+    }
+
     @Test func theRightKeyReconnects() async {
         let fox = Device("🦊 Fox"), owl = Device("🦉 Owl")
         defer { fox.service.stop(); owl.service.stop() }

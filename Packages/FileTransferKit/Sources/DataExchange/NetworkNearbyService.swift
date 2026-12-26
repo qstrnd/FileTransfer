@@ -203,8 +203,19 @@ public final class NetworkNearbyService: NearbySessionService {
 
     public func connect(to peer: Peer, isReconnect: Bool) {
         if let link = links[peer.id] {
-            // They asked in the meantime: that settles it for both.
-            if link.phase == .asking { acceptInvitation(from: peer) }
+            if link.phase == .asking {
+                // They asked in the meantime: that settles it for both, if it's
+                // really them. Otherwise the request waits for the user.
+                if let expected = peer.keyFingerprint, expected != link.peer.keyFingerprint {
+                    Self.log.warning("asked with another key — not accepting")
+                    Task {
+                        self.delegate?.didFindDifferentKey(for: peer)
+                        self.delegate?.didDisconnect(peer: peer)
+                    }
+                } else {
+                    acceptInvitation(from: peer)
+                }
+            }
             // Still connected, which the caller lost track of.
             if link.phase == .connected {
                 Task {

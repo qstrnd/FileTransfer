@@ -860,6 +860,26 @@ struct SearchViewModelTests {
         #expect(service.acceptCallCount == 0 && vm.pendingInvitationFrom == impostor)
     }
 
+    @Test(arguments: [true, false])
+    func autoConnect_doesNotAnswerForTheUser(asksFirst: Bool) async {
+        let known = peer("🦊 Fox"), other = peer("🦉 Owl")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: known)
+        history.record(peer: other)
+        let (vm, service) = makeVM(history: history)
+        let impostor = Peer(displayName: "🦊 Fox", deviceID: known.deviceID, keyFingerprint: "other")
+        vm.handleForeground()   // this device would ask by itself
+        if asksFirst { vm.reconnectInvitationReceived(from: impostor) }
+        vm.peerDiscovered(Peer(displayName: "🦊 Fox", deviceID: known.deviceID))
+        if !asksFirst { vm.reconnectInvitationReceived(from: impostor) }
+        // Found later, so once this one is connected to, the first one's turn is over.
+        await Task.yield()
+        vm.peerDiscovered(other)
+        #expect(await waitUntil { service.connectCalls.contains { $0.peer == other } })
+        #expect(service.connectCalls.map(\.peer) == [other] && service.acceptCallCount == 0)
+        #expect(vm.pendingInvitationFrom == impostor)
+    }
+
     @Test func keyChanged_afterATap_saysSoAndStartsOver() {
         let known = peer("🦊 Fox")
         let history = InMemoryConnectionHistoryStore()
@@ -1396,6 +1416,21 @@ struct SearchViewModelTests {
         vm.dropStalledReception(now: t0.addingTimeInterval(SearchViewModel.receiveStallTimeout + 5))
         #expect(vm.receivingFileTransfer == nil)
         #expect(toastCenter.shownIDs.contains("transferAbandoned"))
+    }
+
+    @Test func aDeviceWithTheSameName_doesNotCutTheOthersTransferShort() {
+        let one = peer("🦊 Fox"), other = peer("🦊 Fox")
+        let (vm, _, _) = makeVMWhileReceiving(from: other)
+        vm.peerDiscovered(one)
+        vm.peerStates[one] = .connecting
+        vm.peerConnected(one)
+        vm.fileTransferStarted(transferID: "t2", totalCount: 1, from: one)
+        vm.peerDisconnected(one)   // no goodbye: it may still come back
+        #expect(vm.peerStates == [one: .connected, other: .connected])
+
+        vm.dropStalledReception(now: .now.addingTimeInterval(SearchViewModel.receiveStallTimeoutWithoutConnection + 5))
+        #expect(vm.receivingFileTransfers.map(\.id) == ["t1"])
+        #expect(vm.peerStates == [one: .idle, other: .connected])
     }
 
     /// Nothing is lost when the service keeps what arrived, so nothing says so either.

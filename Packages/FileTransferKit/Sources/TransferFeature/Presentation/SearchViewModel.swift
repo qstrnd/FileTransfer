@@ -1125,6 +1125,8 @@ extension SearchViewModel: PeerSessionEvents {
         guard let peerDeviceID = peer.deviceID,
               ConnectionPolicy.connectsByItself(to: peer, choice: settings.autoConnect, history: connectionHistory),
               (peerStates[peer] ?? .idle) == .idle,
+              // The user is being asked about it, and nothing else may answer.
+              pendingInvitationFrom != peer,
               !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
         // A device that was just opened always asks: the other one may not have
         // noticed yet that it was gone. Otherwise one of the two does. If both
@@ -1136,8 +1138,9 @@ extension SearchViewModel: PeerSessionEvents {
         Task {
             // Brief settle delay before inviting.
             try? await Task.sleep(for: .milliseconds(500))
-            // Either side may have disconnected on purpose meanwhile.
-            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle,
+            // Either side may have disconnected on purpose meanwhile, or it
+            // asked in a way that needs the user's answer.
+            guard discoveredPeers.contains(peer), (peerStates[peer] ?? .idle) == .idle, pendingInvitationFrom != peer,
                   !manuallyDisconnectedPeers.contains(peer.id), !goodbyes.contains(peer.id) else { return }
             log.info("peerDiscovered — auto-reconnecting to \(peer.displayName, privacy: .public)")
             initiateConnect(to: peer, isReconnect: true)
@@ -1729,14 +1732,15 @@ extension SearchViewModel: PeerSessionEvents {
     /// on; otherwise the sender gave up while its "abandoned" message couldn't
     /// reach us, e.g. while we were suspended.
     func dropStalledReception(now: Date) {
-        let pending = receivingMediaTransfers.filter { !$0.isComplete }.map { (id: $0.id, sender: $0.senderName) }
-            + receivingFileTransfers.filter { !$0.isComplete }.map { (id: $0.id, sender: $0.senderName) }
-        for (id, sender) in pending {
+        let pending = receivingMediaTransfers.filter { !$0.isComplete }.map { (id: $0.id, sender: $0.senderName, senderID: $0.senderID) }
+            + receivingFileTransfers.filter { !$0.isComplete }.map { (id: $0.id, sender: $0.senderName, senderID: $0.senderID) }
+        for (id, sender, senderID) in pending {
             guard !service.isReceiving, let last = lastReceiveActivity[id] else {
                 lastReceiveActivity[id] = now
                 continue
             }
-            let isCutOff = pendingDisconnects.values.contains { $0.displayName == sender }
+            // By ID: another device can have the same name.
+            let isCutOff = senderID.map { pendingDisconnects[$0] != nil } ?? false
             let timeout = isCutOff ? Self.receiveStallTimeoutWithoutConnection : Self.receiveStallTimeout
             guard now.timeIntervalSince(last) > timeout else { continue }
             log.warning("incoming transfer \(id, privacy: .public) stalled")

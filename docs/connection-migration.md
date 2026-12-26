@@ -33,6 +33,8 @@ Not chosen: Wi-Fi Aware (needs its own pairing step, and doesn't cover the Mac a
 - Both sides must present their certificate. The key's fingerprint is saved when the user first accepts a device; from then on that device connects without a request only if the fingerprint matches.
 - Devices accepted before the change have no saved key, so they ask once more.
 - The device ID is still announced over Bonjour, as today, as a hint for whom to call. It no longer grants anything.
+- A request from a known ID with another key waits for the user. Auto-connect neither answers it nor connects to that device meanwhile.
+- Nothing tells devices apart by name.
 
 ## How it fits together
 
