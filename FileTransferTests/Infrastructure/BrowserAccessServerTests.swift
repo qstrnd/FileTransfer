@@ -4,9 +4,11 @@
 @testable import Domain
 @testable import FileTransfer
 import Foundation
+import Network
 @testable import ShareHandoff
 import Testing
 @testable import TransferFeature
+import UIKit
 
 /// End to end over loopback: the real server, asked by URLSession the way the
 /// web page asks it.
@@ -279,6 +281,68 @@ final class BrowserAccessServerTests {
         _ = try await visitor.send("POST", "/api/cancel?transfer=abc")
         #expect(server.upload == nil && events.files.isEmpty)
         #expect(try await visitor.state().entries.isEmpty)
+    }
+
+    /// Half a file arrives, then the connection breaks and the visitor counts
+    /// as away. It comes back and sends only the rest.
+    @Test func anInterruptedUploadContinuesWhereItStopped() async throws {
+        let address = try await start()
+        defer { server.turnOff() }
+        let visitor = try await joinedBrowser(address)
+        let path = "/api/upload?transfer=abc&index=0&total=1&photos=0&name=a.txt"
+        let socket = NWConnection(host: "127.0.0.1", port: .init(rawValue: address.port)!, using: .tcp)
+        socket.start(queue: .main)
+        let half = "PUT \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(address.port)\r\nCookie: \(visitor.cookie ?? "")\r\nContent-Length: 10\r\n\r\nhello"
+        socket.send(content: Data(half.utf8), completion: .contentProcessed { _ in })
+
+        struct Progress: Decodable { let isKnown: Bool; let isDone: Bool; let received: Int64 }
+        func progress() async throws -> Progress {
+            try JSONDecoder().decode(Progress.self, from: await visitor.send("GET", path).data)
+        }
+        var polls = 0
+        while try await progress().received < 5, polls < 1_000 {
+            polls += 1
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await progress().received == 5)
+        socket.cancel()
+
+        #expect(try await visitor.send("PUT", path + "&offset=9", body: Data("x".utf8)).status == 400)
+        #expect(try await progress().received == 5)
+        #expect(try await visitor.send("PUT", path + "&offset=5", body: Data("world".utf8)).status == 204)
+        let file = try #require(events.files.first?.files.first)
+        defer { try? FileManager.default.removeItem(at: file.url) }
+        #expect(try String(contentsOf: file.url, encoding: .utf8) == "helloworld")
+        // The page may have missed the answer and ask again.
+        #expect(try await progress().isDone)
+    }
+
+    @Test func anIPhonePhotoCanBeSavedAsAJPEG() async throws {
+        let address = try await start()
+        defer { server.turnOff() }
+        let visitor = try await joinedBrowser(address)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let photo = folder.appendingPathComponent("IMG_1.HEIC")
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 20)).image { context in
+            UIColor.orange.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+        }
+        try #require(image.heicData()).write(to: photo)
+        var isShared = false
+        _ = server.share([BrowserUploadedFile(url: photo, name: "IMG_1.HEIC")], asPhotos: true, with: events.joined[0].0) { _ in isShared = true }
+        try await waitUntil { isShared }
+        let id = try #require(try await visitor.state().entries.first).id
+
+        let original = try await visitor.send("GET", "/api/file/\(id)/0")
+        #expect(original.headers["Content-Type"] as? String == "image/heic")
+        let jpeg = try await visitor.send("GET", "/api/file/\(id)/0?as=jpeg")
+        #expect(jpeg.headers["Content-Type"] as? String == "image/jpeg")
+        #expect((jpeg.headers["Content-Disposition"] as? String)?.contains("IMG_1.jpg") == true)
+        #expect(jpeg.data.prefix(2) == Data([0xff, 0xd8]))
+        #expect(UIImage(data: jpeg.data)?.size.width == UIImage(data: original.data)?.size.width)
+        let archive = try await visitor.send("GET", "/api/zip/\(id)?as=jpeg")
+        #expect(archive.data.range(of: Data("IMG_1.jpg".utf8)) != nil)
+        #expect(try await visitor.send("GET", "/api/preview/\(id)/0").data.prefix(2) == Data([0xff, 0xd8]))
     }
 
     @Test func aVisitorStartsWithItsDevicesName() async throws {

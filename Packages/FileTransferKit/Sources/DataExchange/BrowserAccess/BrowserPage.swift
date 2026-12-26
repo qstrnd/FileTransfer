@@ -52,6 +52,8 @@ nonisolated enum BrowserPage {
             "locked": text("Too many wrong codes. The code has changed. Try again in {time}."),
             "connected": text("Connected"),
             "sendFiles": text("Send files"),
+            "sendFolder": text("Send a folder"),
+            "asJPEG": text("Save photos as JPEG"),
             "text": text("Text"),
             "empty": text("Photos, files and text from {name} will appear here."),
             "network": text("Files go straight between your devices over Wi-Fi. Use a network you trust."),
