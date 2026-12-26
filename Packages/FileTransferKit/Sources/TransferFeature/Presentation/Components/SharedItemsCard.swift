@@ -31,6 +31,7 @@ struct SharedItemsCard: View {
                         }
                     }
                     .font(.subheadline)
+                    .foregroundStyle(Color(.sharedCardSubtitle))
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
@@ -39,7 +40,7 @@ struct SharedItemsCard: View {
             Spacer(minLength: 8)
             HStack(spacing: 10) {
                 Button("Discard", role: .destructive, action: onDiscard)
-                    .buttonStyle(SharedCardButtonStyle(isPrimary: false))
+                    .buttonStyle(SharedCardButtonStyle(kind: .discard))
                 Button(action: onSend) {
                     if connectedCount > 0 {
                         Text("Send to \(connectedCount) devices")
@@ -47,17 +48,14 @@ struct SharedItemsCard: View {
                         Text("Send")
                     }
                 }
-                .buttonStyle(SharedCardButtonStyle(isPrimary: true))
                 // Stays tappable without devices: the tap explains what's missing.
-                .opacity(connectedCount > 0 ? 1 : 0.6)
+                .buttonStyle(SharedCardButtonStyle(kind: connectedCount > 0 ? .send : .sendWithoutDevices))
             }
         }
-        .foregroundStyle(Color(.sharedCardText))
+        .foregroundStyle(.primary)
         .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        // A solid color, unlike anything else in the curtain: what was just
-        // shared has to be the first thing the user sees.
-        .background(Color(.sharedCardFill), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .glassEffect(.regular.tint(Color(.sharedCardGlass)), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         // The curtain's header has a fixed height, like the rest of its text.
         .dynamicTypeSize(...DynamicTypeSize.large)
         .task(id: plan.id) { thumbnail = await Self.loadThumbnail(for: plan) }
@@ -76,7 +74,7 @@ struct SharedItemsCard: View {
                 Image(systemName: symbol)
                     .font(.title2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(Color(.sharedCardSecondaryFill))
+                    .background(Color(.tertiarySystemFill))
             }
         }
         .frame(width: size, height: size)
@@ -121,19 +119,29 @@ struct SharedItemsCard: View {
     }
 }
 
+/// As in the app's dialogs, only the main action is glass: glass on glass turns muddy.
 private struct SharedCardButtonStyle: ButtonStyle {
-    let isPrimary: Bool
+    enum Kind { case discard, send, sendWithoutDevices }
+    let kind: Kind
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        let label = configuration.label
             .font(.body.weight(.semibold))
             .lineLimit(1)
             .minimumScaleFactor(0.7)
-            .padding(.horizontal, isPrimary ? 12 : 18)
-            .frame(maxWidth: isPrimary ? .infinity : nil, minHeight: 44)
-            .foregroundStyle(Color(isPrimary ? .sharedCardFill : .sharedCardText))
-            .background(Color(isPrimary ? .sharedCardText : .sharedCardSecondaryFill), in: .capsule)
+            .padding(.horizontal, kind == .discard ? 18 : 12)
+            .frame(maxWidth: kind == .discard ? nil : .infinity, minHeight: 44)
             .contentShape(.capsule)
-            .opacity(configuration.isPressed ? 0.7 : 1)
+        switch kind {
+        case .send:
+            label
+                .foregroundStyle(Color(.sharedCardSendText))
+                .glassEffect(.regular.tint(Color(.sharedCardSend)).interactive(), in: .capsule)
+        case .discard, .sendWithoutDevices:
+            label
+                .foregroundStyle(kind == .discard ? AnyShapeStyle(.primary) : AnyShapeStyle(Color(.sharedCardSubtitle).opacity(0.8)))
+                .background(Color(.tertiarySystemFill), in: .capsule)
+                .opacity(configuration.isPressed ? 0.7 : 1)
+        }
     }
 }
