@@ -58,6 +58,8 @@ final class ScenarioWorld {
         let suite = "FileTransfer.Scenario"
         UserDefaults().removePersistentDomain(forName: suite)
         settingsDefaults = UserDefaults(suiteName: suite)!
+        // Only the script connects devices.
+        settingsDefaults.set(AutoConnect.off.rawValue, forKey: SettingsMenuViewModel.autoConnectKey)
         let shared = ScenarioFiles.folder("shared")
         shareInbox = AppGroupShareHandoffStore(
             root: shared.appendingPathComponent("inbox", isDirectory: true),

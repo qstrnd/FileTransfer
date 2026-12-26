@@ -40,7 +40,7 @@ public final class SettingsMenuViewModel {
     private let defaults: UserDefaults
 
     static let retentionKey = "ft.historyRetentionDays"
-    static let autoConnectKey = "ft.autoConnect"
+    public static let autoConnectKey = "ft.autoConnect"
     /// On or off, before there were trusted devices.
     static let formerAutoConnectKey = "ft.autoConnectOnStartup"
 
