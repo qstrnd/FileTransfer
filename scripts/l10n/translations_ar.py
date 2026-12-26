@@ -217,6 +217,7 @@ AR_T = {
     "Too many wrong codes. The code has changed. Try again in {time}.": "عدد كبير من الرموز الخاطئة. تغيّر الرمز. حاول مجددًا بعد {time}.",
     "Connected": "متصل",
     "Send files": "إرسال ملفات",
+    "FileTransfer wasn’t allowed to paste, so there’s nothing to send.": "لم يُسمح لـ FileTransfer باللصق، لذلك لا يوجد ما يمكن إرساله.",
     "Send Clipboard": "إرسال الحافظة",
     "Sends what’s on the clipboard to a device nearby.": "يرسل محتوى الحافظة إلى جهاز قريب.",
     "Device": "الجهاز",
