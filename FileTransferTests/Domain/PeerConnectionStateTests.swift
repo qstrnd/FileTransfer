@@ -1,5 +1,7 @@
-import Testing
+@testable import Domain
 @testable import FileTransfer
+import Testing
+@testable import TransferFeature
 
 @MainActor
 struct PeerConnectionStateTests {

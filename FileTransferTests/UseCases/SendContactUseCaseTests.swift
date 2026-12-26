@@ -1,7 +1,9 @@
-import Testing
-import Foundation
 import Contacts
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+import Testing
+@testable import TransferFeature
 
 // MARK: - Spies
 

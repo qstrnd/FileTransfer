@@ -1,8 +1,12 @@
+@testable import CoreNetworking
 import CryptoKit
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Network
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 /// End-to-end over loopback: a real HTTPS server and the app's own upload client,
 /// proving who gets to upload and that nothing is sent to the wrong server.
@@ -54,7 +58,7 @@ struct HTTPUploadAuthorizationTests {
         func uploadFinished(itemKey: String, outcome: FileUploadOutcome) { continuation?.resume(returning: outcome) }
     }
 
-    private let certificate = DeviceCertificate(key: P256.Signing.PrivateKey())!
+    private let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
     private let auth = UploadTokenAuthorizer()
     private let peer = UUID()
 

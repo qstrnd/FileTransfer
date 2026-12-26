@@ -1,7 +1,13 @@
+@testable import CoreNetworking
+@testable import CoreUI
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import Foundation
+@testable import Storage
 import SwiftUI
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 /// Browser visitors on the Search screen: shown and sent to like devices.
 @MainActor
@@ -68,7 +74,7 @@ struct BrowserVisitorTests {
             emoji: "🐟", name: "Fish", deviceID: UUID(),
             service: BrowserAwareNearbyService(nearby: nearby, browser: gate),
             localNetworkAccessGate: ScenarioLocalNetworkAccessGate(), networkPathMonitor: ScenarioNetworkPathMonitor(),
-            connectionHistory: known, historyStore: .preview, toastCenter: toasts, haptics: ScenarioHaptics(),
+            connectionHistory: known, historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(), toastCenter: toasts, haptics: ScenarioHaptics(),
             settingsDefaults: defaults, browserAccessGate: gate, onBack: {}
         )
         viewModel.start()

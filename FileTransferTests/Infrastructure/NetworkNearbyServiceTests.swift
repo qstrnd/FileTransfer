@@ -1,8 +1,12 @@
+@testable import CoreNetworking
 import CryptoKit
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Network
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 /// Real QUIC connections between two services over loopback. Only Bonjour is
 /// left out: each is told where the other one listens.
@@ -24,15 +28,17 @@ struct NetworkNearbyServiceTests {
         var received: [(name: String?, data: Data)] = []
         var acceptsAll = false
 
+        @MainActor private final class Screen { var onChange: (Bool) -> Void = { _ in } }
+
         init(_ name: String, id: UUID = UUID(), certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30)) {
             self.id = id
             self.name = name
-            self.certificate = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey())!
-            var screen: @MainActor (Bool) -> Void = { _ in }
+            self.certificate = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
+            let screen = Screen()
             service = NetworkNearbyService(
                 certificate: self.certificate, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout,
-                keepScreenOn: { screen($0) })
-            screen = { [weak self] in self?.screenStaysOn = $0 }
+                keepScreenOn: { screen.onChange($0) })
+            screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
             service.delegate = self
             service.start(displayName: name, deviceID: id)
         }

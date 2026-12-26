@@ -1,8 +1,9 @@
+@testable import FileTransfer
 import SnapshotTesting
 import SwiftUI
 import Testing
+@testable import TransferFeature
 import UIKit
-@testable import FileTransfer
 
 /// Snapshots of whole screens, one per app scenario (see `AppScenario`).
 ///

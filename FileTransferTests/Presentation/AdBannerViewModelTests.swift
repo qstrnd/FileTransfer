@@ -1,6 +1,9 @@
+@testable import AdsFeature
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 private final class MockAdRemovalGate: AdRemovalGate, @unchecked Sendable {
     var adFree = false

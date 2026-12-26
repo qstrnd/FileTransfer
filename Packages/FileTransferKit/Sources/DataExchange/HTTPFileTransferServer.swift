@@ -1,0 +1,265 @@
+import CoreNetworking
+import Domain
+import Foundation
+import Network
+import OSLog
+
+/// Local-network HTTP server that peers upload media/files to — the receiving
+/// half of the hybrid data plane.
+///
+/// Listens on a dynamic TCP port and advertises it over Bonjour as
+/// `_ftdata._tcp` with the device's stable UUID as the service instance name
+/// (and in the TXT record), which is what `BonjourPeerEndpointResolver` on the
+/// sending side matches against. Advertises only between `start()`/`stop()`,
+/// like the connection's own listener.
+@MainActor
+public final class HTTPFileTransferServer: FileTransferServerGate {
+    nonisolated private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "HTTPServer")
+    public static let bonjourServiceType = "_ftdata._tcp"
+
+    public weak var delegate: (any FileTransferServerDelegate)?
+
+    private var listener: NWListener?
+    public private(set) var activeReceptionCount = 0
+    /// Nil until the server listens.
+    public var port: UInt16? { listener?.port?.rawValue }
+
+    // Handlers are registered/removed on the main actor; each handler's own
+    // state lives on its connection queue.
+    private var handlerRefs: [ObjectIdentifier: HTTPConnectionHandler] = [:]
+    private let store: PartialTransferStore
+    private let defaults: UserDefaults?
+    private static let portKey = "transferServerPort"
+    private let authorizer: any UploadAuthorizing
+    private let certificate: DeviceCertificate
+
+    /// - Parameter defaults: remembers the port. An upload the sender's system is
+    ///   still trying finds the server again when it comes back at the same one.
+    public init(
+        authorizer: any UploadAuthorizing = UploadTokenAuthorizer.shared, certificate: DeviceCertificate = .device,
+        store: PartialTransferStore = .shared, defaults: UserDefaults? = nil
+    ) {
+        self.store = store
+        self.defaults = defaults
+        self.certificate = certificate
+        self.authorizer = authorizer
+    }
+
+    /// HTTPS with the key this device also proves on its connections, which is
+    /// how a sender knows it's uploading to the right one. Who may upload is
+    /// decided by the token.
+    public nonisolated static func parameters(_ certificate: DeviceCertificate) -> NWParameters {
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_local_identity(tls.securityProtocolOptions, sec_identity_create(certificate.identity)!)
+        sec_protocol_options_set_min_tls_protocol_version(tls.securityProtocolOptions, .TLSv13)
+        let parameters = NWParameters(tls: tls)
+        parameters.allowLocalEndpointReuse = true
+        return parameters
+    }
+
+    // MARK: - FileTransferServerGate
+
+    public func start(deviceID: UUID, displayName: String) {
+        guard listener == nil else { return }
+        store.removeExpired()
+        listen(on: usualPort, deviceID: deviceID, displayName: displayName)
+        // Arrived in full just before the app was ended.
+        for items in store.takeLeftOver() {
+            guard let first = items.first else { continue }
+            Task { announce(first.info, from: first.sender, earlier: items) }
+        }
+    }
+
+    private var usualPort: NWEndpoint.Port? {
+        (defaults?.integer(forKey: Self.portKey)).flatMap(UInt16.init(exactly:)).flatMap { $0 > 0 ? NWEndpoint.Port(rawValue: $0) : nil }
+    }
+
+    private func listen(on usualPort: NWEndpoint.Port?, deviceID: UUID, displayName: String) {
+        let parameters = Self.parameters(certificate)
+        guard let listener = try? usualPort.map({ try NWListener(using: parameters, on: $0) }) ?? NWListener(using: parameters) else {
+            Self.log.error("failed to create NWListener")
+            return
+        }
+
+        let txt = NWTXTRecord(["deviceID": deviceID.uuidString, "name": displayName])
+        listener.service = NWListener.Service(
+            name: deviceID.uuidString,
+            type: Self.bonjourServiceType,
+            txtRecord: txt
+        )
+
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            switch state {
+            case .ready:
+                let port = listener?.port?.rawValue ?? 0
+                Self.log.info("listener ready on port \(port)")
+                Task { @MainActor in self?.defaults?.set(Int(port), forKey: Self.portKey) }
+            case .failed(let error):
+                Self.log.error("listener failed: \(error.localizedDescription, privacy: .public)")
+                // Someone else has the port now: any other will do.
+                guard usualPort != nil else { return }
+                Task { @MainActor in
+                    guard let self, let listener, self.listener === listener else { return }
+                    listener.cancel()
+                    self.listen(on: nil, deviceID: deviceID, displayName: displayName)
+                }
+            default:
+                break
+            }
+        }
+
+        listener.newConnectionHandler = { [weak self] connection in
+            Task { @MainActor [weak self] in
+                self?.accept(connection)
+            }
+        }
+
+        listener.start(queue: .main)
+        self.listener = listener
+        Self.log.info("server starting — deviceID=\(deviceID, privacy: .public)")
+    }
+
+    public func stop() {
+        guard listener != nil || !handlerRefs.isEmpty else { return }
+        Self.log.info("server stopping — cancelling \(self.handlerRefs.count) connection(s)")
+        listener?.cancel()
+        listener = nil
+        for handler in handlerRefs.values { handler.cancel() }
+        handlerRefs.removeAll()
+        bodyStartedIDs.removeAll()
+        expected.removeAll()
+        setActiveReceptions(0)
+    }
+
+    // MARK: - Unfinished batches
+
+    /// Unfinished batches whose next upload can be expected any moment, by ID,
+    /// with what ends the wait.
+    private var expected: [String: Task<Void, Never>] = [:]
+    /// Longer than a sender waits between two attempts.
+    private static let expectNextFor: Duration = .seconds(20)
+
+    public var isBusy: Bool { activeReceptionCount > 0 || !expected.isEmpty }
+
+    private func expectMore(of transferID: String) {
+        expected[transferID]?.cancel()
+        expected[transferID] = Task { [weak self] in
+            try? await Task.sleep(for: Self.expectNextFor)
+            guard !Task.isCancelled else { return }
+            self?.expectNoMore(of: transferID)
+        }
+    }
+
+    private func expectNoMore(of transferID: String) {
+        guard let wait = expected.removeValue(forKey: transferID) else { return }
+        wait.cancel()
+        delegate?.serverReceptionActivityChanged()
+    }
+
+    public func discard(transferID: String, from senderID: UUID) {
+        store.discard(transferID, from: senderID)
+        expectNoMore(of: transferID)
+    }
+
+    public func setAside(transferID: String) -> Bool {
+        expectNoMore(of: transferID)
+        return store.setAside(transferID)
+    }
+
+    public func requireNewToken(from senderID: UUID) { store.forgetTokens(of: senderID) }
+
+    // MARK: - Connections
+
+    private func accept(_ connection: NWConnection) {
+        let queue = DispatchQueue(label: "com.qstrnd.FileTransfer.http-conn")
+        let handler = HTTPConnectionHandler(
+            connection: connection,
+            queue: queue,
+            store: store,
+            authorizer: authorizer,
+            onBodyStart: { [weak self] started, item, sender, earlier in
+                Task { @MainActor [weak self] in
+                    self?.handlerBodyStarted(started, item: item, sender: sender, earlier: earlier)
+                }
+            },
+            onProgress: { [weak self] item, sender, bytes, size in
+                Task { @MainActor [weak self] in
+                    self?.delegate?.serverIsReceiving(
+                        item: item, bytes: bytes, of: size, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+                }
+            },
+            onFinish: { [weak self] finished, outcome in
+                Task { @MainActor [weak self] in
+                    self?.handlerFinished(finished, outcome: outcome)
+                }
+            }
+        )
+        handlerRefs[ObjectIdentifier(handler)] = handler
+        handler.start()
+    }
+
+    /// Handlers whose body phase began (in-flight count was incremented for them).
+    private var bodyStartedIDs: Set<ObjectIdentifier> = []
+
+    private func handlerBodyStarted(
+        _ handler: HTTPConnectionHandler,
+        item: IncomingTransferItemInfo,
+        sender: TransferHTTPHeaders.Sender,
+        earlier: [PartialTransferStore.Finished]?
+    ) {
+        let id = ObjectIdentifier(handler)
+        // A handler cancelled between its onBodyStart and this hop must not
+        // re-increment after its finish already balanced the count.
+        guard handlerRefs[id] != nil, bodyStartedIDs.insert(id).inserted else { return }
+        setActiveReceptions(activeReceptionCount + 1)
+        // Announced at body start — not delivery — so a single large file
+        // shows up as an in-progress transfer from its first byte.
+        if let earlier { announce(item, from: sender, earlier: earlier) }
+    }
+
+    /// Tells of a batch that begins or goes on, and what arrived of it before.
+    private func announce(
+        _ item: IncomingTransferItemInfo, from sender: TransferHTTPHeaders.Sender, earlier: [PartialTransferStore.Finished]
+    ) {
+        delegate?.serverDidStartReceiving(item: item, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+        for known in earlier { handOver(known.info, at: known.url, from: known.sender) }
+    }
+
+    private func handOver(_ item: IncomingTransferItemInfo, at url: URL, from sender: TransferHTTPHeaders.Sender) {
+        delegate?.serverDidReceive(item: item, at: url, from: Peer(displayName: sender.displayName, deviceID: sender.deviceID))
+        if store.isWhole(item.transferID, from: sender.deviceID) {
+            store.finish(item.transferID, from: sender.deviceID)
+            expectNoMore(of: item.transferID)
+        }
+    }
+
+    private func handlerFinished(_ handler: HTTPConnectionHandler, outcome: HTTPConnectionHandler.Outcome) {
+        let id = ObjectIdentifier(handler)
+        guard handlerRefs.removeValue(forKey: id) != nil else { return }
+        let hadBody = bodyStartedIDs.remove(id) != nil
+
+        switch outcome {
+        case .delivered(let item, let sender, let url):
+            expectMore(of: item.transferID)
+            handOver(item, at: url, from: sender)
+        case .storedPart(let item, _):
+            expectMore(of: item.transferID)
+        case .answered:
+            break
+        case .duplicate(let item):
+            Self.log.info("duplicate upload answered 409 for \(item.transferID, privacy: .public)/\(item.index)")
+        case .failed(let reason):
+            Self.log.warning("reception ended without delivery: \(reason, privacy: .public)")
+        case .interrupted(let item, let reason):
+            Self.log.warning("reception interrupted: \(reason, privacy: .public)")
+            expectMore(of: item.transferID)
+        }
+        if hadBody { setActiveReceptions(max(0, activeReceptionCount - 1)) }
+    }
+
+    private func setActiveReceptions(_ count: Int) {
+        guard count != activeReceptionCount else { return }
+        activeReceptionCount = count
+        delegate?.serverReceptionActivityChanged()
+    }
+}

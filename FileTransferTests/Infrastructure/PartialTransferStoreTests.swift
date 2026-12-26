@@ -1,6 +1,10 @@
+@testable import CoreUtilities
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 struct PartialTransferStoreTests {
     private let folder = URL.temporaryDirectory.appending(path: "partial_\(UUID().uuidString)")

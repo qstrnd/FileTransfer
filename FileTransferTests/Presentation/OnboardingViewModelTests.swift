@@ -1,6 +1,10 @@
-import Testing
-import Foundation
+@testable import CoreSystem
+@testable import DataExchange
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import OnboardingFeature
+import Testing
 
 @MainActor
 struct OnboardingDeviceInfoTests {

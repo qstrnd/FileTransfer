@@ -1,7 +1,17 @@
 #if DEBUG
+import AdsFeature
+import CoreSystemInterfaces
+import CoreUtilities
+import DataExchange
+import Domain
+import FeedbackFeature
 import Foundation
+import HowItWorksFeature
 import Observation
+import ShareHandoff
+import Storage
 import SwiftData
+import TransferFeature
 import UIKit
 
 /// Everything one scenario runs on: the scripted device service, an in-memory
@@ -70,6 +80,7 @@ final class ScenarioWorld {
             networkPathMonitor: ScenarioNetworkPathMonitor(),
             connectionHistory: connectionHistory,
             historyStore: historyStore,
+            attachmentCache: TransferAttachmentCache(),
             haptics: ScenarioHaptics(),
             settingsDefaults: settingsDefaults,
             shareInbox: shareInbox,

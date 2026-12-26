@@ -1,6 +1,7 @@
 import CoreGraphics
-import Testing
 @testable import FileTransfer
+import Testing
+@testable import TransferFeature
 
 struct PeerGridFitTests {
     /// The space for peers in landscape on an iPhone SE, Pro and Pro Max,

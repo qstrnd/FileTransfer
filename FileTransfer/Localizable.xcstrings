@@ -2,9 +2,11 @@
   "sourceLanguage": "en",
   "strings": {
     "%@ %@": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "%@ and %lld more": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -335,6 +337,7 @@
       }
     },
     "%@ on %@": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -399,6 +402,7 @@
       }
     },
     "%@ wants to connect": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -463,6 +467,7 @@
       }
     },
     "%@ · %lld of %lld": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -527,6 +532,7 @@
       }
     },
     "%@, %@ & %lld others": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -857,6 +863,7 @@
       }
     },
     "%lld contacts": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -1077,6 +1084,7 @@
       }
     },
     "%lld devices connected": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -1297,6 +1305,7 @@
       }
     },
     "%lld documents": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -1517,6 +1526,7 @@
       }
     },
     "%lld files": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -1737,6 +1747,7 @@
       }
     },
     "%lld images": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -1957,6 +1968,7 @@
       }
     },
     "%lld items": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -2177,6 +2189,7 @@
       }
     },
     "%lld of %lld": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2247,6 +2260,7 @@
       }
     },
     "%lld photos": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -2467,9 +2481,11 @@
       }
     },
     "+%lld": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "1 Month": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2534,6 +2550,7 @@
       }
     },
     "1 Week": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2598,6 +2615,7 @@
       }
     },
     "A VPN on either device can hide them from each other.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2662,6 +2680,7 @@
       }
     },
     "AD": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2726,6 +2745,7 @@
       }
     },
     "Accept": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2790,6 +2810,7 @@
       }
     },
     "Ad Privacy Choices": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2854,6 +2875,7 @@
       }
     },
     "Ad Tracking": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2918,6 +2940,7 @@
       }
     },
     "Advertisement": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -2982,6 +3005,7 @@
       }
     },
     "All history": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3046,6 +3070,7 @@
       }
     },
     "Android phones and PCs on your Wi-Fi can join. They scan your QR code or type the address.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3110,6 +3135,7 @@
       }
     },
     "Animation: a photo, a file and a message fly from one phone to the other.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3174,6 +3200,7 @@
       }
     },
     "Animation: an Android phone scans the QR code, opens a web page and receives a photo.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3238,6 +3265,7 @@
       }
     },
     "Animation: one phone taps the other’s bubble, and the other phone accepts.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3302,6 +3330,7 @@
       }
     },
     "Animation: two phones find each other and show each other as bubbles.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3366,6 +3395,7 @@
       }
     },
     "Another Android": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3430,6 +3460,7 @@
       }
     },
     "Another Mac": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3494,6 +3525,7 @@
       }
     },
     "Another PC": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3558,6 +3590,7 @@
       }
     },
     "Another app may be using the network. Try again in a moment.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3622,6 +3655,7 @@
       }
     },
     "Another iPhone": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3686,6 +3720,7 @@
       }
     },
     "Ask them to open FileTransfer again. This page reconnects by itself.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3750,6 +3785,7 @@
       }
     },
     "Auto-connect": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3814,6 +3850,7 @@
       }
     },
     "Browser": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3878,6 +3915,7 @@
       }
     },
     "Browser access": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -3942,6 +3980,7 @@
       }
     },
     "Browser access couldn’t start": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4006,6 +4045,7 @@
       }
     },
     "Can't reach\nother devices": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4070,6 +4110,7 @@
       }
     },
     "Cancel": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4134,6 +4175,7 @@
       }
     },
     "Change Choices": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4198,6 +4240,7 @@
       }
     },
     "Change emoji": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4262,6 +4305,7 @@
       }
     },
     "Check that the other device isn’t on mobile data or a guest network.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4326,6 +4370,7 @@
       }
     },
     "Checking…": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4390,6 +4435,7 @@
       }
     },
     "Choose how this device\nis visible to others": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4454,6 +4500,7 @@
       }
     },
     "Clear": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4518,6 +4565,7 @@
       }
     },
     "Close": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4582,6 +4630,7 @@
       }
     },
     "Code %@": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4646,6 +4695,7 @@
       }
     },
     "Connect to Wi-Fi": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4710,6 +4760,7 @@
       }
     },
     "Connect to a peer and send something": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4774,6 +4825,7 @@
       }
     },
     "Connected": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4838,6 +4890,7 @@
       }
     },
     "Connection Request": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4902,6 +4955,7 @@
       }
     },
     "Connection to the device failed": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -4966,6 +5020,7 @@
       }
     },
     "Connections are restored": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5030,9 +5085,11 @@
       }
     },
     "Connections restored": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "Contact": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5097,6 +5154,7 @@
       }
     },
     "Continue": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5161,6 +5219,7 @@
       }
     },
     "Copied to clipboard": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5225,6 +5284,7 @@
       }
     },
     "Copy": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5289,6 +5349,7 @@
       }
     },
     "Copy All": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5354,6 +5415,7 @@
       "comment": "Copies the whole message, not just the selected words"
     },
     "Couldn’t send your feedback. Please try again.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5418,6 +5480,7 @@
       }
     },
     "Decline": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5482,6 +5545,7 @@
       }
     },
     "Delete": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5546,6 +5610,7 @@
       }
     },
     "Delete All": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5610,6 +5675,7 @@
       }
     },
     "Delete Transfer?": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5674,6 +5740,7 @@
       }
     },
     "Delete past transfers too?": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5738,6 +5805,7 @@
       }
     },
     "Device Info": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5802,6 +5870,7 @@
       }
     },
     "Device is unreachable": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5866,6 +5935,7 @@
       }
     },
     "Device rejected the transfer (%lld)": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5930,6 +6000,7 @@
       }
     },
     "Discard": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -5994,6 +6065,7 @@
       }
     },
     "Disconnect": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6058,6 +6130,7 @@
       }
     },
     "Disconnect All": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6122,6 +6195,7 @@
       }
     },
     "Display name": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6186,6 +6260,7 @@
       }
     },
     "Done": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6250,6 +6325,7 @@
       }
     },
     "Download": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6314,6 +6390,7 @@
       }
     },
     "Download all": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6378,6 +6455,7 @@
       }
     },
     "Drag up for full history": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6442,6 +6520,7 @@
       }
     },
     "Drop files here to send": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6506,6 +6585,7 @@
       }
     },
     "Edit Profile": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6570,6 +6650,7 @@
       }
     },
     "Enter the code": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6634,6 +6715,7 @@
       }
     },
     "FILE": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6698,6 +6780,7 @@
       }
     },
     "Failed to send %lld items": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -6918,6 +7001,7 @@
       }
     },
     "File is no longer available": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -6982,9 +7066,11 @@
       }
     },
     "FileTransfer": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "Files": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7049,6 +7135,7 @@
       }
     },
     "Files go straight between your devices over Wi-Fi. Use a network you trust.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7113,6 +7200,7 @@
       }
     },
     "Files you downloaded are still on this device. To share again, scan a new code.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7177,6 +7265,7 @@
       }
     },
     "For Android, Windows or any device without the app.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7241,6 +7330,7 @@
       }
     },
     "Forever": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7305,6 +7395,7 @@
       }
     },
     "Gallery": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7369,6 +7460,7 @@
       }
     },
     "Get Started": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7433,6 +7525,7 @@
       }
     },
     "Google provides the ads. Choose how it may use data from this device.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7497,6 +7590,7 @@
       }
     },
     "History is off, so new transfers won’t be kept. Items you saved to Files or Photos stay either way.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7561,6 +7655,7 @@
       }
     },
     "How It Works": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7625,6 +7720,7 @@
       }
     },
     "In a browser": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7689,6 +7785,7 @@
       }
     },
     "In a browser now": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7753,6 +7850,7 @@
       }
     },
     "Item %lld": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7817,6 +7915,7 @@
       }
     },
     "It’s on the screen of {name}, next to the address.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7881,6 +7980,7 @@
       }
     },
     "Join a Wi-Fi network, or turn on Personal Hotspot in Settings.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -7945,6 +8045,7 @@
       }
     },
     "Keep": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8009,6 +8110,7 @@
       }
     },
     "Keep FileTransfer open while you share.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8073,6 +8175,7 @@
       }
     },
     "Keep History": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8137,6 +8240,7 @@
       }
     },
     "Keep both devices close to each other": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8201,6 +8305,7 @@
       }
     },
     "Keep in History": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8265,6 +8370,7 @@
       }
     },
     "Keep the app open": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8329,6 +8435,7 @@
       }
     },
     "Keep the app open until it's done": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8393,6 +8500,7 @@
       }
     },
     "Known Devices": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8457,6 +8565,7 @@
       }
     },
     "LIVE": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8521,6 +8630,7 @@
       }
     },
     "Link": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8585,6 +8695,7 @@
       }
     },
     "Link: %@": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8649,6 +8760,7 @@
       }
     },
     "Local Network": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8713,6 +8825,7 @@
       }
     },
     "My Device": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8777,6 +8890,7 @@
       }
     },
     "Nearby connection failed": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8841,6 +8955,7 @@
       }
     },
     "Needed to find devices nearby and send files to them.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8905,6 +9020,7 @@
       }
     },
     "Next": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -8969,6 +9085,7 @@
       }
     },
     "No app? Use the browser": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9033,6 +9150,7 @@
       }
     },
     "No previous purchase was found for this Apple Account.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9097,6 +9215,7 @@
       }
     },
     "No transfers yet": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9161,6 +9280,7 @@
       }
     },
     "Not This One": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9225,6 +9345,7 @@
       }
     },
     "Not asked yet": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9289,6 +9410,7 @@
       }
     },
     "Nothing on the pasteboard to share": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9353,6 +9475,7 @@
       }
     },
     "OK": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9417,6 +9540,7 @@
       }
     },
     "Off": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9481,6 +9605,7 @@
       }
     },
     "On": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9545,6 +9670,7 @@
       }
     },
     "Only what I share": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9609,6 +9735,7 @@
       }
     },
     "Open FileTransfer in Settings": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9673,6 +9800,7 @@
       }
     },
     "Open FileTransfer on both. They find each other, with no account or internet needed.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9737,6 +9865,7 @@
       }
     },
     "Open Settings": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9801,6 +9930,7 @@
       }
     },
     "Open in Browser": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9865,6 +9995,7 @@
       }
     },
     "Or paste with {keys}": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9929,6 +10060,7 @@
       }
     },
     "Or type this address": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -9993,6 +10125,7 @@
       }
     },
     "Other instances of this app on the same network will discover you.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10057,6 +10190,7 @@
       }
     },
     "Others can still scan to join": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10121,6 +10255,7 @@
       }
     },
     "Page not opening?": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10185,6 +10320,7 @@
       }
     },
     "Pasteboard": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10249,6 +10385,7 @@
       }
     },
     "Paused": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10313,6 +10450,7 @@
       }
     },
     "Pay once to hide ads on all your devices.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10377,12 +10515,15 @@
       }
     },
     "Peer disconnected": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "Peer reconnected": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "Permissions": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10447,6 +10588,7 @@
       }
     },
     "Photos, files and text from {name} will appear here.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10511,6 +10653,7 @@
       }
     },
     "Pick photos, videos, files or text. They go straight to the other device.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10575,6 +10718,7 @@
       }
     },
     "Play": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10639,6 +10783,7 @@
       }
     },
     "Previous": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10703,6 +10848,7 @@
       }
     },
     "Privacy Policy": {
+      "extractionState": "manual",
       "localizations": {
         "ar": {
           "stringUnit": {
@@ -10767,6 +10913,7 @@
       }
     },
     "QR code": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10831,6 +10978,7 @@
       }
     },
     "Received": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10895,9 +11043,11 @@
       }
     },
     "Receiving progress (persistent, ticks up)": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "Remove": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -10962,6 +11112,7 @@
       }
     },
     "Remove %@?": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11026,6 +11177,7 @@
       }
     },
     "Remove Ads": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11090,6 +11242,7 @@
       }
     },
     "Remove Ads · %@": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11154,6 +11307,7 @@
       }
     },
     "Restore Purchases": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11218,6 +11372,7 @@
       }
     },
     "Retry": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11282,6 +11437,7 @@
       }
     },
     "Same Wi-Fi needed.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11346,6 +11502,7 @@
       }
     },
     "Save": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11410,6 +11567,7 @@
       }
     },
     "Save to Files": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11474,6 +11632,7 @@
       }
     },
     "Save to Gallery": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11538,6 +11697,7 @@
       }
     },
     "Saved!": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11602,6 +11762,7 @@
       }
     },
     "Scan with the other device’s camera": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11666,6 +11827,7 @@
       }
     },
     "Searching\nfor other devices\non the network...": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11730,6 +11892,7 @@
       }
     },
     "Select a device": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11794,6 +11957,7 @@
       }
     },
     "Select a device to share with first": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11858,6 +12022,7 @@
       }
     },
     "Select devices to send to": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11922,6 +12087,7 @@
       }
     },
     "Send": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -11986,6 +12152,7 @@
       }
     },
     "Send Feedback": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12050,6 +12217,7 @@
       }
     },
     "Send anything": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12114,6 +12282,7 @@
       }
     },
     "Send files": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12178,6 +12347,7 @@
       }
     },
     "Send to %@": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12242,6 +12412,7 @@
       }
     },
     "Send to %lld devices": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -12462,6 +12633,7 @@
       }
     },
     "Sending %lld items": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -12682,6 +12854,7 @@
       }
     },
     "Sending {name}": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12746,6 +12919,7 @@
       }
     },
     "Sent": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12810,6 +12984,7 @@
       }
     },
     "Sent!": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12874,6 +13049,7 @@
       }
     },
     "Share": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -12938,6 +13114,7 @@
       }
     },
     "Share Text": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13002,6 +13179,7 @@
       }
     },
     "Share between devices": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13066,6 +13244,7 @@
       }
     },
     "Share link": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13130,6 +13309,7 @@
       }
     },
     "Shared from another app": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13194,6 +13374,7 @@
       }
     },
     "Sharing Pasteboard Content": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13258,6 +13439,7 @@
       }
     },
     "Sharing has ended": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13322,6 +13504,7 @@
       }
     },
     "Show all, %lld more": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -13542,6 +13725,7 @@
       }
     },
     "Show the QR code again": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13606,6 +13790,7 @@
       }
     },
     "Skip": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13670,6 +13855,7 @@
       }
     },
     "Some office and hotel networks keep devices apart. Turn on Personal Hotspot in Settings, connect the other device to it, then come back here.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13734,6 +13920,7 @@
       }
     },
     "Start Advertising": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13798,6 +13985,7 @@
       }
     },
     "Stop sharing": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13862,9 +14050,11 @@
       }
     },
     "Tap a button to trigger that toast": {
+      "extractionState": "manual",
       "shouldTranslate": false
     },
     "Tap the emoji or name to edit": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13929,6 +14119,7 @@
       }
     },
     "Tap the other device. Once its owner accepts, you’re connected.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -13993,6 +14184,7 @@
       }
     },
     "Tap to connect": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14057,6 +14249,7 @@
       }
     },
     "Text": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14121,6 +14314,7 @@
       }
     },
     "Thank you!": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14185,6 +14379,7 @@
       }
     },
     "That code isn’t right. Check the screen of {name}.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14249,6 +14444,7 @@
       }
     },
     "The App Store couldn't verify the purchase.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14313,6 +14509,7 @@
       }
     },
     "The App Store isn't reachable right now. Try again later.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14377,6 +14574,7 @@
       }
     },
     "The QR code and the address code change, so they can’t come back with the old ones.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14441,6 +14639,7 @@
       }
     },
     "The app shows a small ad from Google. Choose how Google may use data from this device.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14505,6 +14704,7 @@
       }
     },
     "The app shows a small ad. Tracking lets ads fit you better. What you send is never shared with advertisers.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14569,6 +14769,7 @@
       }
     },
     "The app version, device type and system version are sent along.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14633,6 +14834,7 @@
       }
     },
     "The purchase didn't go through. You haven't been charged.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14697,6 +14899,7 @@
       }
     },
     "The rest is sent once the devices are connected again.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14761,6 +14964,7 @@
       }
     },
     "The shared items are no longer available": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14825,6 +15029,7 @@
       }
     },
     "There isn’t enough space on the other device.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14889,6 +15094,7 @@
       }
     },
     "There isn’t enough space on {name}.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -14953,6 +15159,7 @@
       }
     },
     "They see only what you send while they’re connected.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15017,6 +15224,7 @@
       }
     },
     "They see your whole history and can download it. Best for your own devices.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15081,6 +15289,7 @@
       }
     },
     "This is how {name} sees you.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15145,6 +15354,7 @@
       }
     },
     "This removes it from your history and can't be undone.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15209,6 +15419,7 @@
       }
     },
     "Today": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15273,6 +15484,7 @@
       }
     },
     "Too many wrong codes. The code has changed. Try again in {time}.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15337,6 +15549,7 @@
       }
     },
     "Transfer arrived corrupted": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15401,6 +15614,7 @@
       }
     },
     "Transfer cancelled": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15465,6 +15679,7 @@
       }
     },
     "Transfer history is off. Turn it back on from the ⋯ menu to save new transfers.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15529,6 +15744,7 @@
       }
     },
     "Transfer timed out": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15593,6 +15809,7 @@
       }
     },
     "Transferring": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15657,6 +15874,7 @@
       }
     },
     "Try Personal Hotspot": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15721,6 +15939,7 @@
       }
     },
     "Try again": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15785,6 +16004,7 @@
       }
     },
     "Trying to reconnect…": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15849,6 +16069,7 @@
       }
     },
     "Turn off VPN": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15913,6 +16134,7 @@
       }
     },
     "Turn on **Local Network** for FileTransfer in Settings, and check that Wi-Fi is on.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -15977,6 +16199,7 @@
       }
     },
     "Turn on JavaScript to use this page.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16041,6 +16264,7 @@
       }
     },
     "Turn on when the app opens": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16105,6 +16329,7 @@
       }
     },
     "Turns off by itself after 10 minutes if nobody joins.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16169,6 +16394,7 @@
       }
     },
     "Unknown": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16233,6 +16459,7 @@
       }
     },
     "Use the same Wi-Fi": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16297,6 +16524,7 @@
       }
     },
     "View": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16361,6 +16589,7 @@
       }
     },
     "View All Items": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16425,6 +16654,7 @@
       }
     },
     "What they can see": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16489,6 +16719,7 @@
       }
     },
     "What went wrong, or what could be better?": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16553,6 +16784,7 @@
       }
     },
     "Write a message to share…": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16617,6 +16849,7 @@
       }
     },
     "Yesterday": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16681,6 +16914,7 @@
       }
     },
     "You can change your answers in Settings at any time.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16745,6 +16979,7 @@
       }
     },
     "Your Identity": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16809,6 +17044,7 @@
       }
     },
     "Your feedback was sent.": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16873,6 +17109,7 @@
       }
     },
     "Your name": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -16937,6 +17174,7 @@
       }
     },
     "canceled the request": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17001,6 +17239,7 @@
       }
     },
     "disconnected": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17065,6 +17304,7 @@
       }
     },
     "is connected": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17129,6 +17369,7 @@
       }
     },
     "isn’t connected": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17193,6 +17434,7 @@
       }
     },
     "isn’t nearby": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17257,6 +17499,7 @@
       }
     },
     "joined from %@": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17321,6 +17564,7 @@
       }
     },
     "joined from a browser": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17385,6 +17629,7 @@
       }
     },
     "may be a different device. Connect again if you trust it.": {
+      "extractionState": "manual",
       "comment": "Follows a device name in a toast: a device you connected to before couldn't prove it is the same one",
       "localizations": {
         "ar": {
@@ -17450,6 +17695,7 @@
       }
     },
     "paused sending": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -17514,6 +17760,7 @@
       }
     },
     "sent you %lld contacts": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -17734,6 +17981,7 @@
       }
     },
     "sent you %lld files": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -17954,6 +18202,7 @@
       }
     },
     "sent you a link": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -18018,6 +18267,7 @@
       }
     },
     "sent you a message": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -18082,6 +18332,7 @@
       }
     },
     "sent you media": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -18146,6 +18397,7 @@
       }
     },
     "stopped sending": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -18210,6 +18462,7 @@
       }
     },
     "to %lld devices": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "variations": {
@@ -18430,6 +18683,7 @@
       }
     },
     "{name} couldn’t be sent": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -18494,6 +18748,7 @@
       }
     },
     "{name} is away": {
+      "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
@@ -18558,6 +18813,7 @@
       }
     },
     "🙂": {
+      "extractionState": "manual",
       "shouldTranslate": false
     }
   },

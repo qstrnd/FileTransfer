@@ -1,4 +1,7 @@
+import AdsFeature
+import Domain
 import Foundation
+import HowItWorksFeature
 
 /// Lets the permissions screen show the ad network's consent form. The banner
 /// has to know about a new answer, so it goes through its view model.

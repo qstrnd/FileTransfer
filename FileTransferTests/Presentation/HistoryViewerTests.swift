@@ -1,6 +1,8 @@
-import Testing
-import UIKit
+@testable import Domain
 @testable import FileTransfer
+import Testing
+@testable import TransferFeature
+import UIKit
 
 /// The frame around an open history item. Quick Look itself is off here: its
 /// process draws and handles touches out of a test's reach.

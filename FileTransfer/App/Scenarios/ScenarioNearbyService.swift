@@ -1,4 +1,6 @@
 #if DEBUG
+import DataExchange
+import Domain
 import Foundation
 
 /// Stands in for the network in scenario mode: the scenario's

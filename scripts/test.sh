@@ -1,6 +1,6 @@
 #!/bin/zsh
-# Runs the unit tests (FileTransferTests) on a local iPhone simulator, the same
-# target CI runs. Usage: scripts/test.sh [simulator name]
+# Runs the Core packages' tests on this Mac, then the unit tests
+# (FileTransferTests) on a local iPhone simulator, the same as CI. Usage: scripts/test.sh [simulator name]
 # Prints the failing tests and the result; the full log goes to build/test.log.
 set -u
 cd "$(dirname "$0")/.."
@@ -12,6 +12,13 @@ if [ -z "$device" ]; then
 fi
 
 mkdir -p build
+for package in CoreUtilities CoreNetworking; do
+  echo "Testing $package"
+  if ! swift test --package-path "Packages/$package" > "build/$package.log" 2>&1; then
+    grep -E "error:|✘" "build/$package.log" | tail -25
+    exit 1
+  fi
+done
 echo "Testing on: $device"
 xcodebuild test \
   -project FileTransfer.xcodeproj \

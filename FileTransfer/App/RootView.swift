@@ -1,4 +1,10 @@
+import CoreUI
+import FeedbackFeature
+import HowItWorksFeature
+import OnboardingFeature
+import ShareHandoff
 import SwiftUI
+import TransferFeature
 
 struct RootView: View {
     @State private var coordinator: AppCoordinator

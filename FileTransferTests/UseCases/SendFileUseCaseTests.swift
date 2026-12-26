@@ -1,6 +1,9 @@
-import Testing
-import Foundation
+@testable import CoreSystemInterfaces
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+import Testing
+@testable import TransferFeature
 
 // MARK: - Spies
 

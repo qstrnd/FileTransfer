@@ -1,6 +1,11 @@
-import Foundation
-import Testing
+@testable import CoreNetworking
+@testable import CoreSystemInterfaces
+@testable import DataExchange
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import HowItWorksFeature
+import Testing
 
 @MainActor
 struct HowItWorksViewModelTests {

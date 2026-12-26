@@ -1,6 +1,8 @@
-import Testing
-import Foundation
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+import Testing
+@testable import TransferFeature
 
 @MainActor
 struct SharedLinkTests {

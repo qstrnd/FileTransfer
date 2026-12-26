@@ -1,6 +1,8 @@
-import Testing
-import Foundation
+@testable import CoreSystem
 @testable import FileTransfer
+import Foundation
+@testable import Storage
+import Testing
 
 @MainActor
 struct DeviceIdentityTests {

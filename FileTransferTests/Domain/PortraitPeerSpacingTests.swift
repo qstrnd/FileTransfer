@@ -1,6 +1,7 @@
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 struct PortraitPeerSpacingTests {
     private func spacing(_ width: CGFloat, _ height: CGFloat) -> PortraitPeerSpacing {

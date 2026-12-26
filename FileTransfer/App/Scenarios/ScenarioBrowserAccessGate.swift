@@ -1,6 +1,8 @@
 #if DEBUG
+import Domain
 import Foundation
 import Observation
+import TransferFeature
 
 /// Stands in for the web server in scenario mode: always on the same address,
 /// with the visitors the script sends in. Nothing touches the network.

@@ -12,8 +12,25 @@
 		AF17DEC0DE0000000000000C /* TransferWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = AF17DEC0DE00000000000001 /* TransferWidget.appex */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		AD0B00000000000000000003 /* GoogleMobileAds in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = AD0B00000000000000000002 /* GoogleMobileAds */; };
 		AD0B00000000000000000006 /* GoogleUserMessagingPlatform in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = AD0B00000000000000000005 /* GoogleUserMessagingPlatform */; };
-		DE71CE0000000000000003 /* DeviceKit in Frameworks */ = {isa = PBXBuildFile; productRef = DE71CE0000000000000002 /* DeviceKit */; };
 		5E4AEE7E0000000000000002 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 5E4AEE7E0000000000000001 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		C0DE00000000000000000007 /* CoreUtilities in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000008 /* CoreUtilities */; };
+		C0DE00000000000000000009 /* CoreNetworking in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000000A /* CoreNetworking */; };
+		C0DE0000000000000000000B /* CoreSystem in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000000C /* CoreSystem */; };
+		C0DE0000000000000000000D /* CoreSystemInterfaces in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000000E /* CoreSystemInterfaces */; };
+		C0DE0000000000000000000F /* CoreUI in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000010 /* CoreUI */; };
+		C0DE00000000000000000011 /* CoreRating in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000012 /* CoreRating */; };
+		C0DE00000000000000000013 /* Domain in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000014 /* Domain */; };
+		C0DE00000000000000000015 /* ShareHandoff in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000016 /* ShareHandoff */; };
+		C0DE00000000000000000017 /* LiveActivity in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000018 /* LiveActivity */; };
+		C0DE00000000000000000019 /* Storage in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000001A /* Storage */; };
+		C0DE0000000000000000001B /* DataExchange in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000001C /* DataExchange */; };
+		C0DE0000000000000000001D /* AdsFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000001E /* AdsFeature */; };
+		C0DE0000000000000000001F /* FeedbackFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000020 /* FeedbackFeature */; };
+		C0DE00000000000000000021 /* HowItWorksFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000022 /* HowItWorksFeature */; };
+		C0DE00000000000000000023 /* OnboardingFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000024 /* OnboardingFeature */; };
+		C0DE00000000000000000025 /* TransferFeature in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000026 /* TransferFeature */; };
+		C0DE00000000000000000027 /* LiveActivity in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE00000000000000000028 /* LiveActivity */; };
+		C0DE00000000000000000029 /* ShareHandoff in Frameworks */ = {isa = PBXBuildFile; productRef = C0DE0000000000000000002A /* ShareHandoff */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -121,22 +138,12 @@
 			path = TransferWidget;
 			sourceTree = "<group>";
 		};
-		AF17DEC0DE00000000000003 /* Shared */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = Shared;
-			sourceTree = "<group>";
-		};
 		5E4AEE7E0000000000000005 /* ShareExtension */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				5E4AEE7E0000000000000006 /* Exceptions for "ShareExtension" folder in "ShareExtension" target */,
 			);
 			path = ShareExtension;
-			sourceTree = "<group>";
-		};
-		5E4AEE7E0000000000000007 /* ShareHandoff */ = {
-			isa = PBXFileSystemSynchronizedRootGroup;
-			path = ShareHandoff;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -146,7 +153,22 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				DE71CE0000000000000003 /* DeviceKit in Frameworks */,
+				C0DE00000000000000000007 /* CoreUtilities in Frameworks */,
+				C0DE00000000000000000009 /* CoreNetworking in Frameworks */,
+				C0DE0000000000000000000B /* CoreSystem in Frameworks */,
+				C0DE0000000000000000000D /* CoreSystemInterfaces in Frameworks */,
+				C0DE0000000000000000000F /* CoreUI in Frameworks */,
+				C0DE00000000000000000011 /* CoreRating in Frameworks */,
+				C0DE00000000000000000013 /* Domain in Frameworks */,
+				C0DE00000000000000000015 /* ShareHandoff in Frameworks */,
+				C0DE00000000000000000017 /* LiveActivity in Frameworks */,
+				C0DE00000000000000000019 /* Storage in Frameworks */,
+				C0DE0000000000000000001B /* DataExchange in Frameworks */,
+				C0DE0000000000000000001D /* AdsFeature in Frameworks */,
+				C0DE0000000000000000001F /* FeedbackFeature in Frameworks */,
+				C0DE00000000000000000021 /* HowItWorksFeature in Frameworks */,
+				C0DE00000000000000000023 /* OnboardingFeature in Frameworks */,
+				C0DE00000000000000000025 /* TransferFeature in Frameworks */,
 				AD0B00000000000000000003 /* GoogleMobileAds in Frameworks */,
 				AD0B00000000000000000006 /* GoogleUserMessagingPlatform in Frameworks */,
 			);
@@ -172,6 +194,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE00000000000000000027 /* LiveActivity in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -179,6 +202,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				C0DE00000000000000000029 /* ShareHandoff in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -189,8 +213,6 @@
 			isa = PBXGroup;
 			children = (
 				A1628F1F2FE9C5CA00A4A1D3 /* FileTransfer */,
-				AF17DEC0DE00000000000003 /* Shared */,
-				5E4AEE7E0000000000000007 /* ShareHandoff */,
 				AF17DEC0DE00000000000002 /* TransferWidget */,
 				5E4AEE7E0000000000000005 /* ShareExtension */,
 				A1628F312FE9C5CC00A4A1D3 /* FileTransferTests */,
@@ -231,12 +253,25 @@
 			);
 			fileSystemSynchronizedGroups = (
 				A1628F1F2FE9C5CA00A4A1D3 /* FileTransfer */,
-				AF17DEC0DE00000000000003 /* Shared */,
-				5E4AEE7E0000000000000007 /* ShareHandoff */,
 			);
 			name = FileTransfer;
 			packageProductDependencies = (
-				DE71CE0000000000000002 /* DeviceKit */,
+				C0DE00000000000000000008 /* CoreUtilities */,
+				C0DE0000000000000000000A /* CoreNetworking */,
+				C0DE0000000000000000000C /* CoreSystem */,
+				C0DE0000000000000000000E /* CoreSystemInterfaces */,
+				C0DE00000000000000000010 /* CoreUI */,
+				C0DE00000000000000000012 /* CoreRating */,
+				C0DE00000000000000000014 /* Domain */,
+				C0DE00000000000000000016 /* ShareHandoff */,
+				C0DE00000000000000000018 /* LiveActivity */,
+				C0DE0000000000000000001A /* Storage */,
+				C0DE0000000000000000001C /* DataExchange */,
+				C0DE0000000000000000001E /* AdsFeature */,
+				C0DE00000000000000000020 /* FeedbackFeature */,
+				C0DE00000000000000000022 /* HowItWorksFeature */,
+				C0DE00000000000000000024 /* OnboardingFeature */,
+				C0DE00000000000000000026 /* TransferFeature */,
 				AD0B00000000000000000002 /* GoogleMobileAds */,
 				AD0B00000000000000000005 /* GoogleUserMessagingPlatform */,
 			);
@@ -306,10 +341,10 @@
 			);
 			fileSystemSynchronizedGroups = (
 				AF17DEC0DE00000000000002 /* TransferWidget */,
-				AF17DEC0DE00000000000003 /* Shared */,
 			);
 			name = TransferWidget;
 			packageProductDependencies = (
+				C0DE00000000000000000028 /* LiveActivity */,
 			);
 			productName = TransferWidget;
 			productReference = AF17DEC0DE00000000000001 /* TransferWidget.appex */;
@@ -329,10 +364,10 @@
 			);
 			fileSystemSynchronizedGroups = (
 				5E4AEE7E0000000000000005 /* ShareExtension */,
-				5E4AEE7E0000000000000007 /* ShareHandoff */,
 			);
 			name = ShareExtension;
 			packageProductDependencies = (
+				C0DE0000000000000000002A /* ShareHandoff */,
 			);
 			productName = ShareExtension;
 			productReference = 5E4AEE7E0000000000000001 /* ShareExtension.appex */;
@@ -381,7 +416,12 @@
 			mainGroup = A1628F142FE9C5CA00A4A1D3;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */,
+				C0DE00000000000000000001 /* XCLocalSwiftPackageReference "Packages/CoreUtilities" */,
+				C0DE00000000000000000002 /* XCLocalSwiftPackageReference "Packages/CoreNetworking" */,
+				C0DE00000000000000000003 /* XCLocalSwiftPackageReference "Packages/CoreSystem" */,
+				C0DE00000000000000000004 /* XCLocalSwiftPackageReference "Packages/CoreUI" */,
+				C0DE00000000000000000005 /* XCLocalSwiftPackageReference "Packages/CoreRating" */,
+				C0DE00000000000000000006 /* XCLocalSwiftPackageReference "Packages/FileTransferKit" */,
 				AD0B00000000000000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */,
 				AD0B00000000000000000004 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */,
 				5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */,
@@ -533,7 +573,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.qstrnd.FileTransfer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -577,7 +617,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.qstrnd.FileTransfer;
 				PRODUCT_NAME = "$(TARGET_NAME)";
-				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTS_MACCATALYST = YES;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -973,6 +1013,33 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		C0DE00000000000000000001 /* XCLocalSwiftPackageReference "Packages/CoreUtilities" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CoreUtilities;
+		};
+		C0DE00000000000000000002 /* XCLocalSwiftPackageReference "Packages/CoreNetworking" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CoreNetworking;
+		};
+		C0DE00000000000000000003 /* XCLocalSwiftPackageReference "Packages/CoreSystem" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CoreSystem;
+		};
+		C0DE00000000000000000004 /* XCLocalSwiftPackageReference "Packages/CoreUI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CoreUI;
+		};
+		C0DE00000000000000000005 /* XCLocalSwiftPackageReference "Packages/CoreRating" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/CoreRating;
+		};
+		C0DE00000000000000000006 /* XCLocalSwiftPackageReference "Packages/FileTransferKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/FileTransferKit;
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -980,14 +1047,6 @@
 			requirement = {
 				kind = upToNextMajorVersion;
 				minimumVersion = 1.19.7;
-			};
-		};
-		DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/devicekit/DeviceKit.git";
-			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 5.0.0;
 			};
 		};
 		AD0B00000000000000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */ = {
@@ -1019,11 +1078,6 @@
 			package = 5A9500000000000000000001 /* XCRemoteSwiftPackageReference "swift-snapshot-testing" */;
 			productName = SnapshotTesting;
 		};
-		DE71CE0000000000000002 /* DeviceKit */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = DE71CE0000000000000001 /* XCRemoteSwiftPackageReference "DeviceKit" */;
-			productName = DeviceKit;
-		};
 		AD0B00000000000000000002 /* GoogleMobileAds */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = AD0B00000000000000000001 /* XCRemoteSwiftPackageReference "swift-package-manager-google-mobile-ads" */;
@@ -1033,6 +1087,78 @@
 			isa = XCSwiftPackageProductDependency;
 			package = AD0B00000000000000000004 /* XCRemoteSwiftPackageReference "swift-package-manager-google-user-messaging-platform" */;
 			productName = GoogleUserMessagingPlatform;
+		};
+		C0DE00000000000000000008 /* CoreUtilities */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreUtilities;
+		};
+		C0DE0000000000000000000A /* CoreNetworking */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreNetworking;
+		};
+		C0DE0000000000000000000C /* CoreSystem */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreSystem;
+		};
+		C0DE0000000000000000000E /* CoreSystemInterfaces */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreSystemInterfaces;
+		};
+		C0DE00000000000000000010 /* CoreUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreUI;
+		};
+		C0DE00000000000000000012 /* CoreRating */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = CoreRating;
+		};
+		C0DE00000000000000000014 /* Domain */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Domain;
+		};
+		C0DE00000000000000000016 /* ShareHandoff */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShareHandoff;
+		};
+		C0DE00000000000000000018 /* LiveActivity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LiveActivity;
+		};
+		C0DE0000000000000000001A /* Storage */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = Storage;
+		};
+		C0DE0000000000000000001C /* DataExchange */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = DataExchange;
+		};
+		C0DE0000000000000000001E /* AdsFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = AdsFeature;
+		};
+		C0DE00000000000000000020 /* FeedbackFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FeedbackFeature;
+		};
+		C0DE00000000000000000022 /* HowItWorksFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = HowItWorksFeature;
+		};
+		C0DE00000000000000000024 /* OnboardingFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = OnboardingFeature;
+		};
+		C0DE00000000000000000026 /* TransferFeature */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = TransferFeature;
+		};
+		C0DE00000000000000000028 /* LiveActivity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = LiveActivity;
+		};
+		C0DE0000000000000000002A /* ShareHandoff */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = ShareHandoff;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

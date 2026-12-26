@@ -1,6 +1,12 @@
-import Foundation
-import Testing
+@testable import CoreNetworking
+@testable import CoreUtilities
+@testable import DataExchange
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import ShareHandoff
+import Testing
+@testable import TransferFeature
 
 /// End to end over loopback: the real server, asked by URLSession the way the
 /// web page asks it.

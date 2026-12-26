@@ -1,6 +1,9 @@
-import Foundation
-import Testing
+@testable import Domain
 @testable import FileTransfer
+import Foundation
+@testable import ShareHandoff
+import Testing
+@testable import TransferFeature
 
 /// Pure logic of the share-extension handoff: the manifest format, how items
 /// are sent, which share is offered, and the share link. No clock: every

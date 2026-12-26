@@ -1,4 +1,8 @@
+import HowItWorksFeature
+
 #if DEBUG
+import CoreSystem
+
 import Foundation
 
 extension AppCoordinator {

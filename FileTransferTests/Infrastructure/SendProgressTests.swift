@@ -1,8 +1,12 @@
+@testable import CoreNetworking
 import CryptoKit
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Network
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 /// Two complete transfer stacks over loopback: a real connection between them
 /// and a real encrypted upload, as when both devices share a Wi-Fi.
@@ -53,7 +57,7 @@ struct SendProgressTests {
 
         init(_ name: String) {
             peer = Peer(displayName: name, deviceID: UUID())
-            let certificate = DeviceCertificate(key: P256.Signing.PrivateKey())!
+            let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
             direct = NetworkNearbyService(certificate: certificate, uploadAuthorizer: tokens, usesBonjour: false)
             server = HTTPFileTransferServer(
                 authorizer: tokens, certificate: certificate,

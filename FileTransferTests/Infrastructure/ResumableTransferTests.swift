@@ -1,8 +1,14 @@
+@testable import CoreNetworking
+@testable import CoreSystemInterfaces
 import CryptoKit
+@testable import DataExchange
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Network
+@testable import Storage
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 /// Two complete transfer stacks over loopback, whose connection is cut or which
 /// are started anew while a file is on its way.
@@ -23,7 +29,7 @@ struct ResumableTransferTests {
     /// Survives a restart of the app, unlike `Device`.
     private struct Identity {
         let peer: Peer
-        let certificate = DeviceCertificate(key: P256.Signing.PrivateKey())!
+        let certificate = DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
         let folder = URL.temporaryDirectory.appending(path: "resume_\(UUID().uuidString)")
         init(_ name: String) { peer = Peer(displayName: name, deviceID: UUID()) }
     }

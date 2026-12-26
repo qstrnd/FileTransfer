@@ -1,5 +1,6 @@
-import Testing
 @testable import FileTransfer
+import Testing
+@testable import TransferFeature
 
 struct DocumentPlaceholderSymbolTests {
     @Test(arguments: [

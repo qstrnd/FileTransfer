@@ -1,6 +1,8 @@
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 struct OutgoingBatchLedgerTests {
     private let fox = "🦊 Fox"

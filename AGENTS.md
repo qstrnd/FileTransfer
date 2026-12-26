@@ -28,31 +28,38 @@ Concretely:
 
 Two cross-cutting corollaries:
 
-- **Features never depend on each other.** A `Features/A` type may not import or reference a `Features/B` type. Anything shared moves to `Core/`.
-- **Features may depend on `Core/*`**, never the reverse. Core knows nothing about any feature.
+- **Features never depend on each other.** Anything shared moves to Domain or Core. The one exception is TransferFeature, which has a slot for AdsFeature's banner.
+- **Features may depend on Domain and Core modules**, never the reverse. Core knows nothing about the app at all.
 
 If a proposed change satisfies the folder table but violates inward dependency, the rule wins.
 
 ---
 
-## Folder structure
+## Modules
+
+The layers are Swift packages. [docs/modules.md](docs/modules.md) has the map and every allowed dependency; read it before adding a file or an import.
 
 ```
-FileTransfer/
-├── App/                        # Composition root: coordinator, root view, DI wiring
-├── Core/
-│   ├── Domain/                 # Shared entities, gate protocols, pure logic
-│   ├── Data/                   # Concrete infrastructure shared across features
-│   └── Presentation/           # SwiftUI/UIKit color tokens and other view-layer bits shared by 2+ features
-└── Features/<Name>/
-    ├── Domain/                 # Feature-scoped entities, gate protocols, pure logic
-    ├── UseCases/               # Feature-scoped workflows orchestrating gates
-    ├── Infrastructure/         # Framework adapters and concrete gate implementations
-    ├── Presentation/           # Views, ViewModels, Components/
-    └── <SubFeature>/           # Sub-feature with its own Domain / UseCases / Infrastructure / Presentation
+FileTransfer/                   # App target: composition root (App/), scenarios, AdMob, the web page's files
+Packages/
+├── CoreUtilities/              # Pure helpers. Imports nothing.
+├── CoreNetworking/             # HTTP server connection, certificates, addresses
+├── CoreSystem/                 # CoreSystemInterfaces (protocols) and CoreSystem (implementations)
+├── CoreUI/                     # Views and layout helpers without app knowledge
+├── CoreRating/                 # When to ask for a rating
+└── FileTransferKit/Sources/
+    ├── Domain/                 # Entities, gate protocols, pure rules
+    ├── DataExchange/           # Infrastructure: finding, connecting, sending, receiving
+    ├── Storage/                # Infrastructure: history, attachments, profile
+    ├── ShareHandoff/, LiveActivity/   # Shared with the extensions
+    └── <Name>Feature/          # Domain / UseCases / Infrastructure / Presentation, as before
 ```
 
-Features simple enough may omit sub-folders. Add a folder when a concern grows beyond ~3 files. A feature with no multi-step gate orchestration may omit `UseCases/` — but the moment a ViewModel implements a dependent chain across gates (call A, use result to drive B, handle partial failure), that logic moves to a use case.
+**Rules:**
+- **Never add a dependency to a `Package.swift` to make an import compile.** It means the code is in the wrong module, or needs a gate in Domain. A new dependency is an architecture change: update docs/modules.md with it.
+- **Core modules know nothing about the app**: no app names, bundle identifiers, service types or screens, also not in comments. The app passes those in. Each must be usable from its own repository.
+- Only what another module uses is `public`. Domain types are `nonisolated`, since the packages' default is `MainActor` (CoreUtilities and CoreNetworking have no default isolation).
+- Features live in FileTransferKit and omit folders they don't need. Add a folder when a concern grows beyond ~3 files. A feature with no multi-step gate orchestration may omit `UseCases/`, but the moment a ViewModel implements a dependent chain across gates (call A, use result to drive B, handle partial failure), that logic moves to a use case.
 
 ---
 
@@ -87,7 +94,7 @@ Features simple enough may omit sub-folders. Add a folder when a concern grows b
 
 **Rules:**
 - Use Cases depend on Domain only. They never `import` a framework and never reference a concrete Infrastructure type.
-- A workflow used by two screens lives in `Core/UseCases/` exactly once.
+- A workflow used by two screens lives in `Domain/` exactly once.
 - Pure decisions within a workflow delegate to Domain logic (`ConnectionPolicy`), keeping the use case focused on orchestration and side effects.
 - **The threshold for extraction:** a ViewModel that holds two independent gates and routes different user actions to each is fine. Extract to a use case when the ViewModel executes a *dependent chain* — the result of one gate call drives a subsequent call — or when the same multi-step flow would otherwise be duplicated across ViewModels.
 
@@ -139,7 +146,7 @@ Every screen must look correct in both light and dark mode. This is enforced the
   }
   ```
   For SwiftUI, prefer `Color(.someUIColorSemanticName)` or the same `UIColor { traits in }` pattern wrapped in `Color(uiColor:)`. Dark values are not the light value darkened uniformly — follow the same light↔dark relationship Apple's own system colors use (pale/light-mode washes become deep, muted, still-hued dark washes, not gray).
-- **Colors live in named constants, never inline literals at the call site.** One `extension UIColor` / `extension Color` per concern, colocated with the feature that owns it (e.g. `TransferTypeColors.swift`, `TransferCurtainColors.swift`). A color used by 2+ features moves to `Core/Presentation/` (e.g. `AppColors.swift`) — features never reference another feature's color file, same as any other cross-feature reference.
+- **Colors live in named constants, never inline literals at the call site.** One `extension UIColor` / `extension Color` per concern, colocated with the feature that owns it (e.g. `TransferTypeColors.swift`, `TransferCurtainColors.swift`). A color used by 2+ features moves to `CoreUI` (e.g. `AppColors.swift`) — features never reference another feature's color file, same as any other cross-feature reference.
 - **`CALayer` properties that store `CGColor` (`borderColor`, gradient `colors`, `shadowColor`) do not auto-update on trait changes** the way `UIView.backgroundColor`/SwiftUI `Color` do. Any view setting these must: (1) register via `registerForTraitChanges` and re-resolve using `self.traitCollection` — **not** the handler's second parameter, which is the *previous* trait collection, matching the old `traitCollectionDidChange(_ previousTraitCollection:)` — and (2) refresh again on `UIApplication.willEnterForegroundNotification`, since a CGColor snapshot goes stale if the system appearance changed while the app was backgrounded.
 - Verify visually in the simulator in both appearances (`xcrun simctl ui <device> appearance dark|light`) before considering a color change done — don't rely on reading the code.
 
@@ -150,17 +157,17 @@ Every screen must look correct in both light and dark mode. This is enforced the
 A **gate** is a protocol that abstracts one infrastructure capability. Anatomy:
 
 ```
-Features/Search/TransferCurtain/TransferHistory/Domain/HistoryThumbnailGate.swift
+TransferFeature/TransferCurtain/TransferHistory/Domain/HistoryThumbnailGate.swift
     protocol HistoryThumbnailGate { func thumbnail(for url: URL) async -> Data? }
 
-Features/Search/TransferCurtain/TransferHistory/Infrastructure/HistoryThumbnailService.swift
+TransferFeature/TransferCurtain/TransferHistory/Infrastructure/HistoryThumbnailService.swift
     final class HistoryThumbnailService: HistoryThumbnailGate { … }   // imports PDFKit, UIKit
 
-Features/Search/UseCases/SomeUseCase.swift
+TransferFeature/UseCases/SomeUseCase.swift
     let thumbnailGate: any HistoryThumbnailGate   // injected via init
 ```
 
-**Gate ownership.** A gate lives in the Domain folder of the layer that consumes it. Feature-specific gates belong in `Features/<Name>/Domain/`, **not** `Core/Domain/`. Promote to `Core/Domain/` only when two or more features genuinely consume the same gate.
+**Gate ownership.** A gate lives in the Domain folder of the layer that consumes it. Feature-specific gates belong in `<Name>Feature/Domain/`, **not** `Domain/`. Promote to `Domain/` only when two or more features genuinely consume the same gate.
 
 **When to create a gate:**
 - A use case or ViewModel needs something requiring a framework import (Photos, AVFoundation, Network, SwiftData).
@@ -178,7 +185,7 @@ Features/Search/UseCases/SomeUseCase.swift
 SwiftData `@Model` types are framework-coupled reference types and **cannot live in Domain.**
 
 - **Domain entity** (`TransferRecord`, a plain struct) is the type that flows through Use Cases and Presentation.
-- **Persistence model** (`TransferItem`, the `@Model`) lives in `Core/Data/` and is an implementation detail of a persistence gate.
+- **Persistence model** (`TransferItem`, the `@Model`) lives in `Storage/ or DataExchange/` and is an implementation detail of a persistence gate.
 - A **persistence gate** (`TransferHistoryGate`) is defined in Domain; its Infrastructure implementation maps Domain ⇄ `@Model` at the boundary.
 
 Nothing inward of Infrastructure ever references a `@Model`. `App` may `import SwiftData` solely to set up the `ModelContainer` at the composition root.
@@ -229,7 +236,9 @@ Swift 6.0 strict concurrency. `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` — th
 
 ## Xcode project
 
-Uses `PBXFileSystemSynchronizedRootGroup` (Xcode 16+). **All files on disk inside the project folder are automatically compiled.** Never edit `.xcodeproj` to add or remove files — just create/delete files on disk.
+Uses `PBXFileSystemSynchronizedRootGroup` (Xcode 16+) and local packages. **All files on disk inside the project folder and the packages are automatically compiled.** Never edit `.xcodeproj` to add or remove files — just create/delete files on disk.
+
+Xcode doesn't find texts in packages, so new ones go into `Localizable.xcstrings` through `scripts/l10n/`, in all languages. The tests check that every language has every text.
 
 ---
 
@@ -251,40 +260,40 @@ Infrastructure and Presentation communicate through Domain protocols only — ne
 
 ```
 New screen?
-  → Features/<Name>/Presentation/  (View + ViewModel)
+  → <Name>Feature/Presentation/  (View + ViewModel)
   → Register in AppCoordinator
 
 Dependent gate chain or multi-step flow?
-  → Features/<Name>/UseCases/   (or Core/UseCases/ if shared across features)
+  → <Name>Feature/UseCases/   (or Domain/ if shared across features)
   → ViewModel calls it; ViewModel does NOT implement the orchestration itself
 
 New shared entity, gate protocol, or domain error (used by 2+ features)?
-  → Core/Domain/
+  → Domain/
 
 New color constant used by only one feature?
-  → Features/<Name>/Presentation/<Name>Colors.swift
+  → <Name>Feature/Presentation/<Name>Colors.swift
 
 New color constant used by 2+ features?
-  → Core/Presentation/AppColors.swift
+  → CoreUI
 
 New framework-specific implementation of a shared Core protocol?
-  → Core/Data/
+  → Storage/ or DataExchange/
 
 New feature-scoped entity, gate protocol, or pure logic?
-  → Features/<Name>/Domain/
+  → <Name>Feature/Domain/
 
 New framework adapter implementing a feature gate?
-  → Features/<Name>/Infrastructure/
+  → <Name>Feature/Infrastructure/
 
 New persistence @Model?
-  → Core/Data/ (or feature Infrastructure)
+  → Storage/ or DataExchange/ (or feature Infrastructure)
   → Expose via a Domain persistence gate; map Domain ⇄ Model at the boundary
 
 New sub-view?
-  → Features/<Name>/Presentation/Components/
+  → <Name>Feature/Presentation/Components/
 
 New UIKit view controller (complex gesture/layout)?
-  → Features/<Name>/Presentation/
+  → <Name>Feature/Presentation/
   → Split into +Layout / +DataSource / +Gesture extensions if > 200 lines
 ```
 
@@ -292,7 +301,7 @@ New UIKit view controller (complex gesture/layout)?
 
 ## Suspended features
 
-Some capabilities are gated off in `Core/Domain/TransferFeatureFlags.swift` and are **not currently supported**. Do not extend, "fix", or build new work on top of them, and do not re-enable a flag as a side effect of unrelated work.
+Some capabilities are gated off in `Domain/TransferFeatureFlags.swift` and are **not currently supported**. Do not extend, "fix", or build new work on top of them, and do not re-enable a flag as a side effect of unrelated work.
 
 - **Contact sharing** (`contactSharing`, off) — sending contacts is suspended. The "Contact" share action is hidden while the flag is off. Treat the contact send/receive path as frozen: no new features, and prefer not to reference it from new code.
 - **Quick resend** (`quickResend`, off) — "Send to <last device>" is hidden from the ⋯ menu because it was unclear there. Its scenario and snapshots still cover the dialog, so the code stays working.
@@ -307,8 +316,9 @@ Commit after each self-contained, green-building change. Never commit a broken b
 
 ## Tests & CI
 
-CI (`.github/workflows/tests.yml`) runs the unit tests on every pull request and every push to `main`, and is the gate: rely on it rather than a full local run before each push. CI runs on GitHub's Xcode 27 image with Xcode 27.3, the same version as local builds. It's free while the repository is public; if it ever goes private, macOS minutes are billed.
+CI (`.github/workflows/tests.yml`) runs the unit tests on every pull request, whatever its base, and every push to `main`, and is the gate: rely on it rather than a full local run before each push. CI runs on GitHub's Xcode 27 image with Xcode 27.3, the same version as local builds. It's free while the repository is public; if it ever goes private, macOS minutes are billed.
 
+- **CoreUtilities and CoreNetworking have their own tests**, run with `swift test --package-path Packages/<name>` in seconds. CI and `scripts/test.sh` run them too.
 - **`scripts/test.sh` runs the same unit tests locally** (about a minute; log in `build/test.log`). Use it when it's quicker than waiting for CI, e.g. while fixing a failing test; it isn't required before pushing.
 - **Run `scripts/snapshots.sh` too when a change touches anything on screen.** It compares every scenario (see `App/Scenarios/`) with reference images, on the pinned "FileTransfer Snapshots" (iPhone 17 Pro) and "FileTransfer Snapshots Duo" (closed, half open and open) simulators. When a difference is intended, re-record with `scripts/snapshots.sh --record`, look at the changed images, and commit them with the change. A new screen state gets a new `AppScenario.ID` case, which adds a snapshot automatically.
 - **Say in the pull request whether `scripts/snapshots.sh` passed** when it applies: CI can't run snapshots, so that local run is their only check.

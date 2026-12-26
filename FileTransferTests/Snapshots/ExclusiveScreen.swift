@@ -1,3 +1,4 @@
+@testable import Domain
 import Testing
 
 /// Runs a whole suite while no other suite with this trait is running.

@@ -1,7 +1,10 @@
+@testable import CoreSystemInterfaces
+@testable import Domain
+@testable import FileTransfer
 import Foundation
 import OSLog
 import Testing
-@testable import FileTransfer
+@testable import TransferFeature
 
 // MARK: - Fakes
 
