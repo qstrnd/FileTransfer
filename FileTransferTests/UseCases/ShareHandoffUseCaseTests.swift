@@ -25,7 +25,7 @@ struct ShareHandoffUseCaseTests {
 
     /// Writes a share the way the extension does: files first, manifest last.
     @discardableResult
-    private func share(_ files: [String: String], texts: [String] = [], age: TimeInterval = 5) throws -> UUID {
+    private func share(_ files: [String: String], texts: [String] = [], age: TimeInterval = 5, for recipient: ShareRecipient? = nil) throws -> UUID {
         let id = UUID()
         let folder = try store.makeFolder(id: id)
         var items: [ShareHandoffItem] = []
@@ -34,12 +34,54 @@ struct ShareHandoffUseCaseTests {
             items.append(name.hasSuffix(".jpg") ? .image(name) : .file(name))
         }
         items += texts.map(ShareHandoffItem.text)
-        try store.commit(ShareHandoffManifest(id: id, createdAt: now.addingTimeInterval(-age), items: items))
+        try store.commit(ShareHandoffManifest(id: id, createdAt: now.addingTimeInterval(-age), items: items, recipient: recipient))
         return id
     }
 
     private func exists(_ url: URL) -> Bool { FileManager.default.fileExists(atPath: url.path) }
     private func inboxFolder(_ id: UUID) -> URL { inboxRoot.appendingPathComponent(id.uuidString) }
+
+    // MARK: - A shortcut's device
+
+    private let fox = ShareRecipient(deviceID: UUID(), displayName: "🦊 Fox")
+
+    @Test func aShortcutsDevice_isWaitedFor_untilSentOrRefused() throws {
+        defer { try? FileManager.default.removeItem(at: base) }
+        let useCase = ShareHandoffUseCase(inbox: store)
+        try share(["a.jpg": "A"], for: fox)
+        useCase.refresh(now: now)
+        #expect(useCase.recipient == fox)
+        useCase.stopWaiting()
+        useCase.refresh(now: now)
+        #expect(useCase.recipient == nil && useCase.pending != nil)
+
+        try share(["b.jpg": "B"], age: 1, for: fox)
+        useCase.refresh(now: now)
+        #expect(useCase.recipient == fox)
+        #expect(useCase.claim() != nil && useCase.recipient == nil)
+    }
+
+    @Test func aShortcutsDevice_isNotWaitedForLater() throws {
+        defer { try? FileManager.default.removeItem(at: base) }
+        let useCase = ShareHandoffUseCase(inbox: store)
+        try share(["a.jpg": "A"], age: ShareHandoffUseCase.recipientWait + 1, for: fox)
+        useCase.refresh(now: now)
+        #expect(useCase.pending != nil && useCase.recipient == nil)
+    }
+
+    @Test func theImporterKeepsNamesAndKinds() async throws {
+        defer { try? FileManager.default.removeItem(at: base) }
+        let folder = base.appendingPathComponent("source", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let pdf = folder.appendingPathComponent("Trip.pdf")
+        try Data("%PDF".utf8).write(to: pdf)
+        let id = try await SharedItemImporter(store: store).importItems(
+            from: [try #require(NSItemProvider(file: pdf)), NSItemProvider(object: "Hello" as NSString)], for: fox)
+        let manifest = try #require(store.entries().first { $0.id == id }?.manifest)
+        #expect(manifest.items.map(\.kind) == [.file, .text])
+        #expect(manifest.items.map(\.fileName) == ["Trip.pdf", nil])
+        #expect(manifest.items.last?.text == "Hello" && manifest.recipient == fox)
+    }
 
     // MARK: - Store
 

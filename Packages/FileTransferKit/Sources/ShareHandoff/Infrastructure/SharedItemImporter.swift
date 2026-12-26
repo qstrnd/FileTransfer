@@ -1,22 +1,23 @@
 import Foundation
-import ShareHandoff
 import UniformTypeIdentifiers
 
-/// Copies what another app shared (photos, videos, files, links, text) into a
-/// new App Group handoff folder and writes its manifest.
+/// Copies what another app shared, or a shortcut sends (photos, videos, files,
+/// links, text), into a new App Group handoff folder and writes its manifest.
 ///
 /// Framework adapter: reads `NSItemProvider`s, writes through the store. What
 /// gets sent how is decided later, in the app (`ShareSendPlan`).
-struct SharedItemImporter {
+public struct SharedItemImporter {
     let store: AppGroupShareHandoffStore
 
+    public init(store: AppGroupShareHandoffStore) { self.store = store }
+
     /// Returns the new handoff's id. Throws `.empty` if nothing could be read.
-    func importItems(from extensionItems: [NSExtensionItem]) async throws -> UUID {
+    public func importItems(from providers: [NSItemProvider], for recipient: ShareRecipient? = nil) async throws -> UUID {
         let id = UUID()
         let folder = try store.makeFolder(id: id)
         var names = UniqueNames()
         var items: [ShareHandoffItem] = []
-        for provider in extensionItems.flatMap({ $0.attachments ?? [] }) {
+        for provider in providers {
             if let item = await Self.load(provider, into: folder, names: &names) {
                 items.append(item)
             }
@@ -25,7 +26,7 @@ struct SharedItemImporter {
             store.remove(id)
             throw ShareHandoffError.empty
         }
-        try store.commit(ShareHandoffManifest(id: id, createdAt: .now, items: items))
+        try store.commit(ShareHandoffManifest(id: id, createdAt: .now, items: items, recipient: recipient))
         return id
     }
 
@@ -190,6 +191,15 @@ private struct UniqueNames {
         }
         taken.insert(candidate.lowercased())
         return candidate
+    }
+}
+
+extension NSItemProvider {
+    /// A provider for a file that keeps its name: by itself, one made from a
+    /// file calls it "PDF document".
+    public convenience init?(file: URL, named name: String? = nil) {
+        self.init(contentsOf: file)
+        suggestedName = name ?? file.lastPathComponent
     }
 }
 

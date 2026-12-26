@@ -358,6 +358,48 @@ struct SearchViewModelTests {
         #expect(closed == 2)
     }
 
+    // MARK: - Sent by a shortcut
+
+    private func makeShortcutVM(_ inbox: FakeShareInbox, _ service: SpyNearbyService) -> SearchViewModel {
+        SearchViewModel(
+            emoji: "🐟", name: "Fish", deviceID: myDeviceID, service: service,
+            localNetworkAccessGate: SpyLocalNetworkAccessGate(), networkPathMonitor: SpyNetworkPathMonitor(),
+            connectionHistory: InMemoryConnectionHistoryStore(),
+            historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(),
+            haptics: SpyHapticsGate(), settingsDefaults: isolatedDefaults(), shareInbox: inbox,
+            closeScreens: {}, onBack: {}
+        )
+    }
+
+    @Test func aShortcut_waitsForItsDevice_connects_andSendsOnlyToIt() {
+        let inbox = FakeShareInbox(), service = SpyNearbyService()
+        let vm = makeShortcutVM(inbox, service)
+        let fox = peer("🦊 Fox"), owl = peer("🦉 Owl")
+        vm.peerDiscovered(owl)
+        vm.connect(to: owl)
+        vm.peerConnected(owl)
+        inbox.share(for: ShareRecipient(deviceID: fox.deviceID!, displayName: fox.displayName))
+        vm.refreshSharedItems()
+        #expect(vm.sharedItemsRecipient != nil && service.connectCalls.count == 1)
+        vm.peerDiscovered(fox)
+        #expect(service.connectCalls.last?.peer == fox && service.sendTextCalls.isEmpty)
+        vm.peerConnected(fox)
+        #expect(service.sendTextCalls.map(\.peer) == [fox] && vm.pendingSharedItems == nil)
+    }
+
+    @Test func aShortcut_whoseDeviceDeclines_leavesTheChoice() {
+        let inbox = FakeShareInbox(), service = SpyNearbyService()
+        let vm = makeShortcutVM(inbox, service)
+        let fox = peer("🦊 Fox")
+        vm.peerDiscovered(fox)
+        inbox.share(for: ShareRecipient(deviceID: fox.deviceID!, displayName: fox.displayName))
+        vm.refreshSharedItems()
+        vm.peerDisconnected(fox)
+        #expect(vm.sharedItemsRecipient == nil && vm.pendingSharedItems != nil && service.sendTextCalls.isEmpty)
+        vm.peerDiscovered(fox)
+        #expect(service.connectCalls.count == 1, "asked once is enough")
+    }
+
     // MARK: - Turning history off
 
     private func record(_ store: TransferHistoryStore) -> TransferRecord {
@@ -1360,8 +1402,8 @@ struct SearchViewModelTests {
 private final class FakeShareInbox: ShareHandoffInboxGate {
     private var manifest: ShareHandoffManifest?
 
-    func share() {
-        manifest = ShareHandoffManifest(id: UUID(), createdAt: .now, items: [.text("Hi")])
+    func share(for recipient: ShareRecipient? = nil) {
+        manifest = ShareHandoffManifest(id: UUID(), createdAt: .now, items: [.text("Hi")], recipient: recipient)
     }
 
     func entries() -> [ShareHandoffEntry] {

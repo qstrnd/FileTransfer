@@ -56,6 +56,8 @@ nonisolated struct AppScenario: Sendable {
         case historyOff
         /// Photos shared from another app wait to be sent, two devices connected.
         case sharedItems
+        /// Photos a shortcut sends to a device that hasn't answered yet.
+        case sharedItemsWaiting
         /// The Browser access sheet with its QR code, nobody on the page yet.
         case browserAccess
         /// Someone joined through a browser, next to a connected device.
@@ -89,6 +91,8 @@ nonisolated struct AppScenario: Sendable {
         case quickResend
         /// The share extension leaves photos from another app.
         case sharePhotos(count: Int)
+        /// A shortcut leaves photos for a device that doesn't answer.
+        case sendPhotosByShortcut(count: Int, to: Int)
         /// Someone opens the web page.
         case browserVisitor(emoji: String, browser: BrowserDescription)
         /// This device opens the Browser access sheet.
@@ -251,6 +255,11 @@ nonisolated struct AppScenario: Sendable {
             self.peers = peers
             connected = [0, 1]; history = longHistory
             events = [.sharePhotos(count: 3)]
+        case .sharedItemsWaiting:
+            self.me = me
+            self.peers = peers
+            connected = [0]; history = longHistory
+            events = [.sendPhotosByShortcut(count: 3, to: 1)]
         case .browserAccess:
             self.me = me
             self.peers = peers

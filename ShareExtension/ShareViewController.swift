@@ -38,7 +38,7 @@ final class ShareViewController: UIViewController {
         }
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
         do {
-            let id = try await SharedItemImporter(store: store).importItems(from: items)
+            let id = try await SharedItemImporter(store: store).importItems(from: items.flatMap { $0.attachments ?? [] })
             if await openApp(ShareHandoffLink.url(for: id)) {
                 finish()
             } else {

@@ -217,6 +217,78 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryUsageDescription": {
+      "comment": "Info.plist",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer finds your latest photo when you ask Siri or a shortcut to send it."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer findet dein neuestes Foto, wenn du Siri oder einen Kurzbefehl bittest, es zu senden."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer busca tu última foto cuando pides a Siri o a un atajo que la envíe."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer trouve votre dernière photo lorsque vous demandez à Siri ou à un raccourci de l’envoyer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer trova la tua ultima foto quando chiedi a Siri o a un comando rapido di inviarla."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FileTransfer encontra sua última foto quando você pede à Siri ou a um atalho para enviá-la."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FileTransfer находит последнее фото, когда вы просите Siri или быструю команду его отправить."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siriやショートカットに送信を頼んだとき、FileTransferが最新の写真を探します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Siri나 단축어에 보내 달라고 요청하면 FileTransfer가 최근 사진을 찾습니다."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当你让 Siri 或快捷指令发送最新照片时，FileTransfer 会查找它。"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يعثر FileTransfer على أحدث صورة لديك عندما تطلب من Siri أو من اختصار إرسالها."
+          }
+        }
+      }
     }
   }
 }
