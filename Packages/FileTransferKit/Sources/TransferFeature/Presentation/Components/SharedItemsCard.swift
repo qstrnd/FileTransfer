@@ -9,6 +9,8 @@ import UIKit
 struct SharedItemsCard: View {
     let plan: ShareSendPlan
     let connectedCount: Int
+    /// The name of the device a shortcut sends these to by itself.
+    var waitingFor: String?
     let onDiscard: () -> Void
     let onSend: () -> Void
 
@@ -21,8 +23,14 @@ struct SharedItemsCard: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(summary)
                         .font(.headline)
-                    Text(connectedCount > 0 ? "Shared from another app" : "Select devices to send to")
-                        .font(.subheadline)
+                    Group {
+                        if let waitingFor {
+                            Text("Waiting for \(waitingFor)…")
+                        } else {
+                            Text(connectedCount > 0 ? "Shared from another app" : "Select devices to send to")
+                        }
+                    }
+                    .font(.subheadline)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)

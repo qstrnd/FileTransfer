@@ -17,6 +17,8 @@
 	<false/>
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>FileTransfer saves received photos and videos to your library.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>FileTransfer finds your latest photo when you ask Siri or a shortcut to send it.</string>
 	<key>NSUserTrackingUsageDescription</key>
 	<string>Your activity would be used to show you ads that fit you better. What you send and receive is never shared with advertisers.</string>
 	<key>NSLocalNetworkUsageDescription</key>

@@ -10,7 +10,7 @@ public nonisolated struct ConnectionRecord: Codable, Equatable, Sendable {
     public let lastConnected: Date
     /// When this device last sent something to it; nil if it never has.
     /// Optional so records saved before it existed still decode.
-    var lastSent: Date? = nil
+    public var lastSent: Date? = nil
     /// Fingerprint of the key the device proved when it was accepted. Nil for
     /// a device last connected before keys existed: it has to be accepted again.
     public var keyFingerprint: String? = nil

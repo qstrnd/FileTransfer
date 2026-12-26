@@ -1,4 +1,5 @@
 import AdsFeature
+import AppIntents
 import CoreRating
 import CoreSystem
 import CoreSystemInterfaces
@@ -114,6 +115,14 @@ final class AppCoordinator {
             showFirstLaunchStory()
         }
         followAppState()
+        followIntents()
+    }
+
+    /// What Shortcuts and Siri leave to send, and the screen they open.
+    private func followIntents() {
+        SendIntentInbox.onArrival = { [weak self] in self?.searchViewModel?.refreshSharedItems() }
+        SendIntentInbox.onOpenBrowserAccess = { [weak self] in self?.searchViewModel?.browserAccess?.openSheet() }
+        FileTransferShortcuts.updateAppShortcutParameters()
     }
 
     /// Leaving the app ends connections; covering a screen inside it doesn't.
@@ -124,6 +133,8 @@ final class AppCoordinator {
             MainActor.assumeIsolated {
                 self?.wasInBackground = true
                 self?.searchViewModel?.handleBackground()
+                // Siri learns the names of new devices.
+                FileTransferShortcuts.updateAppShortcutParameters()
             }
         }
         center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in

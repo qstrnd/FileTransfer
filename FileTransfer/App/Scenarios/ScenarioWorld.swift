@@ -113,6 +113,10 @@ final class ScenarioWorld {
                 service.deliverPhotos(ScenarioFiles.photos(count, in: folder, startingAt: 2), from: peers[from])
             case .invitation(let from):
                 service.deliverInvitation(from: peers[from])
+            case .sendPhotosByShortcut(let count, let to):
+                service.unanswered.insert(peers[to].id)
+                sharePhotos(count, for: ShareRecipient(deviceID: peers[to].deviceID!, displayName: peers[to].displayName))
+                viewModel.refreshSharedItems()
             case .compareCode(let with, let code):
                 service.deliverCode(code, with: peers[with])
             case .openKnownDevices:
@@ -157,13 +161,13 @@ final class ScenarioWorld {
     }
 
     /// Leaves photos in the inbox the way the share extension does.
-    private func sharePhotos(_ count: Int) {
+    private func sharePhotos(_ count: Int, for recipient: ShareRecipient? = nil) {
         let id = UUID()
         guard let folder = try? shareInbox.makeFolder(id: id) else { return }
         let photos = ScenarioFiles.photos(count, in: folder)
         try? shareInbox.commit(ShareHandoffManifest(
             id: id, createdAt: .now,
-            items: photos.map { .image($0.lastPathComponent) }
+            items: photos.map { .image($0.lastPathComponent) }, recipient: recipient
         ))
     }
 

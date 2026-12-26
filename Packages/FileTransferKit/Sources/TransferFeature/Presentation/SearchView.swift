@@ -667,6 +667,7 @@ public struct SearchView: View {
             AnyView(SharedItemsCard(
                 plan: plan,
                 connectedCount: viewModel.connectedPeers.count,
+                waitingFor: viewModel.sharedItemsRecipient.map { Peer(displayName: $0.displayName).nameComponent },
                 onDiscard: tapShare { viewModel.discardSharedItems() },
                 onSend: { viewModel.sendSharedItems() }
             ))

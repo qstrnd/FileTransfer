@@ -7,6 +7,7 @@ Open items from the December 2026 to-do pass. Done items shipped as PRs #1–#10
 Uploads need a per-session token and peer file names are sanitized (see the security PR). Left as is, on purpose:
 
 - **Trusted devices** (roadmap item 5): checked with real connections on one machine only. On two real devices, trust one from its bubble, compare the code, and check that both show the checkmark. Then set Auto-connect to Trusted Devices and check that a device that isn't trusted has to ask. An older version of the app should make the other one say it needs the newest version.
+- **Shortcuts and Siri** (roadmap item 7): on a real iPhone, say "Send my clipboard to <device> with FileTransfer" in English and one other language, put "Send Latest Photo" on the Action button, and send files from a shortcut. The privacy page has to say that the app looks at the newest photo when asked to send it.
 - **Data at rest**: received files and attachments use iOS's default protection (`completeUntilFirstUserAuthentication`). Stricter `.complete` would break receiving while the phone is locked.
 
 ## New connection (Network framework): check on real devices

@@ -16,6 +16,13 @@ final class ShareHandoffUseCase {
     /// The share on offer, with file URLs inside the inbox (for previews).
     private(set) var pending: ShareSendPlan?
 
+    /// The device these items go to by themselves as soon as it's connected.
+    private(set) var recipient: ShareRecipient?
+
+    /// After this long, nobody expects them to leave by themselves any more:
+    /// the user chooses, as with any other share.
+    static let recipientWait: TimeInterval = 10 * 60
+
     private var pendingManifest: ShareHandoffManifest?
     private let inbox: (any ShareHandoffInboxGate)?
 
@@ -38,10 +45,12 @@ final class ShareHandoffUseCase {
         guard let manifest = triage.current, let folder = inbox.folderURL(for: manifest.id) else {
             pendingManifest = nil
             pending = nil
+            recipient = nil
             return
         }
         guard manifest != pendingManifest else { return }
         pendingManifest = manifest
+        recipient = now.timeIntervalSince(manifest.createdAt) < Self.recipientWait ? manifest.recipient : nil
         pending = ShareSendPlan(manifest: manifest, folder: folder)
     }
 
@@ -52,6 +61,7 @@ final class ShareHandoffUseCase {
         guard let inbox, let manifest = pendingManifest else { return nil }
         pendingManifest = nil
         pending = nil
+        recipient = nil
         do {
             let folder = try inbox.claim(manifest.id)
             return ShareSendPlan(manifest: manifest, folder: folder)
@@ -61,10 +71,14 @@ final class ShareHandoffUseCase {
         }
     }
 
+    /// The device didn't accept, or can't be reached: the user chooses.
+    func stopWaiting() { recipient = nil }
+
     /// Drops the pending share and deletes its copies.
     func discard() {
         guard let manifest = pendingManifest else { return }
         inbox?.remove(manifest.id)
+        recipient = nil
         pendingManifest = nil
         pending = nil
     }

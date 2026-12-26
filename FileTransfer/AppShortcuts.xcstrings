@@ -1,0 +1,307 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Send my clipboard with ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Send my clipboard with ${applicationName}",
+              "Send my clipboard to ${device} with ${applicationName}"
+            ]
+          }
+        },
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Sende meine Zwischenablage mit ${applicationName}",
+              "Sende meine Zwischenablage mit ${applicationName} an ${device}"
+            ]
+          }
+        },
+        "es": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Envía mi portapapeles con ${applicationName}",
+              "Envía mi portapapeles a ${device} con ${applicationName}"
+            ]
+          }
+        },
+        "fr": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Envoie mon presse-papiers avec ${applicationName}",
+              "Envoie mon presse-papiers à ${device} avec ${applicationName}"
+            ]
+          }
+        },
+        "it": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Invia i miei appunti con ${applicationName}",
+              "Invia i miei appunti a ${device} con ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Enviar minha área de transferência com ${applicationName}",
+              "Enviar minha área de transferência para ${device} com ${applicationName}"
+            ]
+          }
+        },
+        "ru": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Отправь буфер обмена через ${applicationName}",
+              "Отправь буфер обмена на ${device} через ${applicationName}"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}でクリップボードを送信",
+              "${applicationName}で${device}にクリップボードを送信"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}(으)로 클립보드 보내기",
+              "${applicationName}(으)로 ${device}에 클립보드 보내기"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用${applicationName}发送剪贴板",
+              "用${applicationName}把剪贴板发送到${device}"
+            ]
+          }
+        },
+        "ar": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "أرسل الحافظة باستخدام ${applicationName}",
+              "أرسل الحافظة إلى ${device} باستخدام ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Send my latest photo with ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Send my latest photo with ${applicationName}",
+              "Send my latest photo to ${device} with ${applicationName}"
+            ]
+          }
+        },
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Sende mein neuestes Foto mit ${applicationName}",
+              "Sende mein neuestes Foto mit ${applicationName} an ${device}"
+            ]
+          }
+        },
+        "es": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Envía mi última foto con ${applicationName}",
+              "Envía mi última foto a ${device} con ${applicationName}"
+            ]
+          }
+        },
+        "fr": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Envoie ma dernière photo avec ${applicationName}",
+              "Envoie ma dernière photo à ${device} avec ${applicationName}"
+            ]
+          }
+        },
+        "it": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Invia la mia ultima foto con ${applicationName}",
+              "Invia la mia ultima foto a ${device} con ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Enviar minha última foto com ${applicationName}",
+              "Enviar minha última foto para ${device} com ${applicationName}"
+            ]
+          }
+        },
+        "ru": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Отправь последнее фото через ${applicationName}",
+              "Отправь последнее фото на ${device} через ${applicationName}"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}で最新の写真を送信",
+              "${applicationName}で${device}に最新の写真を送信"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}(으)로 최근 사진 보내기",
+              "${applicationName}(으)로 ${device}에 최근 사진 보내기"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用${applicationName}发送最新照片",
+              "用${applicationName}把最新照片发送到${device}"
+            ]
+          }
+        },
+        "ar": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "أرسل أحدث صورة باستخدام ${applicationName}",
+              "أرسل أحدث صورة إلى ${device} باستخدام ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Share in a browser with ${applicationName}": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Share in a browser with ${applicationName}"
+            ]
+          }
+        },
+        "de": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Teile im Browser mit ${applicationName}"
+            ]
+          }
+        },
+        "es": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Comparte en un navegador con ${applicationName}"
+            ]
+          }
+        },
+        "fr": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Partage dans un navigateur avec ${applicationName}"
+            ]
+          }
+        },
+        "it": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Condividi in un browser con ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Compartilhar em um navegador com ${applicationName}"
+            ]
+          }
+        },
+        "ru": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Поделись в браузере через ${applicationName}"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}でブラウザに共有"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}(으)로 브라우저에서 공유"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用${applicationName}在浏览器中共享"
+            ]
+          }
+        },
+        "ar": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "شارك في متصفح باستخدام ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

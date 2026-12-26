@@ -13,17 +13,31 @@ public nonisolated struct ShareHandoffManifest: Codable, Equatable, Sendable {
     public static let currentVersion = 1
     public static let fileName = "manifest.json"
 
-    public init(version: Int = Self.currentVersion, id: UUID, createdAt: Date, items: [ShareHandoffItem]) {
+    public init(version: Int = Self.currentVersion, id: UUID, createdAt: Date, items: [ShareHandoffItem], recipient: ShareRecipient? = nil) {
         self.version = version
         self.id = id
         self.createdAt = createdAt
         self.items = items
+        self.recipient = recipient
     }
 
     public var version: Int = Self.currentVersion
     public let id: UUID
     public let createdAt: Date
     public var items: [ShareHandoffItem]
+    /// The device a shortcut sends to; nil lets the user choose in the app.
+    public var recipient: ShareRecipient?
+}
+
+public nonisolated struct ShareRecipient: Codable, Equatable, Sendable {
+    public let deviceID: UUID
+    /// With its emoji, "🦊 Clever Fox".
+    public let displayName: String
+
+    public init(deviceID: UUID, displayName: String) {
+        self.deviceID = deviceID
+        self.displayName = displayName
+    }
 }
 
 /// One shared item: a file copied into the handoff folder, or a piece of text.

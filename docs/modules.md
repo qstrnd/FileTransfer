@@ -78,7 +78,7 @@ graph TD
 | CoreNetworking | CoreNetworking | HTTP server connection, device certificates, addresses | CoreUtilities |
 | CoreSystem | CoreSystem | Haptics, background time, permissions, links | CoreSystemInterfaces, CoreUtilities, DeviceKit |
 | Domain | FileTransferKit | Peers, transfers, rules, and the gates the rest implements | CoreUtilities, CoreSystemInterfaces |
-| ShareHandoff | FileTransferKit | What the share extension hands to the app | nothing |
+| ShareHandoff | FileTransferKit | What the share extension and the shortcuts hand to the app | nothing |
 | LiveActivity | FileTransferKit | What the app tells the widget about a transfer | nothing |
 | Storage | FileTransferKit | History, attachments, profile, known devices | Domain, CoreUtilities |
 | DataExchange | FileTransferKit | Finding devices, connecting, sending, receiving, the web page's server | Domain, LiveActivity, CoreNetworking, CoreSystem, CoreSystemInterfaces, CoreUtilities |

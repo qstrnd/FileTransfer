@@ -506,7 +506,7 @@ public final class SearchViewModel {
         recentlyLaunchedPeers.remove(peer.id)
         // Auto-connect must not start over what the user just stopped.
         manuallyDisconnectedPeers.insert(peer.id)
-        quickResendUseCase.connectionFailed(peer)
+        connectionFailed(peer)
         withAnimation(.spring(duration: 0.4)) { peerStates[peer] = next }
         service.cancelConnection(to: peer)
         // It left while we were waiting (see peerLost).
@@ -542,7 +542,7 @@ public final class SearchViewModel {
             // A cancelled attempt's timer must not end the one after it.
             if peerStates[peer] == .connecting, connectAttempts[peer.id] == attempt {
                 log.warning("connect — failsafe fired for \(peer.displayName, privacy: .public); resetting to idle")
-                quickResendUseCase.connectionFailed(peer)
+                connectionFailed(peer)
                 haptics.heavy()
                 withAnimation(.spring(duration: 0.4)) { peerStates[peer] = .idle }
                 reconnectingPeers.remove(peer.id)
@@ -778,12 +778,33 @@ public final class SearchViewModel {
             sendOnScreen: !sends.all.isEmpty
         )
         if let id = pendingSharedItems?.id, id != previous { closeScreens() }
+        sendToChosenDevice()
+    }
+
+    /// The device a shortcut sends the shared items to, while they wait for it.
+    var sharedItemsRecipient: ShareRecipient? { shareHandoffUseCase.recipient }
+
+    /// Takes the next step towards the device a shortcut named: nothing while
+    /// it isn't nearby, then connecting, then sending.
+    private func sendToChosenDevice() {
+        guard let recipient = shareHandoffUseCase.recipient,
+              let peer = discoveredPeers.first(where: { $0.deviceID == recipient.deviceID }) else { return }
+        switch peerStates[peer] ?? .idle {
+        case .connected: sendSharedItems(to: peer)
+        case .idle: connect(to: peer)
+        case .connecting, .rejected: break
+        }
+    }
+
+    private func connectionFailed(_ peer: Peer) {
+        quickResendUseCase.connectionFailed(peer)
+        if shareHandoffUseCase.recipient?.deviceID == peer.deviceID { shareHandoffUseCase.stopWaiting() }
     }
 
     /// Sends the shared items to the connected devices. Needs at least one,
     /// like every other send; the items stay on offer until then.
-    func sendSharedItems() {
-        guard !connectedPeers.isEmpty else {
+    func sendSharedItems(to target: Peer? = nil) {
+        guard target != nil || !connectedPeers.isEmpty else {
             haptics.warning()
             toastCenter.show(
                 id: "sharedItemsNoPeers", duration: 3,
@@ -800,14 +821,14 @@ public final class SearchViewModel {
             return
         }
         haptics.light()
-        if let text = plan.text { sendText(text) }
+        if let text = plan.text { sendText(text, to: target) }
         switch plan.attachments {
         case .none:
             break
         case .media(let files):
-            sendMedia(files.map { MediaItem(fileURL: $0.url, livePhotoVideoURL: nil, fileName: $0.baseName) })
+            sendMedia(files.map { MediaItem(fileURL: $0.url, livePhotoVideoURL: nil, fileName: $0.baseName) }, to: target)
         case .files(let files):
-            sendFiles(files.map(\.url))
+            sendFiles(files.map(\.url), to: target)
         }
     }
 
@@ -1028,6 +1049,7 @@ extension SearchViewModel: PeerSessionEvents {
             withAnimation(.spring(duration: 0.35)) { discoveredPeers.append(peer) }
         }
         maybeAutoReconnect(to: peer)
+        sendToChosenDevice()
     }
 
     /// The same device under a new name keeps its place and its connection.
@@ -1108,6 +1130,7 @@ extension SearchViewModel: PeerSessionEvents {
             connectionHistory.record(peer: peer)
             devices.refresh()
             log.debug("didConnect — already connected (receiving side), history updated")
+            sendToChosenDevice()
             return
         }
         guard let next = preState!.applying(.connectionAccepted) else { return }
@@ -1119,6 +1142,7 @@ extension SearchViewModel: PeerSessionEvents {
         if quickResendUseCase.connectionSucceeded(peer) {
             quickSendPeer = peer
         }
+        sendToChosenDevice()
 
         if reconnectingPeers.remove(peer.id) != nil {
             if recentlyLaunchedPeers.remove(peer.id) != nil {
@@ -1173,7 +1197,7 @@ extension SearchViewModel: PeerSessionEvents {
         }
 
         if next == .rejected || current == .connecting {
-            quickResendUseCase.connectionFailed(peer)
+            connectionFailed(peer)
         }
 
         if next == .rejected {
