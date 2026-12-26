@@ -42,6 +42,8 @@ public final class NetworkNearbyService: NearbySessionService {
     /// no longer here, and nothing it does is reported.
     private var links: [Peer.ID: PeerLink] = [:]
     private var strangers = 0
+    /// How often each key got a number for a code, while the app runs.
+    private var comparisonsAnswered: [String: Int] = [:]
     private var filesArriving = 0 { didSet { updateScreen() } }
     private var filesLeaving = 0 { didSet { updateScreen() } }
     private let keepScreenOn: @MainActor (Bool) -> Void
@@ -393,12 +395,24 @@ public final class NetworkNearbyService: NearbySessionService {
         post(.keysMatch(matches), to: peer)
     }
 
+    static let maxComparisonsAnswered = 10
+
     private func received(commitment: Data, on link: PeerLink) {
         if case .asked = link.comparison, let id = link.peer.deviceID, deviceID.uuidString < id.uuidString {
             // Both asked at once. By the same rule, the other device answers
             // our question and drops its own.
             return
         }
+        // The person here sees nothing until the other number arrives, so a
+        // device in between could start over again and again until it finds a
+        // code that fits. A few tries among a million codes don't help it.
+        guard let key = link.peer.keyFingerprint, comparisonsAnswered[key, default: 0] < Self.maxComparisonsAnswered else {
+            Self.log.warning("too many comparisons — refusing")
+            link.comparison = nil
+            link.post(.keysMatch(false))
+            return
+        }
+        comparisonsAnswered[key, default: 0] += 1
         let nonce = KeyComparison.makeNonce()
         link.comparison = .answered(nonce: nonce, commitment: commitment)
         link.post(.keyNonce(nonce))
