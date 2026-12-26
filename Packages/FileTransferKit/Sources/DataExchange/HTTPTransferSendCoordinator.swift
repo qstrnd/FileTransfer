@@ -251,7 +251,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         batch.onItemCompleted = onItemCompleted
         add(items, to: batch)
         save(batch)
-        Self.log.info("batch \(transferID, privacy: .public) → \(peer.displayName, privacy: .public): \(items.count) item(s) via HTTP")
+        Self.log.info("batch \(transferID, privacy: .public) → \(peer.displayName, privacy: .private(mask: .hash)): \(items.count) item(s) via HTTP")
         startActivity(for: batch)
         prepare(items)
         activityMayHaveChanged()

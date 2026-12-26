@@ -93,7 +93,7 @@ public final class BackgroundURLSessionUploadClient: NSObject, FileUploadGate {
         task.taskDescription = Self.describe(request)
         progressByTask[task.taskIdentifier] = progress
         itemKeyByTask[task.taskIdentifier] = request.itemKey
-        Self.log.info("upload start \(request.itemKey, privacy: .public) → \(request.endpoint.host, privacy: .public):\(request.endpoint.port) (\(request.expectedBytes) bytes)")
+        Self.log.info("upload start \(request.itemKey, privacy: .public) → \(request.endpoint.host, privacy: .private):\(request.endpoint.port) (\(request.expectedBytes) bytes)")
         task.resume()
         return progress
     }

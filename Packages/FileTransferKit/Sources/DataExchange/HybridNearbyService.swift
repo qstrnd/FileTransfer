@@ -239,6 +239,11 @@ public final class HybridNearbyService: NearbySessionService {
         direct.disconnect(from: peer)
     }
 
+    public func forget(_ peer: Peer) {
+        keepApart(from: peer)
+        if let id = peer.deviceID { uploadAuthorizer.revoke(peerDeviceID: id) }
+    }
+
     /// One of the two disconnected on purpose, so nothing goes on between them
     /// until they connect again.
     private func keepApart(from peer: Peer) {

@@ -15,7 +15,7 @@ import Testing
 struct NetworkNearbyServiceTests {
 
     @MainActor
-    private final class Device: NearbySessionServiceDelegate {
+    final class Device: NearbySessionServiceDelegate {
         let id: UUID
         let name: String
         let certificate: DeviceCertificate
@@ -102,7 +102,7 @@ struct NetworkNearbyServiceTests {
     }
 
     /// Counts polls, not time, so a busy machine only makes it slower.
-    fileprivate static func wait(polls: Int = 1500, _ condition: () -> Bool) async -> Bool {
+    static func wait(polls: Int = 1500, _ condition: () -> Bool) async -> Bool {
         for _ in 0..<polls {
             if condition() { return true }
             try? await Task.sleep(for: .milliseconds(10))

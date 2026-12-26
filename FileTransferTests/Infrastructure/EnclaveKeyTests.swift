@@ -1,34 +1,41 @@
 @testable import CoreNetworking
-@testable import DataExchange
 import CryptoKit
+@testable import DataExchange
+@testable import Domain
 import Foundation
-import Network
-import Security
 import Testing
 
-/// Whether a key that never leaves the Secure Enclave works for everything
-/// this app does with one.
+/// With a key that never leaves the Secure Enclave.
 @MainActor struct EnclaveKeyTests {
-    @Test func works() async throws {
-        #expect(SecureEnclave.isAvailable)
-        var error: Unmanaged<CFError>?
-        let key = SecKeyCreateRandomKey([
-            kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom, kSecAttrKeySizeInBits: 256,
-            kSecAttrTokenID: kSecAttrTokenIDSecureEnclave,
-            kSecPrivateKeyAttrs: [kSecAttrAccessControl: SecAccessControlCreateWithFlags(
-                nil, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly, .privateKeyUsage, nil)!],
-        ] as CFDictionary, &error)
-        let made = try #require(key, "\(String(describing: error?.takeRetainedValue()))")
-        let certificate = try #require(DeviceCertificate(key: made, name: "Test"))
-        let listener = try NWListener(using: HTTPFileTransferServer.parameters(certificate))
-        listener.newConnectionHandler = { $0.start(queue: .main) }
-        listener.start(queue: .main)
-        for _ in 0..<200 where listener.port == nil || listener.port == 0 { try await Task.sleep(for: .milliseconds(20)) }
-        let tls = NWProtocolTLS.Options()
-        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, _, done in done(true) }, .main)
-        let connection = NWConnection(host: "127.0.0.1", port: try #require(listener.port), using: NWParameters(tls: tls))
-        connection.start(queue: .main)
-        for _ in 0..<200 where connection.state != .ready { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(connection.state == .ready)
+    private let storage = KeychainDeviceKey(service: "test.\(UUID().uuidString)")
+
+    @Test(.enabled(if: SecureEnclave.isAvailable))
+    func itsMadeOnceAndFoundAgain() throws {
+        defer { storage.remove() }
+        _ = try #require(storage.makeInEnclave())
+        let first = try #require(DeviceCertificateStore(storage: storage, name: "Test").certificate)
+        #expect(DeviceCertificateStore(storage: storage, name: "Test").certificate?.fingerprint == first.fingerprint)
+    }
+
+    /// Those who know the device by it would have to be asked again otherwise.
+    @Test func anExistingKeyStays() throws {
+        defer { storage.remove() }
+        let key = P256.Signing.PrivateKey()
+        #expect(storage.save(key))
+        #expect(DeviceCertificateStore(storage: storage, name: "Test").certificate?.fingerprint
+            == DeviceCertificate(key: key, name: "Test")?.fingerprint)
+    }
+
+    @Test(.enabled(if: SecureEnclave.isAvailable))
+    func devicesConnectWithIt() async throws {
+        let other = KeychainDeviceKey(service: "test.\(UUID().uuidString)")
+        defer { storage.remove(); other.remove() }
+        let fox = NetworkNearbyServiceTests.Device("🦊 Fox", certificate: DeviceCertificateStore(storage: storage, name: "Test").certificate)
+        let owl = NetworkNearbyServiceTests.Device("🦉 Owl", certificate: DeviceCertificateStore(storage: other, name: "Test").certificate)
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.acceptsAll = true
+        await fox.finds(owl)
+        fox.service.connect(to: owl.peer, isReconnect: false)
+        #expect(await NetworkNearbyServiceTests.wait { fox.events.last == "connected 🦉 Owl" && owl.events.last == "connected 🦊 Fox" })
     }
 }

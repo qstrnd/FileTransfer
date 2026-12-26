@@ -94,6 +94,8 @@ public protocol NearbySessionService: AnyObject {
     /// Withdraws an invitation `peer` hasn't answered yet and tells it so.
     func cancelConnection(to peer: Peer)
     func disconnect(from peer: Peer)
+    /// Takes back everything a device that may be away was allowed to do.
+    func forget(_ peer: Peer)
     func send(text: String, to peer: Peer)
     /// `onItemCompleted` fires once per file with the item's terminal outcome —
     /// `.success` when delivered, `.failure` after every transport and retry
@@ -129,6 +131,7 @@ extension NearbySessionService {
     public var isReceiving: Bool { false }
     public func cancelConnection(to peer: Peer) {}
     public func disconnect(from peer: Peer) {}
+    public func forget(_ peer: Peer) {}
     public func refreshDiscovery() {}
     public func sendMedia(_ files: [MediaFileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
     public func sendFiles(_ files: [FileToSend], to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
