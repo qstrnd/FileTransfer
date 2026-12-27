@@ -15,20 +15,24 @@ public final class AdBannerViewModel {
     private(set) var price: String?
     private(set) var isPurchasing = false
     /// The question with the price, asked by the ✕ beside the ad and by the ⋯ menu.
-    public var asksToRemove = false
+    public var asksToRemove = false {
+        didSet { if asksToRemove, !oldValue { usage?.count(.removeAdsOpened) } }
+    }
     var errorMessage: String?
 
     private let gate: any AdRemovalGate
     private let ads: any AdGate
+    private let usage: (any UsageGate)?
     private let now: () -> Date
     private var updatesTask: Task<Void, Never>?
     private var isPrepared = false
     private var isRefreshing = false
     private var lastAttempt: Date?
 
-    public init(gate: any AdRemovalGate, ads: any AdGate, now: @escaping () -> Date = { .now }) {
+    public init(gate: any AdRemovalGate, ads: any AdGate, usage: (any UsageGate)? = nil, now: @escaping () -> Date = { .now }) {
         self.gate = gate
         self.ads = ads
+        self.usage = usage
         self.now = now
     }
 
@@ -100,7 +104,10 @@ public final class AdBannerViewModel {
         isPurchasing = true
         defer { isPurchasing = false }
         do {
-            if try await gate.purchase() { setAdFree(true) }
+            if try await gate.purchase() {
+                setAdFree(true)
+                usage?.count(.removeAdsBought)
+            }
         } catch {
             errorMessage = Self.message(for: error)
         }

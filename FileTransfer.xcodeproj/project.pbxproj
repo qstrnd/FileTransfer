@@ -87,6 +87,7 @@
 		AF17DEC0DE00000000000001 /* TransferWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TransferWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E4AEE7E0000000000000001 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		AD5C0F1600000000000000A1 /* Ads.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Ads.xcconfig; path = Config/Ads.xcconfig; sourceTree = "<group>"; };
+		AD5C0F1600000000000000A2 /* Usage.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Usage.xcconfig; path = Config/Usage.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -229,6 +230,7 @@
 				A1628F312FE9C5CC00A4A1D3 /* FileTransferTests */,
 				A1628F3B2FE9C5CC00A4A1D3 /* FileTransferUITests */,
 				AD5C0F1600000000000000A1 /* Ads.xcconfig */,
+				AD5C0F1600000000000000A2 /* Usage.xcconfig */,
 				A1628F1E2FE9C5CA00A4A1D3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -556,6 +558,7 @@
 /* Begin XCBuildConfiguration section */
 		A1628F422FE9C5CC00A4A1D3 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = AD5C0F1600000000000000A2 /* Usage.xcconfig */;
 			buildSettings = {
 				ADMOB_APP_ID = "ca-app-pub-3940256099942544~1458002511";
 				ADMOB_NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/3986624511";

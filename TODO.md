@@ -59,6 +59,7 @@ More detail on the connection, interruptions and the background is in [docs/test
 
 ## App Store release
 
+- [ ] Usage statistics: answer App Privacy ([docs/usage-statistics.md](docs/usage-statistics.md)): **Product Interaction**, for analytics, not linked to the user.
 - [ ] Answer App Privacy: **Customer support** and **Photos or videos** (the feedback form and its screenshots), and **Device ID** (the random ID that limits it), for app functionality, not linked to the user and not used for tracking, and what Google's ads collect ([docs/ads.md](docs/ads.md)).
 - [ ] Set the price (Free) and the countries, check the age rating and content rights answers, and enter the contact for App Review.
 - [ ] Set the EU trader status.
