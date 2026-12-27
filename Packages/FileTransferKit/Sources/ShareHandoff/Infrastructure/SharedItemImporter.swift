@@ -56,6 +56,11 @@ public struct SharedItemImporter {
            let name = await copyFile(provider, type: type, into: folder, names: &names) {
             return .file(name)
         }
+        // A folder, or a document that is one underneath.
+        if let type = provider.firstType(conformingTo: .directory),
+           let name = await copyFile(provider, type: type, into: folder, names: &names) {
+            return .file(name)
+        }
         // A named text document (a .txt or .html from Files) stays a file.
         if provider.isNamedDocument, let type = provider.firstType(conformingTo: .text),
            let name = await copyFile(provider, type: type, into: folder, names: &names) {

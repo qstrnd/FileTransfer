@@ -1,3 +1,4 @@
+import CoreUtilities
 import ShareHandoff
 import SwiftUI
 import UIKit
@@ -94,7 +95,7 @@ struct SharedItemsCard: View {
     private var symbol: String {
         switch plan.attachments {
         case .media: "photo.on.rectangle"
-        case .files: "doc.on.doc"
+        case .files(let files): files.count == 1 && files[0].url.isDirectory ? "folder" : "doc.on.doc"
         case .none: plan.text.map { Self.looksLikeLink($0) } == true ? "link" : "text.alignleft"
         }
     }
@@ -108,6 +109,8 @@ struct SharedItemsCard: View {
             parts.append(files.contains(where: \.isVideo)
                 ? String(localized: "\(files.count) items")
                 : String(localized: "\(files.count) photos"))
+        case .files(let files) where files.contains(where: \.url.isDirectory):
+            parts.append(files.count == 1 ? files[0].url.lastPathComponent : String(localized: "\(files.count) items"))
         case .files(let files): parts.append(String(localized: "\(files.count) files"))
         }
         if plan.text != nil { parts.append(String(localized: "Text")) }

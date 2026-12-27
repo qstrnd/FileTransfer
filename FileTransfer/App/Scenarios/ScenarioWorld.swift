@@ -113,6 +113,9 @@ final class ScenarioWorld {
             case .photos(let from, let count):
                 let folder = ScenarioFiles.folder("incoming")
                 service.deliverPhotos(ScenarioFiles.photos(count, in: folder, startingAt: 2), from: peers[from])
+            case .folder(let name, let from):
+                service.deliverFolder(
+                    ScenarioFiles.trip(named: name, itinerary: Self.itinerary, in: ScenarioFiles.folder("incoming")), from: peers[from])
             case .invitation(let from):
                 service.deliverInvitation(from: peers[from])
             case .sendPhotosByShortcut(let count, let to):
@@ -211,6 +214,12 @@ final class ScenarioWorld {
                     peers: [peer], date: date, direction: seed.direction, type: .file,
                     detail: name, attachmentURLs: [url], fileBytes: Self.bytes(of: [url])
                 )
+            case .folder(let name):
+                let url = ScenarioFiles.trip(named: name, itinerary: Self.itinerary, in: folder)
+                record = TransferRecord(
+                    peers: [peer], date: date, direction: seed.direction, type: .file,
+                    detail: name, attachmentURLs: [url], fileBytes: url.sizeOnDisk
+                )
             case .mixed(let count, let name):
                 var urls = ScenarioFiles.photos(count, in: folder, startingAt: photoIndex)
                 photoIndex += count
@@ -222,6 +231,10 @@ final class ScenarioWorld {
             }
             historyStore.add(record)
         }
+    }
+
+    private static var itinerary: String {
+        SampleText(language: Bundle.main.preferredLocalizations.first ?? "en").itineraryFile
     }
 
     private static func bytes(of urls: [URL]) -> Int64 {

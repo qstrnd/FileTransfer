@@ -422,6 +422,144 @@ struct ResumableTransferTests {
         #expect(await Self.wait { (try? FileManager.default.contentsOfDirectory(atPath: incoming).isEmpty) == true })
     }
 
+    // MARK: - Folders
+
+    /// `megabytes` in one file, and a few small things.
+    private func makeFolder(_ megabytes: Int) throws -> (url: URL, digest: SHA256.Digest) {
+        let folder = URL.temporaryDirectory.appending(path: "folder_\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder.appending(path: "Day 1/Empty"), withIntermediateDirectories: true)
+        let film = try makeFile(megabytes)
+        try FileManager.default.moveItem(at: film.url, to: folder.appending(path: "Day 1/film.mov"))
+        try Data("plan".utf8).write(to: folder.appending(path: "Plan.txt"))
+        return (folder, film.digest)
+    }
+
+    private func expectFolder(_ url: URL?, _ digest: SHA256.Digest) throws {
+        let url = try #require(url)
+        #expect(url.lastPathComponent == "Trip" && url.isFolder)
+        #expect(try Set(FileManager.default.subpathsOfDirectory(atPath: url.path)) == ["Day 1", "Day 1/Empty", "Day 1/film.mov", "Plan.txt"])
+        #expect(try self.digest(of: url.appending(path: "Day 1/film.mov")) == digest)
+    }
+
+    private func leftOver(_ prefix: String) -> [String] {
+        ((try? FileManager.default.contentsOfDirectory(atPath: URL.temporaryDirectory.path)) ?? []).filter { $0.hasPrefix(prefix) }
+    }
+
+    @Test(arguments: [true, false])
+    func aFolderArrivesAsAFolder(reachesServer: Bool) async throws {
+        let owlID = Identity("🦉 Owl")
+        let fox = Device(Identity("🦊 Fox")), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: reachesServer)
+        let trip = try makeFolder(20), note = try makeFile(1)
+        let before = Set(leftOver("packed_"))
+        var done = 0
+        let progress = fox.service.sendFiles([
+            FileToSend(url: trip.url, name: "Trip", index: 0, total: 2, isFolder: true),
+            FileToSend(url: note.url, name: "note.bin", index: 1, total: 2),
+        ], to: owlID.peer) { if case .success = $0 { done += 1 } }
+        #expect(await Self.wait { done == 2 && owl.received.count == 2 })
+        try expectFolder(owl.received["Trip"], trip.digest)
+        #expect(try digest(of: owl.received["note.bin"]) == note.digest)
+        #expect(owl.started == 1 && progress.allSatisfy { $0.fractionCompleted == 1 })
+        #expect(await Self.wait { !owl.service.isReceiving && !owl.screenStaysOn && !fox.screenStaysOn })
+        #expect(await Self.wait { Set(leftOver("packed_")).isSubset(of: before) }, "the packed folder is gone")
+        #expect(FileManager.default.fileExists(atPath: trip.url.path), "the original stays")
+    }
+
+    @Test func aFolderGoesToSeveralDevicesAtOnce() async throws {
+        let owlID = Identity("🦉 Owl"), catID = Identity("🐱 Cat")
+        let fox = Device(Identity("🦊 Fox")), dog = Device(Identity("🐶 Dog")), owl = Device(owlID), cat = Device(catID)
+        defer { for device in [fox, dog, owl, cat] { device.end() } }
+        await connect(fox, to: owl)
+        await connect(dog, to: cat)
+        let trip = try makeFolder(20)
+        let packer = FolderPacker()
+        async let one = packer.archive(of: trip.url, named: "Trip")
+        async let two = packer.archive(of: trip.url, named: "Trip")
+        let archives = try await [one, two]
+        #expect(archives[0] != archives[1] && FileManager.default.contentsEqual(atPath: archives[0].path, andPath: archives[1].path))
+        for archive in archives { try FileManager.default.removeItem(at: archive) }
+
+        let folder = FileToSend(url: trip.url, name: "Trip", index: 0, total: 1, isFolder: true)
+        _ = fox.service.sendFiles([folder], to: owlID.peer) { _ in }
+        _ = dog.service.sendFiles([folder], to: catID.peer) { _ in }
+        #expect(await Self.wait { owl.received.count == 1 && cat.received.count == 1 })
+        try expectFolder(owl.received["Trip"], trip.digest)
+        try expectFolder(cat.received["Trip"], trip.digest)
+    }
+
+    @Test func aFolderSurvivesARestartOfTheSender() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        var fox: Device? = Device(foxID)
+        let owl = Device(owlID)
+        defer { fox?.end(); owl.end() }
+        await connect(fox!, to: owl)
+        let trip = try makeFolder(300)
+        owl.onBytes = { [weak fox] in if $0 > 100 << 20 { fox?.end(); fox?.service.disconnect(from: owlID.peer) } }
+        let progress = fox!.service.sendFiles(
+            [FileToSend(url: trip.url, name: "Trip", index: 0, total: 1, isFolder: true)], to: owlID.peer) { _ in }[0]
+        #expect(await Self.wait { progress.isPaused })
+        try FileManager.default.removeItem(at: trip.url)
+        owl.onBytes = nil
+        fox = nil
+
+        let again = Device(foxID)
+        fox = again
+        await connect(again, to: owl)
+        #expect(await Self.wait { again.unfinishedFound })
+        _ = again.service.resumeSends(to: owlID.peer) { _ in }
+        #expect(await Self.wait { !owl.received.isEmpty })
+        try expectFolder(owl.received["Trip"], trip.digest)
+    }
+
+    @Test func aFolderThatIsGoneFails_andACancelledOneStops() async throws {
+        let owlID = Identity("🦉 Owl")
+        let fox = Device(Identity("🦊 Fox")), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl)
+        var results: [Result<Void, TransferSendError>] = []
+        let gone = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        _ = fox.service.sendFiles([FileToSend(url: gone, name: "Gone", index: 0, total: 1, isFolder: true)], to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { results.count == 1 })
+        #expect({ if case .failure(.sourceFileMissing) = results[0] { true } else { false } }())
+
+        let trip = try makeFolder(200)
+        let before = Set(leftOver("packed_"))
+        fox.service.sendFiles(
+            [FileToSend(url: trip.url, name: "Trip", index: 0, total: 1, isFolder: true)], to: owlID.peer) { results.append($0) }[0].cancel()
+        #expect(await Self.wait { results.count == 2 })
+        #expect({ if case .failure(.cancelled) = results[1] { true } else { false } }())
+        #expect(await Self.wait { Set(leftOver("packed_")).isSubset(of: before) })
+        #expect(owl.received.isEmpty)
+    }
+
+    @Test(arguments: ["content", "Content", "v1.2", "Trip.zip"]) func aFolderKeepsItsName(name: String) async throws {
+        let trip = try makeFolder(1)
+        defer { try? FileManager.default.removeItem(at: trip.url) }
+        let archive = try await FolderPacker().archive(of: trip.url, named: name)
+        let folder = try #require(await FolderUnpacker.unpack(archive, named: name))
+        #expect(folder.lastPathComponent == name && folder.isDirectory)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["Day 1", "Plan.txt"])
+        try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+    }
+
+    /// What says it's a folder but isn't one arrives as it is.
+    @Test func anArchiveThatCantBeUnpackedStays() async throws {
+        let file = try makeFile(1)
+        #expect(await FolderUnpacker.unpack(file.url, named: "Trip") == nil)
+        #expect(try digest(of: file.url) == file.digest)
+        let trip = try makeFolder(1)
+        let archive = try await FolderPacker().archive(of: trip.url, named: "Trip")
+        #expect(await FolderUnpacker.unpack(archive, named: "Trip", room: StorageRoom(available: { 0 })) == nil, "no room")
+        #expect(FileManager.default.fileExists(atPath: archive.path))
+        await #expect(throws: TransferSendError.noRoomToPack) {
+            _ = try await FolderPacker(room: StorageRoom(available: { 0 })).archive(of: trip.url, named: "Trip")
+        }
+        try expectFolder(await FolderUnpacker.unpack(archive, named: "Trip"), trip.digest)
+        #expect(!FileManager.default.fileExists(atPath: archive.path))
+    }
+
     // MARK: - Over the connection
 
     @Test func withoutAServer_filesArriveIntact_inBothDirections() async throws {
@@ -616,16 +754,17 @@ struct ResumableTransferTests {
         defer { fox.end(); owl.end() }
         await connect(fox, to: owl, reachesServer: false)
         let film = try makeFile(200)
-        var wasCut = false
+        var wasCut = false, screenStayedOn = false
         owl.onBytes = { [fox] in
             guard $0 > 50 << 20, !wasCut else { return }
             wasCut = true
             fox.direct.disconnect(from: owlID.peer)
-            #expect(!fox.screenStaysOn, "nothing is left on the old connection")
+            screenStayedOn = fox.screenStaysOn
         }
         var results: [Result<Void, TransferSendError>] = []
         _ = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }
         #expect(await Self.wait { wasCut && !fox.isConnected && !owl.isConnected })
+        #expect(!screenStayedOn, "nothing is left on the old connection")
         await connect(fox, to: owl, reachesServer: false)
         // Well before the minute an upload may stand still.
         #expect(await Self.wait(polls: 2000) { !results.isEmpty })

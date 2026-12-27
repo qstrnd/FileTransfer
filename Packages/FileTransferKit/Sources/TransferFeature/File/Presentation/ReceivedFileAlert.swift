@@ -1,3 +1,4 @@
+import CoreUtilities
 import Domain
 import SwiftUI
 
@@ -9,11 +10,16 @@ struct ReceivedFileAlert: View {
     let onSaveToFiles: ([ReceivedFile]) -> Void
     let onShare: ([ReceivedFile]) -> Void
 
+    private static func subtitle(for files: [ReceivedFile]) -> String {
+        guard files.contains(where: \.url.isFolder) else { return String(localized: "sent you \(files.count) files") }
+        return files.count == 1 ? String(localized: "sent you a folder") : String(localized: "sent you \(files.count) items")
+    }
+
     var body: some View {
         ReceivedTransferAlert(
             transfer: transfer,
             senderName: { $0.senderName },
-            subtitle: { String(localized: "sent you \($0.files.count) files") },
+            subtitle: { Self.subtitle(for: $0.files) },
             historyChoice: historyChoice,
             content: { transfer in
                 ReceivedPreview(record: transfer.record, urls: transfer.previewURLs, gate: thumbnailGate)

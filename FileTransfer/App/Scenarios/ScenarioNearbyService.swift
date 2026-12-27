@@ -13,10 +13,13 @@ final class ScenarioNearbyService: NearbySessionService {
     private(set) var isStarted = false
     /// Devices that leave a connection request waiting.
     var unanswered: Set<Peer.ID> = []
+    /// Found again on every rescan, so nothing else stays on screen for long.
+    var nearby: [Peer]
     private var startWaiters: [CheckedContinuation<Void, Never>] = []
 
     init(scenario: AppScenario) {
         self.scenario = scenario
+        nearby = scenario.peers
     }
 
     /// Returns once the screen has started the session (on its first appearance).
@@ -28,7 +31,7 @@ final class ScenarioNearbyService: NearbySessionService {
     // MARK: - NearbySessionService
 
     func start(displayName: String) {
-        scenario.peers.forEach { delegate?.didDiscover(peer: $0) }
+        nearby.forEach { delegate?.didDiscover(peer: $0) }
         guard !isStarted else { return }
         isStarted = true
         startWaiters.forEach { $0.resume() }
@@ -39,7 +42,7 @@ final class ScenarioNearbyService: NearbySessionService {
 
     /// The presence sweep rescans every 20 s; every scripted device is still here.
     func refreshDiscovery() {
-        scenario.peers.forEach { delegate?.didDiscover(peer: $0) }
+        nearby.forEach { delegate?.didDiscover(peer: $0) }
     }
 
     func connect(to peer: Peer, isReconnect: Bool) {
@@ -110,6 +113,12 @@ final class ScenarioNearbyService: NearbySessionService {
                 from: peer
             )
         }
+    }
+
+    func deliverFolder(_ url: URL, from peer: Peer) {
+        let transferID = "scenario-\(UUID().uuidString)"
+        delegate?.didStartReceivingFile(transferID: transferID, totalCount: 1, from: peer)
+        delegate?.didReceiveFile(transferID: transferID, index: 0, totalCount: 1, at: url, name: url.lastPathComponent, from: peer)
     }
 
     func deliverInvitation(from peer: Peer) {

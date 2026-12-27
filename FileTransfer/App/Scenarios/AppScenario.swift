@@ -69,12 +69,17 @@ nonisolated struct AppScenario: Sendable {
         case advertisement
         /// A transfer from the history, open on its second item.
         case viewer
+        /// A folder just arrived.
+        case receivedFolder
+        /// A folder from the history, open.
+        case folder
     }
 
     /// Something the scripted devices do once the screen is up.
     enum Event: Sendable {
         case message(from: Int, text: String)
         case photos(from: Int, count: Int)
+        case folder(name: String, from: Int)
         case invitation(from: Int)
         /// The user taps a connected device.
         case askToDisconnect(from: Int)
@@ -109,6 +114,7 @@ nonisolated struct AppScenario: Sendable {
             case file(String)
             /// Photos with a document as the third item.
             case mixed(photos: Int, file: String)
+            case folder(String)
         }
         let peer: Int
         let direction: TransferDirection
@@ -196,6 +202,17 @@ nonisolated struct AppScenario: Sendable {
             connected = [0, 1]
             history = [HistorySeed(peer: 1, direction: .received, kind: .mixed(photos: 7, file: text.itineraryFile), minutesAgo: 1)] + longHistory
             events = [.openLatestTransfer]
+        case .folder:
+            self.me = me
+            self.peers = peers
+            connected = [0, 1]
+            history = [HistorySeed(peer: 1, direction: .received, kind: .folder(text.folder), minutesAgo: 1)] + longHistory
+            events = [.openLatestTransfer]
+        case .receivedFolder:
+            self.me = me
+            self.peers = peers
+            connected = [1]; history = shortHistory
+            events = [.folder(name: text.folder, from: 1)]
         case .receivedText:
             self.me = me
             self.peers = peers
@@ -326,6 +343,7 @@ nonisolated struct SampleText: Sendable {
     let dinner: String
     let itineraryFile: String
     let slidesFile: String
+    let folder: String
 
     init(language: String) {
         let table: [String: (String, String, String, String)] = [
@@ -343,6 +361,10 @@ nonisolated struct SampleText: Sendable {
         ]
         let row = table[language] ?? table["en"]!
         (greeting, dinner, itineraryFile, slidesFile) = row
+        folder = [
+            "de": "Lissabon", "es": "Lisboa", "fr": "Lisbonne", "it": "Lisbona", "pt-BR": "Lisboa", "ru": "Лиссабон",
+            "ja": "リスボン", "ko": "리스본", "zh-Hans": "里斯本", "ar": "لشبونة",
+        ][language] ?? "Lisbon"
     }
 }
 #endif

@@ -95,11 +95,16 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         let itemKey: String
         let info: IncomingTransferItemInfo
         let progress: Progress
-        let expectedBytes: Int64
+        /// Of a folder only known once it's packed.
+        private(set) var expectedBytes: Int64
         var state: ItemState = .preparing
         /// Where to read it: the batch's own copy once there is one.
         var fileURL: URL
         var sha256Hex: String?
+        /// The folder is being packed.
+        var packing: Task<URL, Error>?
+        /// The packed folder, when it's ours to delete.
+        var archive: URL?
         /// Reading the file for its checksum.
         var hashing: Task<Bool, Never>?
         var retryTask: Task<Void, Never>?
@@ -118,6 +123,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var isCutting = false
         /// The receiver was asked whether it has the file by now.
         var isAsked = false
+        /// What this attempt began with.
+        var pass: UploadPass?
 
         init(source: Source, info: IncomingTransferItemInfo) {
             self.source = source
@@ -127,8 +134,28 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             case .media(let file): file.url
             case .file(let file):  file.url
             }
-            self.expectedBytes = HTTPTransferSendCoordinator.fileSize(fileURL)
+            self.expectedBytes = Self.folder(in: source) == nil ? HTTPTransferSendCoordinator.fileSize(fileURL) : 0
             self.progress = Progress(totalUnitCount: max(1, expectedBytes))
+        }
+
+        /// The folder to pack, if it's one.
+        var folder: URL? { Self.folder(in: source) }
+
+        private static func folder(in source: Source) -> URL? {
+            if case .file(let file) = source, file.isFolder { file.url } else { nil }
+        }
+
+        func packed(into archive: URL) {
+            self.archive = archive
+            fileURL = archive
+            expectedBytes = HTTPTransferSendCoordinator.fileSize(archive)
+            progress.totalUnitCount = max(1, expectedBytes)
+        }
+
+        /// There's a copy, or it isn't needed any more.
+        func dropArchive() {
+            if let archive { try? FileManager.default.removeItem(at: archive) }
+            archive = nil
         }
 
         var isDone: Bool {
@@ -175,6 +202,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var isActive: Bool { onItemCompleted != nil && items.values.contains { !$0.isDone && !$0.isPaused } }
     }
 
+    private let packer = FolderPacker()
     private var batches: [String: Batch] = [:]          // by transferID
     private var batchByItemKey: [String: String] = [:]  // itemKey → transferID
 
@@ -225,11 +253,12 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     ) -> [Progress] {
         let transferID = Self.newTransferID()
         let items = files.map { file in
-            let ext = file.url.pathExtension.isEmpty ? "bin" : file.url.pathExtension.lowercased()
+            let ext = file.isFolder ? "zip" : file.url.pathExtension.isEmpty ? "bin" : file.url.pathExtension.lowercased()
             let info = IncomingTransferItemInfo(
                 transferID: transferID, index: file.index, total: file.total,
                 payload: .file, kind: .regular,
-                fileName: file.name, fileExtension: ext
+                fileName: file.isFolder ? file.name + ".zip" : file.name, fileExtension: ext,
+                isFolder: file.isFolder
             )
             return Item(source: .file(file), info: info)
         }
@@ -312,10 +341,12 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
 
     private func prepareAndUpload(itemKey: String) async {
         guard let (batch, item) = lookup(itemKey), case .preparing = item.state else { return }
+        guard await pack(item, in: batch), case .preparing = item.state else { return item.dropArchive() }
         // The original is a temporary file, and the system may delete it
         // before the peer is back. Without a copy the send isn't kept.
         if let store, batch.peer.deviceID != nil, item.fileURL.lastPathComponent != item.keptName,
            let copy = try? await store.keep(item.fileURL, as: item.keptName, for: batch.transferID) {
+            item.dropArchive()
             guard batches[batch.transferID] != nil else {
                 if !cancelledSends.contains(where: { $0.id == batch.transferID }) { store.remove(batch.transferID) }
                 return
@@ -333,6 +364,23 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         } else {
             guard await checksum(item, in: batch), case .preparing = item.state else { return }
             uploadWhole(item, in: batch, attempt: 1)
+        }
+    }
+
+    /// False when there's nothing to send now: it failed or was cancelled.
+    private func pack(_ item: Item, in batch: Batch) async -> Bool {
+        guard case .file(let file) = item.source, let folder = item.folder, item.archive == nil else { return true }
+        let packing = Task { [packer] in try await packer.archive(of: folder, named: file.name) }
+        item.packing = packing
+        defer { item.packing = nil }
+        do {
+            item.packed(into: try await packing.value)
+            return true
+        } catch {
+            guard !item.isDone else { return false }
+            Self.log.error("couldn't pack a folder: \(error.localizedDescription, privacy: .public)")
+            complete(item, in: batch, with: .failure(error as? TransferSendError ?? .sourceFileMissing))
+            return false
         }
     }
 
@@ -402,6 +450,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             handleFailedAttempt(item, in: batch, outcome: .rejected(status: 403), attempt: attempt)
             return
         }
+        item.pass = batch.pass
         item.running = [item.itemKey: (0..<item.expectedBytes, nil, 0)]
         uploadGate.upload(request)
     }
@@ -426,6 +475,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             guard let self else { return }
             var answer = MissingBytesAnswer.failed(.rejected(status: 403))
             if let request = request(for: item, in: batch, key: item.itemKey, file: item.fileURL, bytes: item.expectedBytes) {
+                item.pass = batch.pass
                 answer = await uploadGate.missingBytes(of: request)
             }
             guard case .asking(attempt) = item.state else { return }
@@ -775,6 +825,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         case .delivered, .failed:
             return
         case .preparing, .asking, .waitingRetry, .uploading, .paused:
+            item.packing?.cancel()
             item.retryTask?.cancel()
             item.retryTask = nil
             let files = item.running.values.compactMap(\.file)
@@ -797,6 +848,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         if outcome == .cancelled, store != nil, livePass(of: batch) == nil { return pause(item, in: batch) }
         guard FileManager.default.isReadableFile(atPath: item.fileURL.path) else {
             return complete(item, in: batch, with: .failure(.sourceFileMissing))
+        }
+        // Refused for the pass of the connection before: the one of a new
+        // connection arrives a moment after it.
+        if outcome == .rejected(status: 403), let pass = livePass(of: batch), let old = item.pass, pass != old {
+            return askAndUpload(item, in: batch, attempt: 1)
         }
         switch retryPolicy.decision(outcome: outcome, attempt: attempt) {
         case .retry(let delay):
@@ -866,6 +922,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         default: break
         }
         item.state = if case .success = result { .delivered } else { .failed }
+        item.dropArchive()
         batchByItemKey[item.itemKey] = nil
         batch.onItemCompleted?(result)
         batch.quietChecks = 0

@@ -52,6 +52,16 @@ enum ScenarioFiles {
         return url
     }
 
+    /// A trip: photos, a document and more photos in a folder of their own.
+    static func trip(named name: String, itinerary: String, in folder: URL) -> URL {
+        let trip = folder.appending(path: name), more = trip.appending(path: "Sintra")
+        try? FileManager.default.createDirectory(at: more, withIntermediateDirectories: true)
+        _ = photos(4, in: trip)
+        _ = photos(3, in: more, startingAt: 4)
+        _ = document(named: itinerary, in: trip)
+        return trip
+    }
+
     // MARK: - Drawing
 
     private struct Palette {

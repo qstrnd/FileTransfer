@@ -498,7 +498,22 @@ public final class BrowserAccessServer: BrowserAccessGate {
     }
 
     nonisolated private static func size(of url: URL) -> Int64? {
-        (try? FileManager.default.attributesOfItem(atPath: url.path(percentEncoded: false)))?[.size] as? Int64
+        url.sizeOnDisk
+    }
+
+    /// Folders of the history, which don't change. The page asks all the time.
+    private var folderSizes: [URL: Int64] = [:]
+
+    private func knownSize(of url: URL) -> Int64? {
+        guard url.isDirectory else { return Self.size(of: url) }
+        if let known = folderSizes[url] { return known }
+        folderSizes[url] = Self.size(of: url)
+        return folderSizes[url]
+    }
+
+    /// A browser can't save a folder, so it gets one packed.
+    private static func pageName(of file: BrowserPageEntry.File) -> String {
+        file.url.isDirectory ? "\(file.name).zip" : file.name
     }
 
     // MARK: - Requests
@@ -657,7 +672,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
             entries: entries(for: session).map { entry in
                 .init(id: entry.id, date: entry.date, isReceived: entry.isReceived, emoji: entry.emoji,
                       kind: entry.kind, text: entry.text,
-                      files: entry.files.map { .init(name: $0.name, size: $0.size, isVideo: $0.isVideo) })
+                      files: entry.files.map { .init(name: Self.pageName(of: $0), size: $0.size, isVideo: $0.isVideo) })
             }
         ))
     }
@@ -670,7 +685,7 @@ public final class BrowserAccessServer: BrowserAccessGate {
     private func entries(for session: Session) -> [BrowserPageEntry] {
         BrowserPageEntry.page(
             own: session.entries, history: scope == .allHistory ? history() : [], scope: scope,
-            names: session.names, joined: session.joined, size: Self.size
+            names: session.names, joined: session.joined, size: knownSize
         )
     }
 
@@ -699,6 +714,12 @@ public final class BrowserAccessServer: BrowserAccessGate {
             return HTTPServerResponse(
                 headers: [("Content-Type", "image/jpeg"), ("Cache-Control", "private, max-age=86400")], body: .data(data)
             )
+        }
+        if file.url.isDirectory {
+            guard let zip = await Self.zip([(file.name, file.url)]) else { return .status(500) }
+            keepTransferring(session, bytes: zip.size)
+            return HTTPServerResponse(
+                headers: [("Content-Type", "application/zip"), Self.attachment(Self.pageName(of: file))], body: .zip(zip))
         }
         if asJPEG, PagePhotos.isHEIC(file.name) {
             let url = await PagePhotos.jpeg(of: file.url, in: converted.appendingPathComponent(String(index), isDirectory: true))

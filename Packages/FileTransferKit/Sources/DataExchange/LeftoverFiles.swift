@@ -5,8 +5,10 @@ import Foundation
 public nonisolated enum LeftoverFiles {
     static let fromDevice = "http_recv_"
     static let fromBrowser = "browser_"
+    /// Folders packed to be sent.
+    static let packed = "packed_"
     /// The last is from earlier versions.
-    private static let prefixes = [fromDevice, fromBrowser, "peer_recv_"]
+    private static let prefixes = [fromDevice, fromBrowser, packed, "peer_recv_"]
 
     /// Only before anything can arrive: it can't tell new ones from old ones.
     public static func remove(from folder: URL = FileManager.default.temporaryDirectory) {

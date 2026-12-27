@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreUtilities
 import Domain
 import Foundation
 import ImageIO
@@ -60,6 +61,8 @@ public final class HistoryThumbnailService: HistoryThumbnailGate, @unchecked Sen
     ]
 
     private nonisolated func generate(url: URL) async -> Data? {
+        // Shown with a symbol: the system's picture has a background of its own.
+        guard !url.isFolder else { return nil }
         let ext = url.pathExtension.lowercased()
         let image: UIImage?
         if ext == "pdf" {

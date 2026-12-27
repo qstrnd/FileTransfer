@@ -148,11 +148,11 @@ final class TransferCurtainViewController: UIViewController {
     /// See `HistoryViewerController`.
     var showsLivePreviews = true
     #if DEBUG
-    /// Set once by the `viewer` scenario.
+    /// Set once by the `viewer` and `folder` scenarios.
     var opensLatestTransfer = false {
         didSet {
             guard opensLatestTransfer, !oldValue, let record = history.max(by: { $0.date < $1.date }) else { return }
-            openViewer(for: record, at: 1)
+            openViewer(for: record, at: min(1, record.attachmentURLs.count - 1))
             // The viewer covers RootView's own marker for UI tests.
             presentedViewController?.view.accessibilityIdentifier = "scenario.settled"
         }

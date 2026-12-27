@@ -15,6 +15,9 @@ public nonisolated enum TransferHTTPHeaders {
     public nonisolated static let total         = "X-FT-Total"
     public nonisolated static let kind          = "X-FT-Kind"
     public nonisolated static let ext           = "X-FT-Ext"
+    /// The file is the archive of a folder. Earlier versions don't know it and
+    /// keep the archive, so its name says that it's one.
+    public nonisolated static let folder        = "X-FT-Folder"
     nonisolated static let nameHex       = "X-FT-Name-Hex"
     nonisolated static let sha256        = "X-FT-SHA256"
     public nonisolated static let senderID      = "X-FT-Sender-ID"
@@ -65,6 +68,7 @@ public nonisolated enum TransferHTTPHeaders {
         ]
         headers[sha256] = sha256Hex
         if item.kind != .regular { headers[kind] = item.kind.rawValue }
+        if item.isFolder == true { headers[folder] = "1" }
         if let name = item.fileName { headers[nameHex] = HexCoding.encode(name) }
         return headers
     }
@@ -103,7 +107,8 @@ public nonisolated enum TransferHTTPHeaders {
         let item = IncomingTransferItemInfo(
             transferID: id, index: idx, total: ttl,
             payload: payloadKind, kind: mediaKind,
-            fileName: name, fileExtension: SafeFileName.sanitizeExtension(fileExt)
+            fileName: name, fileExtension: SafeFileName.sanitizeExtension(fileExt),
+            isFolder: payloadKind == .file && value(folder) == "1"
         )
         return (item, sender, value(sha256)?.lowercased())
     }

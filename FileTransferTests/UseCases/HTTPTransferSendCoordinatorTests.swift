@@ -107,6 +107,35 @@ private struct Harness {
 @MainActor
 struct HTTPTransferSendCoordinatorTests {
 
+    /// After a reconnect the new pass arrives a moment later than the connection.
+    /// What was asked in between carries the old one, and is refused.
+    @Test func aRefusalOfTheOldPass_isAskedAgainWithTheNewOne() async throws {
+        let harness = Harness()
+        harness.resolver.endpoint = nil
+        let fileURL = harness.makeTempFile("a.jpg")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        var outcomes: [Result<Void, TransferSendError>] = []
+        let files = [MediaFileToSend(url: fileURL, logicalIndex: 0, logicalTotal: 1, kind: .regular, suggestedName: "a")]
+        _ = harness.coordinator.sendMedia(files, to: harness.peer, endpoint: nil) { outcomes.append($0) }
+        await harness.settle()
+        let gate = harness.direct.gate
+        try #require(gate.requests.count == 1)
+
+        harness.authorizer.storeOutboundPass(UploadPass(token: "new token", serverKey: "bob's key"), for: harness.peer.deviceID!)
+        gate.finish(gate.requests[0].itemKey, with: .rejected(status: 403))
+        await harness.settle()
+        #expect(outcomes.isEmpty)
+        try #require(gate.requests.count == 2)
+        #expect(gate.requests[1].headers[TransferHTTPHeaders.auth] == "new token")
+
+        // The new one was refused as well, so there's nothing left to try.
+        gate.finish(gate.requests[1].itemKey, with: .rejected(status: 403))
+        await harness.settle()
+        #expect(gate.requests.count == 2)
+        #expect(outcomes.count == 1)
+        #expect(throws: TransferSendError.self) { try outcomes.first?.get() }
+    }
+
     @Test func happyPath_allItemsDelivered() async throws {
         let harness = Harness()
         let fileURL = harness.makeTempFile("a.jpg")

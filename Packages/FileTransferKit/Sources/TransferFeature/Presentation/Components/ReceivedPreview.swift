@@ -1,10 +1,12 @@
 import CoreUI
+import CoreUtilities
 import Domain
 import QuickLook
 import SwiftUI
 
 /// Received photos or documents the way the history shows them: the same
-/// mosaic, with the name and size below. A tap opens the item in Quick Look.
+/// mosaic, with the name and size below. A tap opens the item in Quick Look,
+/// or lists what's in it when it's a folder.
 struct ReceivedPreview: View {
     let record: TransferRecord
     /// The files to show, in order.
@@ -13,11 +15,12 @@ struct ReceivedPreview: View {
     let gate: any HistoryThumbnailGate
 
     @State private var opened: URL?
+    @State private var openedFolder: FolderBrowserView.Root?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Mosaic(urls: urls, kind: record.type == .file ? .document : .photo, livePhotos: livePhotos, gate: gate) {
-                opened = urls[$0]
+                if urls[$0].isFolder { openedFolder = .folder(urls[$0]) } else { opened = urls[$0] }
             }
             HStack(spacing: 3) {
                 Text(HistoryMosaicCell.title(for: record))
@@ -32,7 +35,10 @@ struct ReceivedPreview: View {
             .foregroundStyle(.secondary)
         }
         .padding(16)
-        .quickLookPreview($opened, in: urls)
+        .quickLookPreview($opened, in: urls.filter { !$0.isFolder })
+        .sheet(item: $openedFolder) { folder in
+            FolderBrowserView(root: folder, thumbnails: gate) { openedFolder = nil }
+        }
     }
 
     private struct Mosaic: UIViewRepresentable {

@@ -7,8 +7,9 @@ public protocol AttachmentCacheGate: Sendable {
     /// `names[i]` is the desired filename for `urls[i]`; pass `nil` to let the cache
     /// generate a simple fallback name (e.g. "image.png", "document1.pdf").
     func cache(_ urls: [URL], names: [String?], forRecord id: UUID) async -> [URL]
-    /// Sums the on-disk byte sizes of the given file URLs.
-    func fileBytes(for urls: [URL]) -> Int64
+    /// Sums the on-disk byte sizes of the given files, and of everything in the
+    /// folders among them. That takes a while for a large folder.
+    func fileBytes(for urls: [URL]) async -> Int64
     /// Removes all cached files for a record.
     func delete(recordID id: UUID)
     /// Deletes per-record attachment folders created before `cutoff` (judged by

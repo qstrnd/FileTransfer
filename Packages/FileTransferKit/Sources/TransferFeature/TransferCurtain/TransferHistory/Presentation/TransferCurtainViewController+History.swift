@@ -1,4 +1,5 @@
 import CoreUI
+import CoreUtilities
 import Domain
 import QuickLook
 import UIKit
@@ -226,19 +227,28 @@ extension TransferCurtainViewController {
     func openViewer(for record: TransferRecord, at index: Int = 0, showsGrid: Bool = false) {
         let urls = record.attachmentURLs
         guard urls.indices.contains(index), presentedViewController == nil else { return }
+        let thumbnails = thumbnailGate ?? HistoryThumbnailService()
+        if showsGrid ? urls.contains(where: \.isFolder) : urls[index].isFolder {
+            return present(FolderBrowserScreen(root: showsGrid ? .items(urls) : .folder(urls[index]), thumbnails: thumbnails), animated: true)
+        }
+        // Neither the viewer nor Quick Look shows folders. They're left out,
+        // and `places` says where the others are in the transfer.
+        let places = urls.indices.filter { !urls[$0].isFolder }
+        let files = places.map { urls[$0] }
+        let place = places.firstIndex(of: index) ?? 0
         #if targetEnvironment(macCatalyst)
         // On the Mac, Quick Look shows only a still picture inside another
         // screen. Its own window has every item in reach.
-        currentPreviewURLs = urls
+        currentPreviewURLs = files
         let preview = QLPreviewController()
         preview.dataSource = self
-        preview.currentPreviewItemIndex = index
+        preview.currentPreviewItemIndex = place
         present(preview, animated: true)
         #else
         let tapped = dataSource?.indexPath(for: record.id).flatMap(collectionView.cellForItem) as? HistoryMosaicCell
         let viewer = HistoryViewerController(
-            urls: urls, index: index, firstImage: tapped?.image(for: index), showsGrid: showsGrid,
-            gate: thumbnailGate ?? HistoryThumbnailService(),
+            urls: files, index: place, firstImage: tapped?.image(for: index), showsGrid: showsGrid,
+            gate: thumbnails,
             saving: mediaSavingGate, showsLivePreview: showsLivePreviews
         )
         let screen = HistoryViewerScreen(rootViewController: viewer)
@@ -250,7 +260,7 @@ extension TransferCurtainViewController {
         screen.preferredTransition = .zoom(options: options) { [weak self, weak viewer] _ in
             guard let self, let path = dataSource?.indexPath(for: record.id),
                   let cell = collectionView.cellForItem(at: path) as? HistoryMosaicCell else { return nil }
-            return cell.tileView(for: viewer?.index ?? index)
+            return cell.tileView(for: viewer.map { places[$0.index] } ?? index)
         }
         present(screen, animated: true)
         #endif

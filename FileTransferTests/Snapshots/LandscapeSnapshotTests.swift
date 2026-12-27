@@ -113,14 +113,16 @@ struct LandscapeSnapshotTests {
         for _ in 0..<300 where !(coordinator.scenarioWorld?.isSettled ?? true) {
             try? await Task.sleep(for: .milliseconds(20))
         }
-        let devices = try #require(coordinator.scenarioWorld?.service.delegate)
+        let service = try #require(coordinator.scenarioWorld?.service)
         for peer in viewModel.discoveredPeers.dropFirst(peerCount) {
             viewModel.disconnect(from: peer)
-            devices.didLose(peer: peer)
+            service.delegate?.didLose(peer: peer)
         }
-        for index in viewModel.discoveredPeers.count..<max(peerCount, viewModel.discoveredPeers.count) {
-            devices.didDiscover(peer: Peer(displayName: "🐢 Extra Turtle \(index)"))
-        }
+        let known = viewModel.discoveredPeers.count
+        let extra = (known..<max(peerCount, known)).map { Peer(displayName: "🐢 Extra Turtle \($0)") }
+        extra.forEach { service.delegate?.didDiscover(peer: $0) }
+        // Or a rescan would bring back the lost ones and drop the extra ones.
+        service.nearby = viewModel.discoveredPeers
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
