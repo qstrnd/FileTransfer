@@ -7,7 +7,7 @@ The app counts a few events, to see which features are used. Nobody can be told 
 Without these steps nothing is counted, and the switch in the ⋯ menu isn't there.
 
 1. **Create an account** at [dashboard.telemetrydeck.com](https://dashboard.telemetrydeck.com) and add an app. Free up to 50,000 events a month.
-2. **Accept the data processing agreement** ([telemetrydeck.com/dpa](https://telemetrydeck.com/dpa/)). The GDPR asks for one with every company that handles data for the app.
+2. **Check the contract**: the [data processing agreement](https://telemetrydeck.com/dpa/), which the GDPR asks for, is part of TelemetryDeck's terms and comes with the account.
 3. **Copy the app ID and the namespace** from the dashboard into `Config/Usage.secret.xcconfig`, which git ignores:
 
    ```
