@@ -1,0 +1,148 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Emails what people write in FileTransfer's Send Feedback form.
+
+# The app posts JSON to an HTTP API, a Lambda function checks it, and SNS sends
+# it as an email. Nothing is stored. The address is a parameter, so it isn't in
+# this public repository.
+
+Parameters:
+  Email:
+    Type: String
+    Description: Where feedback is sent. AWS first sends a link there to confirm it.
+    AllowedPattern: "[^@ ]+@[^@ ]+"
+
+Resources:
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: FileTransfer
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref Email
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SendAndLog
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Topic
+              - Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:PutLogEvents"]
+                Resource: !GetAtt Log.Arn
+
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}"
+      RetentionInDays: 14
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: Log
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt Role.Arn
+      Timeout: 10
+      MemorySize: 128
+      Environment:
+        Variables: { TOPIC: !Ref Topic }
+      Code:
+        ZipFile: |
+          import base64, json, os, time
+          import boto3
+
+          sns = boto3.client("sns")
+          # Anyone can find the address in the app, so a flood must not fill the
+          # inbox. Counted per running copy of this function: good enough at
+          # one request a second, and needs no database.
+          HOURLY_LIMIT = 30
+          sent = []
+
+          def answer(status):
+              return {"statusCode": status}
+
+          def text(body, key, limit):
+              value = body.get(key)
+              return value.strip()[:limit] if isinstance(value, str) else ""
+
+          def handler(event, context):
+              raw = event.get("body") or ""
+              try:
+                  if event.get("isBase64Encoded"):
+                      raw = base64.b64decode(raw).decode()
+                  body = json.loads(raw)
+              except ValueError:
+                  return answer(400)
+              if not isinstance(body, dict):
+                  return answer(400)
+              message = text(body, "message", 10000)
+              if not message:
+                  return answer(400)
+              now = time.time()
+              sent[:] = [t for t in sent if t > now - 3600]
+              if len(sent) >= HOURLY_LIMIT:
+                  return answer(429)
+              sns.publish(
+                  TopicArn=os.environ["TOPIC"],
+                  Subject="FileTransfer feedback",
+                  Message=f"{message}\n\n--\nFileTransfer {text(body, 'appVersion', 100)}\n{text(body, 'system', 100)}",
+              )
+              sent.append(now)
+              return answer(204)
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Function.Arn
+      PayloadFormatVersion: "2.0"
+
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /feedback
+      Target: !Sub "integrations/${Integration}"
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 1
+        ThrottlingBurstLimit: 5
+
+  AllowApi:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Function
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*/*/feedback"
+
+Outputs:
+  Url:
+    Description: Where the app sends feedback
+    Value: !Sub "${Api.ApiEndpoint}/feedback"
