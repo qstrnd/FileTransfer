@@ -6,7 +6,7 @@
 #   scripts/store-pictures.sh                 every language
 #   scripts/store-pictures.sh en-US ar-SA     only these
 #
-# Upload them with `fastlane ios listing screenshots:true`.
+# Upload them with scripts/store-pictures/upload.rb.
 set -u
 cd "$(dirname "$0")/.."
 repo=$PWD raw=$PWD/build/store-raw

@@ -29,7 +29,7 @@ App Store screenshots: every language on iPhone and iPad (see Snapfile)
 [bundle exec] fastlane ios listing
 ```
 
-Put the listing (fastlane/metadata) and, with screenshots:true, the pictures into App Store Connect. Never submits for review.
+Put the listing texts (fastlane/metadata) into App Store Connect. Never submits for review.
 
 ----
 
