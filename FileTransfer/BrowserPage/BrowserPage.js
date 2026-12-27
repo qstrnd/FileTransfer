@@ -13,7 +13,7 @@ const isTouch = matchMedia("(pointer: coarse)").matches;
 let savesAsJPEG = !isMac;
 try { savesAsJPEG = (localStorage.getItem("jpeg") || String(savesAsJPEG)) === "true"; } catch { /* no storage in this browser */ }
 
-let host = { emoji: setup.hostEmoji, name: setup.hostName };
+let host = { emoji: "📲", name: "" }; // known once the visitor is in
 let state = null;      // the last answer of /api/state
 let screen = "";       // which full page is showing
 let hasJoined = false;
@@ -191,7 +191,7 @@ function showCode() {
 }
 
 function showAway() {
-  showMessage("away", el("div.avatar.big", null, host.emoji), el("h1", null, t("away")), el("p", null, t("awayHint")), el("p.note", null, t("reconnecting")));
+  showMessage("away", el("div.avatar.big", null, host.emoji), el("h1", null, t(hasJoined ? "away" : "awayUnnamed")), el("p", null, t("awayHint")), el("p.note", null, t("reconnecting")));
 }
 
 function showEnded() {

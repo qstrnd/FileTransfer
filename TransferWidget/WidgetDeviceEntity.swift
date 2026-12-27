@@ -23,7 +23,13 @@ struct WidgetDeviceQuery: EntityQuery {
     /// A device the app has forgotten is left out, so the widget goes back to
     /// choosing in the app.
     func entities(for identifiers: [String]) async throws -> [WidgetDeviceEntity] {
-        all().filter { identifiers.contains($0.id) }
+        let devices = WidgetDeviceStore()?.devices ?? []
+        // Under the ID it was asked for, or a widget set up with an earlier one
+        // wouldn't recognise it.
+        return identifiers.compactMap { id in
+            guard let deviceID = UUID(uuidString: id) else { return id == WidgetDeviceEntity.chooseInApp.id ? .chooseInApp : nil }
+            return devices.first { $0.wasCalled(deviceID) }.map { WidgetDeviceEntity(id: id, name: $0.name) }
+        }
     }
 
     func suggestedEntities() async throws -> [WidgetDeviceEntity] { all() }

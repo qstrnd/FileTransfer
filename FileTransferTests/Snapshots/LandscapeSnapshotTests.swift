@@ -121,14 +121,22 @@ struct LandscapeSnapshotTests {
         for index in viewModel.discoveredPeers.count..<max(peerCount, viewModel.discoveredPeers.count) {
             devices.didDiscover(peer: Peer(displayName: "🐢 Extra Turtle \(index)"))
         }
-        for _ in 0..<100 { try? await Task.sleep(for: .milliseconds(20)) }
-
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
         format.opaque = true
-        let image = UIGraphicsImageRenderer(size: phone.size, format: format).image { _ in
-            screen.view.drawHierarchy(in: CGRect(origin: .zero, size: phone.size), afterScreenUpdates: true)
+        func picture() -> UIImage {
+            UIGraphicsImageRenderer(size: phone.size, format: format).image { _ in
+                screen.view.drawHierarchy(in: CGRect(origin: .zero, size: phone.size), afterScreenUpdates: true)
+            }
+        }
+        // Done once it looks the same for a while. Counted, not a clock.
+        var image = picture(), same = 0
+        for _ in 0..<100 where same < 5 {
+            try? await Task.sleep(for: .milliseconds(100))
+            let next = picture()
+            same = next.pngData() == image.pngData() ? same + 1 : 0
+            image = next
         }
         assertSnapshot(
             of: image,

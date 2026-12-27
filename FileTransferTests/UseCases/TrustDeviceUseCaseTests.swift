@@ -10,12 +10,13 @@ struct TrustDeviceUseCaseTests {
         weak var delegate: (any NearbySessionServiceDelegate)?
         var asked: [Peer] = []
         var answers: [Bool] = []
-        func start(displayName: String, deviceID: UUID) {}
+        func start(displayName: String) {}
         func stop() {}
         func connect(to peer: Peer, isReconnect: Bool) {}
         func disconnect(from peer: Peer) {}
         func acceptInvitation(from peer: Peer) {}
         func declineInvitation(from peer: Peer) {}
+        func forget(_ peer: Peer) {}
         func refreshDiscovery() {}
         func send(text: String, to peer: Peer) {}
         func compareKeys(with peer: Peer) { asked.append(peer) }

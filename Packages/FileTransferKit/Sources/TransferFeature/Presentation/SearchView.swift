@@ -734,12 +734,13 @@ public struct SearchView: View {
 @MainActor
 private final class PreviewNearbyService: NearbySessionService {
     var delegate: (any NearbySessionServiceDelegate)?
-    func start(displayName: String, deviceID: UUID) {}
+    func start(displayName: String) {}
     func stop() {}
     func connect(to peer: Peer, isReconnect: Bool) {}
     func send(text: String, to peer: Peer) {}
     func acceptInvitation(from peer: Peer) {}
     func declineInvitation(from peer: Peer) {}
+    func forget(_ peer: Peer) {}
 }
 
 @MainActor

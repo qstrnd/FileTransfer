@@ -21,6 +21,10 @@ nonisolated struct PeerPresence {
         lastSeen.removeValue(forKey: peer.id)
     }
 
+    mutating func rename(_ peer: Peer, to known: Peer) {
+        lastSeen[known.id] = lastSeen.removeValue(forKey: peer.id) ?? lastSeen[known.id]
+    }
+
     mutating func reset() {
         lastSeen = [:]
     }

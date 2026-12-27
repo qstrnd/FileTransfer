@@ -48,12 +48,14 @@ struct BrowserVisitorTests {
     private final class Nearby: NearbySessionService {
         var delegate: (any NearbySessionServiceDelegate)?
         var texts: [Peer] = []
-        func start(displayName: String, deviceID: UUID) {}
+        func start(displayName: String) {}
         func stop() {}
         func connect(to peer: Peer, isReconnect: Bool) {}
         func send(text: String, to peer: Peer) { texts.append(peer) }
         func acceptInvitation(from peer: Peer) {}
         func declineInvitation(from peer: Peer) {}
+        var forgotten: [Peer] = []
+        func forget(_ peer: Peer) { forgotten.append(peer) }
     }
 
     private final class Toasts: ToastPresenting {
@@ -68,6 +70,14 @@ struct BrowserVisitorTests {
     private let known = InMemoryConnectionHistoryStore()
     private let defaults = UserDefaults(suiteName: "BrowserVisitorTests.\(UUID().uuidString)")!
     private let owl = BrowserVisitor(id: UUID(), emoji: "🦉", name: "Owl", browser: .init(browser: "Chrome", system: "Windows"))
+
+    /// The app reaches nearby devices only through this wrapper.
+    @Test func forgettingADevice_reachesTheServiceThatKnowsIt() {
+        let fox = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")
+        known.record(peer: fox)
+        makeViewModel().forget(known.allRecords()[0])
+        #expect(nearby.forgotten == [fox] && known.allRecords().isEmpty)
+    }
 
     private func makeViewModel() -> SearchViewModel {
         let viewModel = SearchViewModel(

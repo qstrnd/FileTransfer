@@ -28,11 +28,12 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
 
     /// The batch's transfer ID.
     public let id: String
-    public let peerID: UUID
+    public private(set) var peerID: UUID
     public let peerName: String
     public var items: [Item]
     /// Where and how the device could last be reached.
-    public var endpoint: PeerEndpoint
+    /// Nil when it went over the connection.
+    public var endpoint: PeerEndpoint?
     public var pass: UploadPass?
     /// Cancelled while the device was away; it still has to be told.
     public var isCancelled = false
@@ -43,7 +44,7 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
         peerID: UUID,
         peerName: String,
         items: [Item],
-        endpoint: PeerEndpoint,
+        endpoint: PeerEndpoint?,
         pass: UploadPass? = nil,
         isCancelled: Bool = false,
         lastChange: Date
@@ -56,6 +57,13 @@ public nonisolated struct UnfinishedSend: Codable, Sendable, Identifiable {
         self.pass = pass
         self.isCancelled = isCancelled
         self.lastChange = lastChange
+    }
+
+    /// Earlier versions knew the device by a random ID.
+    public var withIDFromKey: UnfinishedSend {
+        var copy = self
+        if let id = pass.flatMap({ UUID(deviceKey: $0.serverKey) }) { copy.peerID = id }
+        return copy
     }
 
     public func isExpired(now: Date) -> Bool { now.timeIntervalSince(lastChange) > PartialTransfer.keptFor }

@@ -16,15 +16,21 @@ public nonisolated struct DeviceCertificate: @unchecked Sendable {
 
     /// Nil only if Security refuses the key, which would be a bug here.
     public init?(key: P256.Signing.PrivateKey, name: String) {
-        guard let der = try? Self.selfSigned(key, name: name),
+        guard let key = SecKeyCreateWithData(key.x963Representation as CFData, [
+            kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
+            kSecAttrKeyClass: kSecAttrKeyClassPrivate,
+        ] as CFDictionary, nil) else { return nil }
+        self.init(key: key, name: name)
+    }
+
+    /// - Parameter key: a private P-256 key, which can be one in the Secure Enclave.
+    public init?(key: SecKey, name: String) {
+        guard let publicKey = SecKeyCopyPublicKey(key).flatMap({ SecKeyCopyExternalRepresentation($0, nil) }) as Data?,
+              let der = Self.selfSigned(key, publicKey: publicKey, name: name),
               let certificate = SecCertificateCreateWithData(nil, der as CFData),
-              let secKey = SecKeyCreateWithData(key.x963Representation as CFData, [
-                  kSecAttrKeyType: kSecAttrKeyTypeECSECPrimeRandom,
-                  kSecAttrKeyClass: kSecAttrKeyClassPrivate,
-              ] as CFDictionary, nil),
-              let identity = SecIdentityCreate(nil, certificate, secKey) else { return nil }
+              let identity = SecIdentityCreate(nil, certificate, key) else { return nil }
         self.identity = identity
-        fingerprint = Self.fingerprint(publicKey: key.publicKey.x963Representation)
+        fingerprint = Self.fingerprint(publicKey: publicKey)
     }
 
     /// The fingerprint of the key a peer proved during a TLS handshake.
@@ -47,7 +53,8 @@ public nonisolated struct DeviceCertificate: @unchecked Sendable {
 
     /// The smallest certificate TLS accepts. Security can read certificates
     /// but has no way to make one.
-    private static func selfSigned(_ key: P256.Signing.PrivateKey, name: String) throws -> Data {
+    private static func selfSigned(_ key: SecKey, publicKey: Data, name: String) -> Data? {
+        guard let publicKey = try? P256.Signing.PublicKey(x963Representation: publicKey) else { return nil }
         let ecdsaWithSHA256 = der(0x30, der(0x06, [0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02]))
         let commonName = der(0x06, [0x55, 0x04, 0x03]) + der(0x0C, Array(name.utf8))
         let subject = der(0x30, der(0x31, der(0x30, commonName)))
@@ -56,8 +63,10 @@ public nonisolated struct DeviceCertificate: @unchecked Sendable {
         let serial = der(0x02, [0x01] + (0..<8).map { _ in UInt8.random(in: 0...255) })
         let version3 = der(0xA0, der(0x02, [2]))
         let body = der(0x30, version3 + serial + ecdsaWithSHA256 + subject + validity + subject
-            + Array(key.publicKey.derRepresentation))
-        let signature = try key.signature(for: Data(body)).derRepresentation
+            + Array(publicKey.derRepresentation))
+        guard let signature = SecKeyCreateSignature(key, .ecdsaSignatureMessageX962SHA256, Data(body) as CFData, nil) as Data? else {
+            return nil
+        }
         return Data(der(0x30, body + ecdsaWithSHA256 + der(0x03, [0] + Array(signature))))
     }
 
@@ -71,43 +80,5 @@ public nonisolated struct DeviceCertificate: @unchecked Sendable {
             length.insert(0x80 | UInt8(length.count), at: 0)
         }
         return [tag] + length + contents
-    }
-}
-
-// MARK: - Keychain
-
-extension DeviceCertificate {
-    private static let log = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Core", category: "Identity")
-
-    /// This installation's certificate. The key is made on first use and kept
-    /// in the Keychain under `service`, on this device only. `name` is the
-    /// certificate's common name.
-    public static func load(service: String, name: String) -> DeviceCertificate {
-        let query: [CFString: Any] = [
-            kSecClass: kSecClassGenericPassword,
-            kSecAttrService: service,
-            kSecAttrAccount: "device-key",
-            kSecUseDataProtectionKeychain: true,
-        ]
-        var found: CFTypeRef?
-        let status = SecItemCopyMatching(query.merging([kSecReturnData: true]) { $1 } as CFDictionary, &found)
-        if status == errSecSuccess, let data = found as? Data,
-           let key = try? P256.Signing.PrivateKey(rawRepresentation: data), let saved = DeviceCertificate(key: key, name: name) {
-            return saved
-        }
-        let key = P256.Signing.PrivateKey()
-        // Only a missing key is replaced. An unreadable one (device not
-        // unlocked since it started) is left alone: this launch runs on a
-        // temporary key, and other devices will ask.
-        if status == errSecItemNotFound {
-            let added = SecItemAdd(query.merging([
-                kSecValueData: key.rawRepresentation,
-                kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
-            ]) { $1 } as CFDictionary, nil)
-            if added != errSecSuccess { log.error("key not saved: \(added)") }
-        } else {
-            log.error("key not readable: \(status)")
-        }
-        return DeviceCertificate(key: key, name: name)!
     }
 }

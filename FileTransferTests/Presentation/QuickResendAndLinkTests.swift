@@ -17,12 +17,13 @@ private final class SpyNearbyService: NearbySessionService {
     private(set) var connectCalls: [(peer: Peer, isReconnect: Bool)] = []
     private(set) var sendTextCalls: [(text: String, peer: Peer)] = []
 
-    func start(displayName: String, deviceID: UUID) {}
+    func start(displayName: String) {}
     func stop() {}
     func connect(to peer: Peer, isReconnect: Bool) { connectCalls.append((peer, isReconnect)) }
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
     func acceptInvitation(from peer: Peer) {}
     func declineInvitation(from peer: Peer) {}
+    func forget(_ peer: Peer) {}
     func sendPing(to peer: Peer) {}
     func disconnect(from peer: Peer) {}
     func refreshDiscovery() {}

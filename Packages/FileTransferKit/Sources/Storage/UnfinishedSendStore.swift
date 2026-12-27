@@ -29,7 +29,7 @@ public final class UnfinishedSendStore: UnfinishedSendGate {
                 try? FileManager.default.removeItem(at: place)
                 return nil
             }
-            return send
+            return send.withIDFromKey
         }
     }
 

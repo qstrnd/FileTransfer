@@ -20,8 +20,8 @@ public final class BrowserAwareNearbyService: NearbySessionService {
 
     public var isReceiving: Bool { nearby.isReceiving }
 
-    public func start(displayName: String, deviceID: UUID) {
-        nearby.start(displayName: displayName, deviceID: deviceID)
+    public func start(displayName: String) {
+        nearby.start(displayName: displayName)
         browser.resume(hostName: displayName)
     }
 
@@ -33,6 +33,8 @@ public final class BrowserAwareNearbyService: NearbySessionService {
     public func disconnect(from peer: Peer) {
         if let visitor = browser.visitor(for: peer) { browser.remove(visitor) } else { nearby.disconnect(from: peer) }
     }
+
+    public func forget(_ peer: Peer) { nearby.forget(peer) }
 
     public func send(text: String, to peer: Peer) {
         if let visitor = browser.visitor(for: peer) { browser.share(text: text, with: visitor) } else { nearby.send(text: text, to: peer) }

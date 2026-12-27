@@ -39,8 +39,11 @@ struct OpenScreensTests {
         // On a busy machine the presenter may still be on its way into the
         // window. UIKit then refuses, and never calls a completion.
         try #require(await poll { presenter.viewIfLoaded?.window != nil && !presenter.isBeingPresented }, "The presenter never got into the window")
-        presenter.present(screen, animated: false)
-        try #require(await poll { screen.viewIfLoaded?.window != nil && !screen.isBeingPresented }, "The screen never appeared")
+        try #require(await poll {
+            // Also refused, without a word, while another screen is still on its way.
+            if screen.presentingViewController == nil { presenter.present(screen, animated: false) }
+            return screen.viewIfLoaded?.window != nil && !screen.isBeingPresented
+        }, "The screen never appeared")
     }
 
     private func viewer() -> UIViewController {
@@ -58,8 +61,10 @@ struct OpenScreensTests {
             let viewer = viewer()
             try await show(viewer, over: curtain)
             try await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
-            OpenScreens.closeForSharedItems()
+            let closing = OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
+            // Otherwise it closes what the next test opens.
+            await closing.value
         }
     }
 
@@ -70,8 +75,10 @@ struct OpenScreensTests {
             try await show(viewer, over: curtain)
             try await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
             viewer.dismiss(animated: true)
-            OpenScreens.closeForSharedItems()
+            let closing = OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
+            // Otherwise it closes what the next test opens.
+            await closing.value
         }
     }
 

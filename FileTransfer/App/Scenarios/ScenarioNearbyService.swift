@@ -27,7 +27,7 @@ final class ScenarioNearbyService: NearbySessionService {
 
     // MARK: - NearbySessionService
 
-    func start(displayName: String, deviceID: UUID) {
+    func start(displayName: String) {
         scenario.peers.forEach { delegate?.didDiscover(peer: $0) }
         guard !isStarted else { return }
         isStarted = true
@@ -58,6 +58,7 @@ final class ScenarioNearbyService: NearbySessionService {
     }
 
     func declineInvitation(from peer: Peer) {}
+    func forget(_ peer: Peer) {}
 
     func send(text: String, to peer: Peer) {}
 

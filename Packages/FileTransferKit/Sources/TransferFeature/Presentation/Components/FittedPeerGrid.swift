@@ -22,7 +22,8 @@ struct FittedPeerGrid: View {
                 // Placed by position rather than in stacks, so a peer glides to
                 // its new place when it connects, or when another appears or leaves.
                 ZStack {
-                    ForEach(Array(zip(peers, fit.centers(width: area.width))), id: \.0.id) { peer, center in
+                    ForEach(PeerPlace.all(peers, fit.centers(width: area.width), id: viewModel.placeID)) { place in
+                    let (peer, center) = (place.peer, place.center)
                         cell(peer, size: fit.cellSize)
                             // Keeps neighbours' names apart; long ones shrink a little.
                             .frame(width: fit.columnWidth - 8)

@@ -8,6 +8,17 @@ public final class UserDefaultsConnectionHistoryStore: ConnectionHistoryStore {
 
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        let records = allRecords(), current = records.map(\.withIDFromKey)
+        if current != records {
+            // One device can have had several IDs, by being installed again.
+            save(current.sorted { $0.lastConnected > $1.lastConnected }.reduce(into: []) { kept, record in
+                if let index = kept.firstIndex(where: { $0.deviceID == record.deviceID }) {
+                    kept[index].earlierIDs = (kept[index].earlierIDs ?? []) + (record.earlierIDs ?? [])
+                } else {
+                    kept.append(record)
+                }
+            })
+        }
     }
 
     public func hasConnected(to deviceID: UUID) -> Bool {

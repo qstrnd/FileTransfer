@@ -22,21 +22,31 @@ public enum OpenScreens {
     /// Sharing from the app to itself gets here while the share sheet is still
     /// closing, and UIKit ignores a request made during that. So it's
     /// repeated until nothing is left.
-    public static func closeForSharedItems(tries: Int = 40) {
+    ///
+    /// - Returns: that work, so a test can wait until it's over.
+    @discardableResult
+    public static func closeForSharedItems() -> Task<Void, Never> {
+        var isOpen = closeOnce()
+        return Task {
+            for _ in 0..<40 where isOpen {
+                try? await Task.sleep(for: .milliseconds(100))
+                isOpen = closeOnce()
+            }
+        }
+    }
+
+    /// Returns whether there was anything to close.
+    private static func closeOnce() -> Bool {
         // What was just received is in a window of its own, and so is its preview.
         let covered = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }.flatMap(\.windows).compactMap(\.rootViewController)
             .filter { $0.presentedViewController.map(closes) ?? false }
-        guard tries > 0, !covered.isEmpty else { return }
         for root in covered {
             guard let open = root.presentedViewController, !open.isBeingDismissed, !open.isBeingPresented,
                   open.presentedViewController?.isBeingDismissed != true else { continue }
             root.dismiss(animated: true)
         }
-        Task {
-            try? await Task.sleep(for: .milliseconds(100))
-            closeForSharedItems(tries: tries - 1)
-        }
+        return !covered.isEmpty
     }
 
     private static func closes(_ screen: UIViewController) -> Bool {

@@ -37,7 +37,7 @@ enum MediaItemLoader {
         let suggestedName = provider.suggestedName
         let registered = provider.registeredTypeIdentifiers
 
-        log.debug("load — suggestedName=\(suggestedName ?? "nil", privacy: .public) registered=\(registered.joined(separator: ","), privacy: .public)")
+        log.debug("load — suggestedName=\(suggestedName ?? "nil", privacy: .private) registered=\(registered.joined(separator: ","), privacy: .public)")
 
         let hasLivePhotoType = registered.contains("com.apple.live-photo") || provider.canLoadObject(ofClass: PHLivePhoto.self)
         let hasImageType = registered.contains { UTType($0)?.conforms(to: .image) == true }
@@ -72,7 +72,7 @@ enum MediaItemLoader {
         let stillURL = await loadFile(from: provider, typeIdentifier: imageTypeID)
         var videoURL = await loadFile(from: provider, typeIdentifier: UTType.quickTimeMovie.identifier)
 
-        log.debug("LP path A — still=\(stillURL?.lastPathComponent ?? "nil", privacy: .public) video=\(videoURL?.lastPathComponent ?? "nil", privacy: .public)")
+        log.debug("LP path A — still=\(stillURL?.lastPathComponent ?? "nil", privacy: .private) video=\(videoURL?.lastPathComponent ?? "nil", privacy: .private)")
 
         // 1. Ensure the still image actually exists and has data
         if let still = stillURL, isFileValid(still) {
@@ -82,7 +82,7 @@ enum MediaItemLoader {
                 log.debug("LP path A — companion nil or invalid; trying path B (PHAssetResourceManager)")
                 
                 if let companion = await loadLPCompanionViaObject(from: provider), isFileValid(companion) {
-                    log.debug("LP path B companion=\(companion.lastPathComponent, privacy: .public)")
+                    log.debug("LP path B companion=\(companion.lastPathComponent, privacy: .private)")
                     videoURL = companion
                 } else {
                     log.debug("LP path B companion failed too. Downgrading to standard still image.")
@@ -154,7 +154,7 @@ enum MediaItemLoader {
             return nil
         }
         let resources = PHAssetResource.assetResources(for: livePhoto)
-        log.debug("LP path B resources=\(resources.map { "\($0.type.rawValue):\($0.originalFilename)" }.joined(separator: ","), privacy: .public)")
+        log.debug("LP path B resources=\(resources.map { "\($0.type.rawValue):\($0.originalFilename)" }.joined(separator: ","), privacy: .private)")
 
         guard let imageRes = resources.first(where: { $0.type == .photo }) else { return nil }
         let videoRes = resources.first(where: { $0.type == .pairedVideo })

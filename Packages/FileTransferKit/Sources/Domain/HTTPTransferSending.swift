@@ -1,15 +1,15 @@
 import Foundation
 
-/// Orchestrates a batch of media/file uploads to one peer over HTTP:
-/// checksums, per-item retries, mid-batch direct fallback, and honest terminal
-/// outcomes. The facade routes here when `TransportPolicy` picks HTTP.
+/// Orchestrates a batch of media/file uploads to one peer: checksums, per-item
+/// retries, changing the route when one doesn't work, and honest terminal
+/// outcomes.
 ///
 /// `onItemCompleted` fires exactly once per file with its terminal outcome,
 /// regardless of which transport ultimately carried it.
 @MainActor
 public protocol HTTPTransferSending: AnyObject {
     /// Local identity stamped into upload headers; set when the session starts.
-    func setLocalIdentity(deviceID: UUID, displayName: String)
+    func setLocalIdentity(deviceID: UUID)
 
     /// True when no batches are in flight. Together with `onIdle` this lets
     /// the facade defer session teardown until outgoing transfers finish.
@@ -43,14 +43,15 @@ public protocol HTTPTransferSending: AnyObject {
 
     /// Starts the batch and synchronously returns one `Progress` per file
     /// (the same objects the existing send UI polls, surviving retries and
-    /// transport fallback).
+    /// changes of the route).
+    /// - Parameter endpoint: the peer's server. Nil to go over the connection to it.
     func sendMedia(
-        _ files: [MediaFileToSend], to peer: Peer, endpoint: PeerEndpoint,
+        _ files: [MediaFileToSend], to peer: Peer, endpoint: PeerEndpoint?,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress]
 
     func sendFiles(
-        _ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint,
+        _ files: [FileToSend], to peer: Peer, endpoint: PeerEndpoint?,
         onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress]
 }
@@ -68,13 +69,13 @@ extension HTTPTransferSending {
     ) -> [Progress] { [] }
 }
 
-/// What the coordinator needs from the peer connection for mid-batch fallback:
-/// transferID-preserving bulk sends, so the receiver keeps accumulating the
-/// batch's remaining items under the ID the HTTP-delivered ones already used.
+/// What transfers use the connection to a peer for.
 @MainActor
-public protocol DirectBatchSending: AnyObject {
-    func sendMedia(_ files: [MediaFileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
-    func sendFiles(_ files: [FileToSend], to peer: Peer, transferID: String, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress]
+public protocol PeerTransferLink: AnyObject {
+    /// Uploads to connected devices, for when their server can't be reached.
+    var uploads: any FileUploadGate { get }
+    /// Someone uploads to this device over the connection.
+    var onUpload: (@MainActor (any UploadConnection) -> Void)? { get set }
     /// Tells `peer` the sender gave up on `transferID`, so it drops the items
     /// it already has instead of waiting for the rest.
     func abandonTransfer(_ transferID: String, to peer: Peer)
@@ -82,9 +83,5 @@ public protocol DirectBatchSending: AnyObject {
     func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer)
 }
 
-extension DirectBatchSending {
-    public func reportReceived(_ bytes: Int64, ofItem itemKey: String, to peer: Peer) {}
-}
-
-/// A connection to nearby devices that can also carry a batch the HTTP path gave up on.
-public typealias PeerConnectionService = NearbySessionService & DirectBatchSending
+/// A connection to nearby devices that can also carry uploads.
+public typealias PeerConnectionService = NearbySessionService & PeerTransferLink

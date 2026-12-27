@@ -15,12 +15,12 @@ struct TransferRetryPolicyTests {
     }
 
     @Test func transportError_fallsBackAfterMaxAttempts() {
-        #expect(policy.decision(outcome: .transport("reset"), attempt: 3) == .fallbackToDirect)
+        #expect(policy.decision(outcome: .transport("reset"), attempt: 3) == .changeRoute)
     }
 
     @Test func serverError5xx_isRetryable() {
         #expect(policy.decision(outcome: .rejected(status: 500), attempt: 1) == .retry(after: .seconds(1)))
-        #expect(policy.decision(outcome: .rejected(status: 503), attempt: 3) == .fallbackToDirect)
+        #expect(policy.decision(outcome: .rejected(status: 503), attempt: 3) == .changeRoute)
     }
 
     @Test func checksumMismatch422_isRetryable() {
@@ -28,8 +28,8 @@ struct TransferRetryPolicyTests {
     }
 
     @Test func other4xx_fallsBackImmediately() {
-        #expect(policy.decision(outcome: .rejected(status: 400), attempt: 1) == .fallbackToDirect)
-        #expect(policy.decision(outcome: .rejected(status: 404), attempt: 1) == .fallbackToDirect)
+        #expect(policy.decision(outcome: .rejected(status: 400), attempt: 1) == .changeRoute)
+        #expect(policy.decision(outcome: .rejected(status: 404), attempt: 1) == .changeRoute)
     }
 
     @Test func cancellationBySystem_isRetriedLikeATransportError() {

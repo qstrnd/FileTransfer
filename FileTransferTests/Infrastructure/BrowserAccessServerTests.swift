@@ -143,6 +143,7 @@ final class BrowserAccessServerTests {
         let browser = browser(address)
         let page = try await browser.send("GET", "/")
         #expect(page.status == 200)
+        #expect(!String(decoding: page.data, as: UTF8.self).contains("Fish"), "anyone on the network can open it")
         #expect((page.headers["Content-Security-Policy"] as? String)?.contains("script-src 'self'") == true)
         #expect(try await browser.send("GET", "/page.js").data.isEmpty == false)
         #expect(try await browser.send("GET", "/page.css").data.isEmpty == false)

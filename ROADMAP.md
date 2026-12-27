@@ -26,6 +26,8 @@ Nothing below matters if a transfer fails. These close the known gaps.
 
 ~~**Several sends at once.** A sending alert covered the app until everything had arrived.~~ Done: sends run side by side and take turns, and a small capsule follows them. Measured like the item above: a 50 KB file sent while 300 photos were on their way took 0.2 s instead of 9.
 
+~~**A sturdier connection.** A review compared finding, connecting and sending with Apple's guidance and common rules for such apps.~~ Done: a device is known by its key alone and announces nothing lasting, new keys live in the Secure Enclave, what other devices may ask for has limits, both routes share one way of sending that pauses, resumes and changes route midway, and a large file starts before its checksum is ready. Tested with damaged data and with networks that keep breaking. Left: [two iPhones and a Mac](docs/testing/two-iphones-and-a-mac.md).
+
 ## Next: share from where people already are
 
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.

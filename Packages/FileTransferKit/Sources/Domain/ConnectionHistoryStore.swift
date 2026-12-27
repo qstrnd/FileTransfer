@@ -17,6 +17,9 @@ public nonisolated struct ConnectionRecord: Codable, Equatable, Sendable {
     /// The code was compared on both screens while it proved this key.
     /// Optional so records saved before it existed still decode.
     var isTrusted: Bool? = nil
+    /// What earlier versions called it. Widgets and shortcuts set up back then
+    /// still ask for it by these.
+    public var earlierIDs: [UUID]? = nil
 
     public init(
         deviceID: UUID,
@@ -24,7 +27,8 @@ public nonisolated struct ConnectionRecord: Codable, Equatable, Sendable {
         lastConnected: Date,
         lastSent: Date? = nil,
         keyFingerprint: String? = nil,
-        isTrusted: Bool? = nil
+        isTrusted: Bool? = nil,
+        earlierIDs: [UUID]? = nil
     ) {
         self.deviceID = deviceID
         self.displayName = displayName
@@ -32,10 +36,22 @@ public nonisolated struct ConnectionRecord: Codable, Equatable, Sendable {
         self.lastSent = lastSent
         self.keyFingerprint = keyFingerprint
         self.isTrusted = isTrusted
+        self.earlierIDs = earlierIDs
     }
 }
 
 extension ConnectionRecord {
+    /// The same device under the ID its key gives it. Earlier versions made up
+    /// a random one.
+    public var withIDFromKey: ConnectionRecord {
+        guard let id = keyFingerprint.flatMap(UUID.init(deviceKey:)), id != deviceID else { return self }
+        return ConnectionRecord(
+            deviceID: id, displayName: displayName, lastConnected: lastConnected, lastSent: lastSent,
+            keyFingerprint: keyFingerprint, isTrusted: isTrusted, earlierIDs: (earlierIDs ?? []) + [deviceID])
+    }
+
+    public func wasCalled(_ id: UUID) -> Bool { id == deviceID || earlierIDs?.contains(id) == true }
+
     public var untrusted: ConnectionRecord {
         var copy = self
         copy.isTrusted = nil
@@ -70,7 +86,8 @@ extension ConnectionHistoryStore {
             lastSent: previous?.lastSent,
             keyFingerprint: peer.keyFingerprint ?? previous?.keyFingerprint,
             // Trust belongs to the key, not to the name or the ID.
-            isTrusted: peer.keyFingerprint == nil || peer.keyFingerprint == previous?.keyFingerprint ? previous?.isTrusted : nil
+            isTrusted: peer.keyFingerprint == nil || peer.keyFingerprint == previous?.keyFingerprint ? previous?.isTrusted : nil,
+            earlierIDs: previous?.earlierIDs
         ))
     }
 
@@ -115,7 +132,8 @@ extension ConnectionHistoryStore {
                 lastConnected: previous?.lastConnected ?? date,
                 lastSent: date,
                 keyFingerprint: previous?.keyFingerprint,
-                isTrusted: previous?.isTrusted
+                isTrusted: previous?.isTrusted,
+                earlierIDs: previous?.earlierIDs
             ))
         }
     }
