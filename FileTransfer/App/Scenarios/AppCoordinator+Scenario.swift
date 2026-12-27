@@ -2,6 +2,7 @@ import HowItWorksFeature
 
 #if DEBUG
 import CoreSystem
+import FeedbackFeature
 
 import Foundation
 
@@ -20,7 +21,8 @@ extension AppCoordinator {
             adBanner: world.adBanner,
             trackingGate: ScenarioTrackingPermissionGate(),
             localNetworkGate: { ScenarioLocalNetworkAccessGate() },
-            feedbackGate: ScenarioFeedbackGate(),
+            feedbackGate: ScenarioFeedbackGate(isFull: scenario.id == .feedbackFull),
+            feedbackDraftStore: ScenarioFeedbackDraftStore(scenario: scenario),
             searchViewModelFactory: { emoji, name, onBack in
                 let viewModel = world.makeSearchViewModel(emoji: emoji, name: name, onBack: onBack)
                 Task { await world.play(on: viewModel) }
@@ -28,7 +30,13 @@ extension AppCoordinator {
             }
         )
         self.scenarioWorld = world
-        if scenario.id == .feedback { showFeedback() }
+        switch scenario.id {
+        case .feedback, .feedbackWaiting: showFeedback()
+        case .feedbackFull, .feedbackSent:
+            showFeedback()
+            Task { await feedback?.send() }
+        default: break
+        }
         if let story = scenario.story {
             showFirstLaunchStory(from: story, permissionsOnly: scenario.id == .permissions)
             if story == .permissions {

@@ -48,6 +48,11 @@ final class AppCoordinator {
     private let profileStore: any UserProfileStore
     private let howItWorksStore: any HowItWorksStore
     private let feedbackGate: any FeedbackGate
+    private let feedbackDraftStore: any FeedbackDraftStore
+    /// Kept while it sends, so reopening the form shows how that goes.
+    private var lastFeedback: FeedbackViewModel?
+    /// A page shown inside the app.
+    var webPage: WebPage?
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
@@ -81,9 +86,11 @@ final class AppCoordinator {
         trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
         localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker(serviceType: HTTPFileTransferServer.bonjourServiceType) },
         feedbackGate: any FeedbackGate = FeedbackService(),
+        feedbackDraftStore: any FeedbackDraftStore = FeedbackDraftService(),
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
         self.feedbackGate = feedbackGate
+        self.feedbackDraftStore = feedbackDraftStore
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
@@ -250,6 +257,10 @@ final class AppCoordinator {
     // MARK: - Feedback
 
     func showFeedback() {
+        if let lastFeedback, lastFeedback.state == .sending {
+            feedback = lastFeedback
+            return
+        }
         #if targetEnvironment(macCatalyst)
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let system = "Mac, macOS \(version.majorVersion).\(version.minorVersion)"
@@ -257,12 +268,25 @@ final class AppCoordinator {
         let device = UIDevice.current
         let system = "\(device.model), \(device.systemName) \(device.systemVersion)"
         #endif
-        feedback = FeedbackViewModel(
+        let form = FeedbackViewModel(
             gate: feedbackGate,
+            store: feedbackDraftStore,
+            screenshotGate: ScreenshotService(),
             appVersion: "\(Self.version) (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))",
             system: system
         )
+        lastFeedback = form
+        feedback = form
     }
+
+    // MARK: - Web pages
+
+    struct WebPage: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    func showPrivacyPolicy() { webPage = WebPage(url: AppWebsite.privacyPolicy.url()) }
 
     private static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
