@@ -23,6 +23,14 @@ For _fastlane_ installation instructions, see [Installing _fastlane_](https://do
 
 App Store screenshots: every language on iPhone and iPad (see Snapfile)
 
+### ios listing
+
+```sh
+[bundle exec] fastlane ios listing
+```
+
+Put the listing (fastlane/metadata) and, with screenshots:true, the pictures into App Store Connect. Never submits for review.
+
 ----
 
 This README.md is auto-generated and will be re-generated every time [_fastlane_](https://fastlane.tools) is run.

@@ -1,0 +1,90 @@
+{
+  "en-US": {
+    "connected": "Send photos and files to the device next to you",
+    "receivedPhotos": "Photos arrive in full quality",
+    "sending": "Big files get there",
+    "browserAccess": "No app? Use the browser",
+    "folder": "Whole folders, just as they are",
+    "sharedItems": "Send from any app"
+  },
+  "de-DE": {
+    "connected": "Sende Fotos und Dateien an das Gerät neben dir",
+    "receivedPhotos": "Fotos kommen in voller Qualität an",
+    "sending": "Auch große Dateien kommen an",
+    "browserAccess": "Keine App? Im Browser",
+    "folder": "Ganze Ordner, so wie sie sind",
+    "sharedItems": "Aus jeder App senden"
+  },
+  "es-ES": {
+    "connected": "Envía fotos y archivos al dispositivo que tienes al lado",
+    "receivedPhotos": "Las fotos llegan con toda su calidad",
+    "sending": "Los archivos grandes también llegan",
+    "browserAccess": "¿Sin la app? Usa el navegador",
+    "folder": "Carpetas enteras, tal como están",
+    "sharedItems": "Envía desde cualquier app"
+  },
+  "fr-FR": {
+    "connected": "Envoyez photos et fichiers à l’appareil d’à côté",
+    "receivedPhotos": "Les photos arrivent en pleine qualité",
+    "sending": "Les gros fichiers arrivent aussi",
+    "browserAccess": "Pas l’app ? Un navigateur suffit",
+    "folder": "Des dossiers entiers, tels quels",
+    "sharedItems": "Envoyez depuis toutes vos apps"
+  },
+  "it": {
+    "connected": "Invia foto e file al dispositivo accanto a te",
+    "receivedPhotos": "Le foto arrivano in piena qualità",
+    "sending": "Anche i file grandi arrivano",
+    "browserAccess": "Niente app? Usa il browser",
+    "folder": "Cartelle intere, così come sono",
+    "sharedItems": "Invia da qualsiasi app"
+  },
+  "pt-BR": {
+    "connected": "Envie fotos e arquivos para o aparelho ao seu lado",
+    "receivedPhotos": "As fotos chegam com qualidade total",
+    "sending": "Arquivos grandes também chegam",
+    "browserAccess": "Sem o app? Use o navegador",
+    "folder": "Pastas inteiras, como elas são",
+    "sharedItems": "Envie de qualquer app"
+  },
+  "ru": {
+    "connected": "Отправляйте фото и файлы на устройство рядом",
+    "receivedPhotos": "Фото приходят в полном качестве",
+    "sending": "Большие файлы тоже доходят",
+    "browserAccess": "Нет приложения? Есть браузер",
+    "folder": "Целые папки, как они есть",
+    "sharedItems": "Из любого приложения"
+  },
+  "ja": {
+    "connected": "写真やファイルを隣のデバイスへ",
+    "receivedPhotos": "写真は元の画質のまま届く",
+    "sending": "大きなファイルもしっかり届く",
+    "browserAccess": "アプリがなくてもブラウザで",
+    "folder": "フォルダもまるごとそのまま",
+    "sharedItems": "どのアプリからでも送れる"
+  },
+  "ko": {
+    "connected": "옆에 있는 기기로 사진과 파일을 보내세요",
+    "receivedPhotos": "사진이 원본 화질 그대로 도착합니다",
+    "sending": "큰 파일도 문제없습니다",
+    "browserAccess": "앱이 없다면 브라우저로",
+    "folder": "폴더도 통째로 그대로",
+    "sharedItems": "어느 앱에서나 보내기"
+  },
+  "zh-Hans": {
+    "connected": "把照片和文件发给身边的设备",
+    "receivedPhotos": "照片原画质送达",
+    "sending": "大文件也能送到",
+    "browserAccess": "没有 App？用浏览器",
+    "folder": "整个文件夹，原样送达",
+    "sharedItems": "从任何 App 发送"
+  },
+  "ar-SA": {
+    "connected": "أرسل الصور والملفات إلى الجهاز المجاور لك",
+    "receivedPhotos": "تصل الصور بجودتها الكاملة",
+    "sending": "الملفات الكبيرة تصل أيضًا",
+    "browserAccess": "بدون التطبيق؟ عبر المتصفح",
+    "folder": "مجلدات كاملة كما هي",
+    "sharedItems": "أرسل من أي تطبيق"
+  }
+}

@@ -1,0 +1,1 @@
+envoyer,fichier,photo,vidéo,dossier,android,données,mac,document,hors ligne,sans fil,local,qr,proche

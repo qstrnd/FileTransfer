@@ -55,14 +55,12 @@ More detail on the connection, interruptions and the background is in [docs/test
 ## Ads
 
 - [ ] In AdMob: finish the payment profile and publish the European consent message ([docs/ads.md](docs/ads.md)). Until then few or no ads appear.
-- [ ] Put `app-ads.txt` on the website. The app ID and ad unit ID are in: release builds read them from a file git ignores.
 - [ ] After the release: link the app to its listing in AdMob.
 
 ## App Store release
 
-- [ ] Enter the name, subtitle, keywords, description and promotional text, in every language of the app.
-- [ ] Take and upload the screenshots (`scripts/appstore-screenshots.sh`).
-- [ ] Answer App Privacy, including what Google's ads collect ([docs/ads.md](docs/ads.md)), and set the privacy policy, support and marketing URLs.
+- [ ] Answer App Privacy, including what Google's ads collect ([docs/ads.md](docs/ads.md)).
+- [ ] Set the price (Free) and the countries, check the age rating and content rights answers, and enter the contact for App Review.
 - [ ] Set the EU trader status.
 - [ ] Add Remove Ads to version 1.0's In-App Purchases section. It's ready to submit. For local testing, select `FileTransfer.storekit` under Edit Scheme → Run → Options → StoreKit Configuration.
 
