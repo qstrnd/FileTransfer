@@ -12,9 +12,8 @@ struct SettingsMenu: View {
     var onShowHowItWorks: () -> Void
     var onShowPermissions: () -> Void
     var onShowDevices: () -> Void
-    /// Opens the feedback form. Without one, "Send Feedback" opens the app's
-    /// web page, which says how to write.
-    var onSendFeedback: (() -> Void)? = nil
+    var onShowPrivacyPolicy: () -> Void = {}
+    var onSendFeedback: () -> Void = {}
     /// Display name ("🦊 Clever Fox") of the device something was last sent
     /// to. Shows "Send to <name>" at the top when set.
     var lastRecipientName: String? = nil
@@ -65,16 +64,15 @@ struct SettingsMenu: View {
                 }
             }
             Section {
+                #if targetEnvironment(macCatalyst)
+                // On the Mac a page belongs in the browser.
                 Link(destination: AppWebsite.privacyPolicy.url()) {
                     Label("Privacy Policy", systemImage: "lock.shield")
                 }
-                if let onSendFeedback {
-                    Button("Send Feedback", systemImage: "envelope") { onSendFeedback() }
-                } else {
-                    Link(destination: AppWebsite.feedback.url()) {
-                        Label("Send Feedback", systemImage: "envelope")
-                    }
-                }
+                #else
+                Button("Privacy Policy", systemImage: "lock.shield") { onShowPrivacyPolicy() }
+                #endif
+                Button("Send Feedback", systemImage: "envelope") { onSendFeedback() }
             }
         } label: {
             Image(systemName: "ellipsis")

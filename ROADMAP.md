@@ -44,7 +44,7 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 10. **Received files browser and search.** Opening a transfer now shows all its photos and documents in a viewer with thumbnails. Next: a view of everything received, grouped by type, and search across history. It becomes worth it as history grows with "Forever" retention. Effort: medium.
 11. ~~**Home Screen widget and Control Center control.** Open straight to sending the clipboard or the latest photo. Effort: small, after 7.~~ Done, with the browser QR code as the third choice, and a device to send to in the widget's settings.
 12. **Real ads: built, and the IDs are in.** Release builds on iPhone and iPad ask for live ads. Left: finishing the AdMob account, the consent message and the App Store privacy answers. Steps are in [docs/ads.md](docs/ads.md).
-13. **Connect Send Feedback.** The form is built and waits; the menu opens the web page instead. Left: set up the API, write a `FeedbackGate` service that posts to it, and pass it to `AppCoordinator` (see the TODO there), which opens the form from the menu. Update the App Store privacy answers with what it collects. Effort: small.
+13. ~~**Connect Send Feedback.** A form in the menu instead of the web page. Effort: small.~~ Done. It takes up to 5 screenshots and one message a day, and arrives as an email through a small AWS service.
 
 ## Not planned
 

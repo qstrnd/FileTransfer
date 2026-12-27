@@ -271,9 +271,37 @@ final class ScenarioLocalNetworkAccessGate: LocalNetworkAccessGate {
     func stop() {}
 }
 
-/// Takes the feedback and sends it nowhere.
+/// Takes the feedback, or has no room for it, and sends it nowhere.
 struct ScenarioFeedbackGate: FeedbackGate {
-    func send(_ feedback: Feedback) async throws {}
+    var isFull = false
+
+    func send(_ feedback: Feedback) async throws(FeedbackError) -> TimeInterval {
+        if isFull { throw .full }
+        return FeedbackDraft.pause
+    }
+}
+
+/// The draft a scenario starts with. Nothing is kept.
+struct ScenarioFeedbackDraftStore: FeedbackDraftStore {
+    let scenario: AppScenario
+
+    func load() -> FeedbackDraft {
+        let text = SampleText(language: Bundle.main.preferredLocalizations.first ?? "en")
+        switch scenario.id {
+        case .feedbackFull:
+            let folder = ScenarioFiles.folder("Feedback")
+            return FeedbackDraft(message: text.dinner, screenshots: ScenarioFiles.photos(3, in: folder).compactMap { try? Data(contentsOf: $0) })
+        case .feedbackWaiting:
+            // Rounded up to "5 hours", however long the launch takes.
+            return FeedbackDraft(sendsAgainAt: .now.addingTimeInterval(4.5 * 3600))
+        case .feedbackSent:
+            return FeedbackDraft(message: text.dinner)
+        default:
+            return FeedbackDraft()
+        }
+    }
+
+    func save(_ draft: FeedbackDraft) {}
 }
 
 final class ScenarioNetworkPathMonitor: NetworkPathMonitoring {

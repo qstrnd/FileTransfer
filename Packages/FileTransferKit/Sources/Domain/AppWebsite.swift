@@ -4,8 +4,6 @@ import Foundation
 public nonisolated enum AppWebsite: String, Sendable {
     /// Also linked in App Store Connect; Apple wants it in the app too.
     case privacyPolicy = "privacy/"
-    /// How to write to the developer.
-    case feedback = "#feedback"
 
     /// English is at the root, every other language in a folder of its own.
     /// - Parameter localization: The language the app is shown in ("pt-BR").

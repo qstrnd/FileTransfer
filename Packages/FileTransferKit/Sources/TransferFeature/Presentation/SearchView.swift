@@ -31,8 +31,8 @@ public struct SearchView: View {
     public var adCard: (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) }
     public var onShowHowItWorks: () -> Void = {}
     public var onShowPermissions: () -> Void = {}
-    /// Without it, "Send Feedback" opens the app's web page.
-    public var onSendFeedback: (() -> Void)? = nil
+    public var onShowPrivacyPolicy: () -> Void = {}
+    public var onSendFeedback: () -> Void = {}
 
     @State private var showRings = false
     @State private var showText = false
@@ -64,7 +64,8 @@ public struct SearchView: View {
         adCard: @escaping (NativeAdContent) -> AnyView = { AnyView(SampleAdCard(content: $0)) },
         onShowHowItWorks: @escaping () -> Void = {},
         onShowPermissions: @escaping () -> Void = {},
-        onSendFeedback: (() -> Void)? = nil
+        onShowPrivacyPolicy: @escaping () -> Void = {},
+        onSendFeedback: @escaping () -> Void = {}
     ) {
         self.viewModel = viewModel
         self.namespace = namespace
@@ -72,6 +73,7 @@ public struct SearchView: View {
         self.adCard = adCard
         self.onShowHowItWorks = onShowHowItWorks
         self.onShowPermissions = onShowPermissions
+        self.onShowPrivacyPolicy = onShowPrivacyPolicy
         self.onSendFeedback = onSendFeedback
     }
 
@@ -372,6 +374,7 @@ public struct SearchView: View {
             onShowHowItWorks: onShowHowItWorks,
             onShowPermissions: onShowPermissions,
             onShowDevices: { viewModel.devices.isOpen = true },
+            onShowPrivacyPolicy: onShowPrivacyPolicy,
             onSendFeedback: onSendFeedback,
             lastRecipientName: TransferFeatureFlags.quickResend ? viewModel.lastRecipientName : nil,
             onQuickResend: { viewModel.quickResend() },

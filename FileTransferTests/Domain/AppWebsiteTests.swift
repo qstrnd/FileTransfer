@@ -15,9 +15,4 @@ struct AppWebsiteTests {
     func privacyPolicyOpensInTheAppsLanguage(localization: String, address: String) {
         #expect(AppWebsite.privacyPolicy.url(localization: localization).absoluteString == address)
     }
-
-    @Test func feedbackOpensItsPlaceOnThePage() {
-        #expect(AppWebsite.feedback.url(localization: "fr").absoluteString == "https://iakovlev.blog/filetransfer/fr/#feedback")
-        #expect(AppWebsite.feedback.url(localization: nil).absoluteString == "https://iakovlev.blog/filetransfer/#feedback")
-    }
 }

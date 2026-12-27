@@ -84,7 +84,7 @@ graph TD
 | Storage | FileTransferKit | History, attachments, profile, known devices | Domain, CoreUtilities |
 | DataExchange | FileTransferKit | Finding devices, connecting, sending, receiving, the web page's server | Domain, LiveActivity, CoreNetworking, CoreSystem, CoreSystemInterfaces, CoreUtilities |
 | AdsFeature | FileTransferKit | Ad slot and Remove Ads, without an ad network | Domain, CoreUI |
-| FeedbackFeature | FileTransferKit | The feedback form | CoreUI |
+| FeedbackFeature | FileTransferKit | The feedback form, its draft and the service it sends to | CoreUI |
 | HowItWorksFeature | FileTransferKit | The first-launch story and permissions | Domain, CoreSystemInterfaces, CoreUI |
 | OnboardingFeature | FileTransferKit | Name and emoji | Domain, CoreUtilities, CoreSystem, CoreUI |
 | TransferFeature | FileTransferKit | The main screen, the curtain, history and viewer | Domain, ShareHandoff, AdsFeature, CoreRating, CoreUI, CoreSystemInterfaces, CoreUtilities |

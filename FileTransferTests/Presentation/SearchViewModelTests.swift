@@ -126,6 +126,8 @@ struct SearchViewModelTests {
             historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(),
             haptics: SpyHapticsGate(),
             settingsDefaults: isolatedDefaults(),
+            // A machine that's held up for half a minute mustn't end them.
+            requestTimeout: .seconds(3600),
             onBack: {}
         )
         return (vm, service)
@@ -147,6 +149,8 @@ struct SearchViewModelTests {
             toastCenter: toastCenter,
             haptics: SpyHapticsGate(),
             settingsDefaults: isolatedDefaults(),
+            // A machine that's held up for half a minute mustn't end them.
+            requestTimeout: .seconds(3600),
             onBack: {}
         )
         return (vm, service, toastCenter)

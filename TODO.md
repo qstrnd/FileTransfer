@@ -59,7 +59,7 @@ More detail on the connection, interruptions and the background is in [docs/test
 
 ## App Store release
 
-- [ ] Answer App Privacy, including what Google's ads collect ([docs/ads.md](docs/ads.md)).
+- [ ] Answer App Privacy: **Customer support** and **Photos or videos** (the feedback form and its screenshots), and **Device ID** (the random ID that limits it), for app functionality, not linked to the user and not used for tracking, and what Google's ads collect ([docs/ads.md](docs/ads.md)).
 - [ ] Set the price (Free) and the countries, check the age rating and content rights answers, and enter the contact for App Review.
 - [ ] Set the EU trader status.
 - [ ] Add Remove Ads to version 1.0's In-App Purchases section. It's ready to submit. For local testing, select `FileTransfer.storekit` under Edit Scheme → Run → Options → StoreKit Configuration.

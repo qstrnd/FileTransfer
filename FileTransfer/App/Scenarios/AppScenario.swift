@@ -22,6 +22,12 @@ nonisolated struct AppScenario: Sendable {
         case permissions
         /// "Send Feedback" in the ⋯ menu.
         case feedback
+        /// The same with a text and screenshots, after the service refused it.
+        case feedbackFull
+        /// The same less than a day after feedback was sent.
+        case feedbackWaiting
+        /// Feedback was just sent.
+        case feedbackSent
         /// First launch after the story: picking an emoji and a name.
         case onboarding
         /// No devices nearby yet.
@@ -188,7 +194,7 @@ nonisolated struct AppScenario: Sendable {
             self.me = me
             self.peers = []
             connected = []; history = []; events = []
-        case .nearby, .feedback:
+        case .nearby, .feedback, .feedbackFull, .feedbackWaiting, .feedbackSent:
             self.me = me
             self.peers = peers
             connected = []; history = shortHistory; events = []
