@@ -61,8 +61,10 @@ struct OpenScreensTests {
             let viewer = viewer()
             try await show(viewer, over: curtain)
             try await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
-            OpenScreens.closeForSharedItems()
+            let closing = OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
+            // Otherwise it closes what the next test opens.
+            await closing.value
         }
     }
 
@@ -73,8 +75,10 @@ struct OpenScreensTests {
             try await show(viewer, over: curtain)
             try await show(UIAlertController(title: "Share", message: nil, preferredStyle: .alert), over: viewer)
             viewer.dismiss(animated: true)
-            OpenScreens.closeForSharedItems()
+            let closing = OpenScreens.closeForSharedItems()
             #expect(await poll { curtain.presentedViewController == nil })
+            // Otherwise it closes what the next test opens.
+            await closing.value
         }
     }
 
