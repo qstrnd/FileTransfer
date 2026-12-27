@@ -1,0 +1,8 @@
+// The ad IDs of Release builds. Debug keeps Google's test IDs in the target's
+// build settings: tapping your own live ads can get the account closed.
+//
+// Without Ads.secret.xcconfig (a fresh clone) Release builds show test ads too.
+ADMOB_APP_ID = ca-app-pub-3940256099942544~1458002511
+ADMOB_NATIVE_UNIT_ID = ca-app-pub-3940256099942544/3986624511
+
+#include? "Ads.secret.xcconfig"

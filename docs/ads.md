@@ -10,7 +10,14 @@ Until these steps are done, every build shows Google's test ads, which earn noth
 2. **Add the app**: Apps → Add app → iOS. If it isn't in the App Store yet, say so and link the listing later. Copy the **app ID** (`ca-app-pub-…~…`).
 3. **Create the ad unit**: in the app, Ad units → Add → **Native advanced**. Copy the **ad unit ID** (`ca-app-pub-…/…`).
 4. **Create the consent message**: Privacy & messaging → European regulations → create and publish a message for the app. Without it nobody in the EEA, the UK or Switzerland can be asked, and they may get no ads. Do US state regulations too if the app is sold there. Leave the IDFA message off: the app shows Apple's tracking prompt itself, and the message would add a second screen before it.
-5. **Put the two IDs in the project**: target FileTransfer → Build Settings → `ADMOB_APP_ID` and `ADMOB_NATIVE_UNIT_ID`, **Release only**. Leave Debug on the test IDs: tapping your own live ads can get the account closed.
+5. **Put the two IDs in `Config/Ads.secret.xcconfig`**, which git ignores:
+
+   ```
+   ADMOB_APP_ID = ca-app-pub-…~…
+   ADMOB_NATIVE_UNIT_ID = ca-app-pub-…/…
+   ```
+
+   `Config/Ads.xcconfig` reads it for **Release only**. Debug stays on the test IDs, because tapping your own live ads can get the account closed. Each checkout and worktree that makes a release needs its own copy: without the file, the build works but shows test ads. To see which IDs a build has, run `plutil -extract GADApplicationIdentifier raw <app>/Info.plist`; the test ID starts with `ca-app-pub-3940256099942544`.
 6. **Publish `app-ads.txt`** at the root of the developer website linked from the App Store listing (`https://your-site/app-ads.txt`). AdMob shows the exact line under Apps → View all apps → app-ads.txt; it looks like this:
 
    ```

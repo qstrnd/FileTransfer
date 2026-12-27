@@ -54,8 +54,8 @@ More detail on the connection, interruptions and the background is in [docs/test
 
 ## Ads
 
-- [ ] Create the AdMob account, the app, the "Native advanced" ad and the European consent message ([docs/ads.md](docs/ads.md)). Until then every build shows Google's test ads, which earn nothing.
-- [ ] Put the app ID and ad unit ID into the Release build settings, and `app-ads.txt` on the website.
+- [ ] In AdMob: finish the payment profile and publish the European consent message ([docs/ads.md](docs/ads.md)). Until then few or no ads appear.
+- [ ] Put `app-ads.txt` on the website. The app ID and ad unit ID are in: release builds read them from a file git ignores.
 - [ ] After the release: link the app to its listing in AdMob.
 
 ## App Store release
