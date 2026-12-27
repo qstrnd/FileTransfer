@@ -58,7 +58,8 @@ enum DroppedItemImporter {
                 let fileName: String
                 if preserveName {
                     let base = suggestedName ?? srcURL.deletingPathExtension().lastPathComponent
-                    fileName = ext.isEmpty ? base : "\(base).\(ext)"
+                    // "v1.2" is a folder's whole name.
+                    fileName = ext.isEmpty || base.hasSuffix(".\(ext)") ? base : "\(base).\(ext)"
                 } else {
                     fileName = UUID().uuidString + (ext.isEmpty ? "" : ".\(ext)")
                 }

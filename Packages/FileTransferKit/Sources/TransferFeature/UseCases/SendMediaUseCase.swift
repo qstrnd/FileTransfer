@@ -45,9 +45,7 @@ final class SendMediaUseCase {
             }
         }
 
-        // Compute size from source URLs before they might be moved/cleaned up.
         let srcURLs = items.map(\.fileURL)
-        let totalBytes = attachmentCache.fileBytes(for: srcURLs)
         let detail = items.count == 1
             ? (items[0].fileName ?? String(localized: "\(1) photos"))
             : String(localized: "\(items.count) photos")
@@ -65,7 +63,9 @@ final class SendMediaUseCase {
             recordID: recordID,
             log: log,
             makeRecord: { [attachmentCache] in
+                async let bytes = attachmentCache.fileBytes(for: srcURLs)
                 let cachedURLs = await attachmentCache.cache(srcURLs, names: names, forRecord: recordID)
+                let totalBytes = await bytes
                 return TransferRecord(
                     id: recordID,
                     peers: peers,

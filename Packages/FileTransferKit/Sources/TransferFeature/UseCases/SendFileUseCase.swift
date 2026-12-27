@@ -1,3 +1,4 @@
+import CoreUtilities
 import Domain
 import Foundation
 import OSLog
@@ -27,12 +28,12 @@ final class SendFileUseCase {
         // so the original filename is preserved both in the wire format and in the cache.
         let cleanNames = urls.map { Self.cleanFileName($0) }
         let files = urls.enumerated().map { idx, url in
-            FileToSend(url: url, name: cleanNames[idx], index: idx, total: total)
+            FileToSend(url: url, name: cleanNames[idx], index: idx, total: total, isFolder: url.isDirectory)
         }
 
         let srcURLs = urls
-        let totalBytes = attachmentCache.fileBytes(for: srcURLs)
-        let detail = total == 1 ? cleanNames[0] : String(localized: "\(total) files")
+        let detail = total == 1 ? cleanNames[0]
+            : files.contains(where: \.isFolder) ? String(localized: "\(total) items") : String(localized: "\(total) files")
         let names: [String?] = cleanNames
         let recordID = UUID()
 
@@ -43,7 +44,9 @@ final class SendFileUseCase {
             recordID: recordID,
             log: log,
             makeRecord: { [attachmentCache] in
+                async let bytes = attachmentCache.fileBytes(for: srcURLs)
                 let cachedURLs = await attachmentCache.cache(srcURLs, names: names, forRecord: recordID)
+                let totalBytes = await bytes
                 return TransferRecord(
                     id: recordID,
                     peers: peers,

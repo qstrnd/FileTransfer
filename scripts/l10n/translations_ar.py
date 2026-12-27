@@ -215,6 +215,10 @@ AR_T = {
     "Too many wrong codes. The code has changed. Try again in {time}.": "عدد كبير من الرموز الخاطئة. تغيّر الرمز. حاول مجددًا بعد {time}.",
     "Connected": "متصل",
     "Send files": "إرسال ملفات",
+    "FOLDER": "مجلد",
+    "sent you a folder": "أرسل إليك مجلدًا",
+    "Empty Folder": "مجلد فارغ",
+    "Not enough space on this device to pack the folder": "لا توجد مساحة كافية على هذا الجهاز لتجهيز المجلد",
     "It’s on the screen of the device you want to connect to, next to the address.": "ستجده على شاشة الجهاز الذي تريد الاتصال به، بجانب العنوان.",
     "That code isn’t right. Check the screen of the other device.": "الرمز غير صحيح. تحقق من شاشة الجهاز الآخر.",
     "The other device is away": "الجهاز الآخر غير متاح",
@@ -303,6 +307,7 @@ AR_P = {
     "Show all, %lld more": _forms("عرض الكل", "عرض الكل، عنصر آخر", "عرض الكل، عنصران آخران", "عرض الكل، %lld عناصر أخرى", "عرض الكل، %lld عنصرًا آخر", "عرض الكل، %lld عنصر آخر"),
     "sent you %lld contacts": _forms("أرسل إليك 0 جهة اتصال", "أرسل إليك جهة اتصال", "أرسل إليك جهتي اتصال", "أرسل إليك %lld جهات اتصال", "أرسل إليك %lld جهة اتصال", "أرسل إليك %lld جهة اتصال"),
     "sent you %lld files": _forms("أرسل إليك 0 ملف", "أرسل إليك ملفًا", "أرسل إليك ملفين", "أرسل إليك %lld ملفات", "أرسل إليك %lld ملفًا", "أرسل إليك %lld ملف"),
+    "sent you %lld items": _forms("أرسل إليك 0 عنصر", "أرسل إليك عنصرًا واحدًا", "أرسل إليك عنصرين", "أرسل إليك %lld عناصر", "أرسل إليك %lld عنصرًا", "أرسل إليك %lld عنصر"),
     "to %lld devices": _forms("إلى 0 جهاز", "إلى جهاز واحد", "إلى جهازين", "إلى %lld أجهزة", "إلى %lld جهازًا", "إلى %lld جهاز"),
 }
 

@@ -15,27 +15,42 @@ public nonisolated struct StoredZip: Sendable {
 
     private static let limit32 = UInt64(UInt32.max)
 
+    /// A folder comes with everything in it, under its name.
+    ///
     /// Reads every file once for its checksum, so not for the main actor.
+    /// Stops when the task is cancelled.
     public init(files: [(name: String, url: URL)]) throws {
-        var directory = Data()
+        var entries: [Entry] = []
         var usedNames: Set<String> = []
         for file in files {
-            let name = Data(Self.unique(file.name, in: &usedNames).utf8)
-            let (crc, length) = try Self.checksum(of: file.url)
+            try Self.add(file.url, named: Self.unique(file.name, in: &usedNames), to: &entries)
+        }
+
+        var directory = Data()
+        for entry in entries {
+            let name = Data(entry.name.utf8)
+            // The format has two bytes for it.
+            guard name.count <= Int(UInt16.max) else { throw CocoaError(.fileWriteInvalidFileName) }
+            let (crc, length) = try entry.isFolder ? (0, 0) : Self.checksum(of: entry.url)
             let offset = UInt64(size)
             let isLarge = length >= Self.limit32
+            var dateField = Data()
+            if let date = entry.modified, let seconds = Int32(exactly: date.timeIntervalSince1970.rounded(.down)) {
+                dateField.append16(0x5455); dateField.append16(5); dateField.append(1); dateField.append32(UInt32(bitPattern: seconds))
+            }
 
             // Sizes past 4 GB go in a ZIP64 extra field.
             var localExtra = Data()
             if isLarge { localExtra.append16(1); localExtra.append16(16); localExtra.append64(length); localExtra.append64(length) }
+            localExtra.append(dateField)
             var header = Data()
-            header.append32(0x0403_4b50)
+            header.append32(ZipFormat.entry)
             header.append16(isLarge ? 45 : 20)
             header.appendCommon(crc: crc, length: length, isLarge: isLarge, nameLength: name.count, extraLength: localExtra.count)
             header.append(name)
             header.append(localExtra)
             append(.data(header), Int64(header.count))
-            append(.file(file.url, size: Int64(length)), Int64(length))
+            if !entry.isFolder { append(.file(entry.url, size: Int64(length)), Int64(length)) }
 
             let isFar = offset >= Self.limit32
             var fields = Data()
@@ -43,37 +58,94 @@ public nonisolated struct StoredZip: Sendable {
             if isFar { fields.append64(offset) }
             var extra = Data()
             if !fields.isEmpty { extra.append16(1); extra.append16(UInt16(fields.count)); extra.append(fields) }
-            directory.append32(0x0201_4b50)
+            extra.append(dateField)
+            directory.append32(ZipFormat.directoryEntry)
             directory.append16(45)
             directory.append16(isLarge || isFar ? 45 : 20)
             directory.appendCommon(crc: crc, length: length, isLarge: isLarge, nameLength: name.count, extraLength: extra.count)
             directory.append16(0) // comment
             directory.append16(0) // disk
             directory.append16(0) // internal attributes
-            directory.append32(0) // external attributes
+            directory.append32(entry.isFolder ? 0x10 : 0) // external attributes
             directory.append32(isFar ? .max : UInt32(offset))
             directory.append(name)
             directory.append(extra)
         }
 
-        let start = UInt64(size), length = UInt64(directory.count), count = files.count
+        let start = UInt64(size), length = UInt64(directory.count), count = entries.count
         var end = directory
         if start >= Self.limit32 || length >= Self.limit32 || count >= 0xFFFF {
-            end.append32(0x0606_4b50)
+            end.append32(ZipFormat.end64)
             end.append64(44)
             end.append16(45); end.append16(45)
             end.append32(0); end.append32(0)
             end.append64(UInt64(count)); end.append64(UInt64(count))
             end.append64(length); end.append64(start)
-            end.append32(0x0706_4b50)
+            end.append32(ZipFormat.end64Locator)
             end.append32(0); end.append64(start + length); end.append32(1)
         }
-        end.append32(0x0605_4b50)
+        end.append32(ZipFormat.end)
         end.append16(0); end.append16(0)
         end.append16(UInt16(min(count, 0xFFFF))); end.append16(UInt16(min(count, 0xFFFF)))
         end.append32(UInt32(min(length, Self.limit32))); end.append32(UInt32(min(start, Self.limit32)))
         end.append16(0)
         append(.data(end), Int64(end.count))
+    }
+
+    private struct Entry {
+        /// Ends with a slash for a folder.
+        let name: String
+        let url: URL
+        let isFolder: Bool
+        let modified: Date?
+    }
+
+    /// Links are left out: what they point to may be outside the folder. So is
+    /// the Finder's note of how a folder looks.
+    private static func add(_ url: URL, named name: String, to entries: inout [Entry]) throws {
+        try Task.checkCancellation()
+        let path = url.path(percentEncoded: false)
+        let attributes = try FileManager.default.attributesOfItem(atPath: path)
+        let modified = attributes[.modificationDate] as? Date
+        switch attributes[.type] as? FileAttributeType {
+        case .typeDirectory:
+            entries.append(Entry(name: name + "/", url: url, isFolder: true, modified: modified))
+            for child in try FileManager.default.contentsOfDirectory(atPath: path).sorted() where child != ".DS_Store" {
+                try add(url.appending(path: child), named: "\(name)/\(child)", to: &entries)
+            }
+        case .typeRegular:
+            entries.append(Entry(name: name, url: url, isFolder: false, modified: modified))
+        default:
+            break
+        }
+    }
+
+    /// Writes the archive to a new file. Stops when the task is cancelled, and
+    /// fails when a file changed its size in the meantime.
+    public func write(to url: URL) throws {
+        try Data().write(to: url, options: .withoutOverwriting)
+        let output = try FileHandle(forWritingTo: url)
+        defer { try? output.close() }
+        for part in parts {
+            switch part {
+            case .data(let data):
+                try output.write(contentsOf: data)
+            case .file(let source, let size):
+                let input = try FileHandle(forReadingFrom: source)
+                defer { try? input.close() }
+                var left = size
+                while left > 0 {
+                    try autoreleasepool {
+                        try Task.checkCancellation()
+                        guard let chunk = try input.read(upToCount: Int(min(left, 1 << 20))), !chunk.isEmpty else {
+                            throw CocoaError(.fileReadCorruptFile)
+                        }
+                        try output.write(contentsOf: chunk)
+                        left -= Int64(chunk.count)
+                    }
+                }
+            }
+        }
     }
 
     private mutating func append(_ part: Part, _ length: Int64) {
@@ -87,6 +159,7 @@ public nonisolated struct StoredZip: Sendable {
         var crc = crc32(0, nil, 0)
         var length: UInt64 = 0
         while try autoreleasepool(invoking: {
+            try Task.checkCancellation()
             guard let chunk = try handle.read(upToCount: 1 << 20), !chunk.isEmpty else { return false }
             chunk.withUnsafeBytes { crc = crc32(crc, $0.bindMemory(to: Bytef.self).baseAddress, uInt(chunk.count)) }
             length += UInt64(chunk.count)
@@ -105,6 +178,14 @@ public nonisolated struct StoredZip: Sendable {
         }
         return candidate
     }
+}
+
+nonisolated enum ZipFormat {
+    static let entry: UInt32 = 0x0403_4b50
+    static let directoryEntry: UInt32 = 0x0201_4b50
+    static let end: UInt32 = 0x0605_4b50
+    static let end64: UInt32 = 0x0606_4b50
+    static let end64Locator: UInt32 = 0x0706_4b50
 }
 
 private nonisolated extension Data {

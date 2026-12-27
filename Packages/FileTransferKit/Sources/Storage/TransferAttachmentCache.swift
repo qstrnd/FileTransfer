@@ -67,11 +67,9 @@ public final class TransferAttachmentCache: AttachmentCacheGate, @unchecked Send
         }.value
     }
 
-    public func fileBytes(for urls: [URL]) -> Int64 {
-        urls.reduce(into: 0 as Int64) { acc, url in
-            let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
-            acc += Int64(size)
-        }
+    @concurrent
+    public func fileBytes(for urls: [URL]) async -> Int64 {
+        urls.reduce(0) { $0 + ($1.sizeOnDisk ?? 0) }
     }
 
     public func delete(recordID id: UUID) {

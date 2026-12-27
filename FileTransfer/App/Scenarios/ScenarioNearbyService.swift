@@ -112,6 +112,12 @@ final class ScenarioNearbyService: NearbySessionService {
         }
     }
 
+    func deliverFolder(_ url: URL, from peer: Peer) {
+        let transferID = "scenario-\(UUID().uuidString)"
+        delegate?.didStartReceivingFile(transferID: transferID, totalCount: 1, from: peer)
+        delegate?.didReceiveFile(transferID: transferID, index: 0, totalCount: 1, at: url, name: url.lastPathComponent, from: peer)
+    }
+
     func deliverInvitation(from peer: Peer) {
         delegate?.didReceiveInvitation(from: peer)
     }

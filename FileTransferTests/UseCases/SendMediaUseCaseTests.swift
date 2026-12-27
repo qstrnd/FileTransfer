@@ -82,12 +82,17 @@ struct SendMediaUseCaseTests {
         return (useCase, service, history, cache)
     }
 
+    /// Until the history has the send. Counts polls, see AGENTS.md.
+    private func recorded(_ history: SpyHistoryGate) async {
+        for _ in 0..<500 where history.addedRecords.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
     @Test func send_multiplePeers_createsSingleRecordWithAllPeers() async throws {
         let (useCase, service, history, cache) = makeUseCase()
         let peers = [peer("🐟 Fish"), peer("🦊 Fox")]
 
         useCase.send([mediaItem("photo.jpg")], to: peers)
-        try await Task.sleep(for: .milliseconds(50))
+        await recorded(history)
 
         #expect(history.addedRecords.count == 1, "one send to multiple peers must produce a single history entry")
         #expect(history.addedRecords.first?.peers.count == 2)
@@ -100,7 +105,7 @@ struct SendMediaUseCaseTests {
         let p = peer("🐟 Fish")
 
         useCase.send([mediaItem("photo.jpg")], to: [p])
-        try await Task.sleep(for: .milliseconds(50))
+        await recorded(history)
 
         #expect(history.addedRecords.count == 1)
         #expect(history.addedRecords.first?.peers == [p])

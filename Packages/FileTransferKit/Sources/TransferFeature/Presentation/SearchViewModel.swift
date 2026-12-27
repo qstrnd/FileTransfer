@@ -2,6 +2,7 @@ import Contacts
 import CoreRating
 import CoreSystemInterfaces
 import CoreUI
+import CoreUtilities
 import Domain
 import Foundation
 import Observation
@@ -1613,16 +1614,17 @@ extension SearchViewModel: PeerSessionEvents {
             : String(localized: "\(items.count) photos")
         let recordID = UUID()
         let srcURLs = items.map(\.fileURL)
-        let totalBytes = attachmentCache.fileBytes(for: srcURLs)
 
         Task { @MainActor [weak self] in
             guard let self else { return }
             // Cache runs concurrently with the toast delay.
             // fileName already includes the extension (e.g. "IMG_1234.heic").
             let mediaNames: [String?] = items.map(\.fileName)
+            async let bytes = attachmentCache.fileBytes(for: srcURLs)
             async let cachedURLs = attachmentCache.cache(srcURLs, names: mediaNames, forRecord: recordID)
             if delay > .zero { try? await Task.sleep(for: delay) }
             let urls = await cachedURLs
+            let totalBytes = await bytes
             onShown()
             flushPendingDisconnects()
             haptics.success()
@@ -1679,18 +1681,20 @@ extension SearchViewModel: PeerSessionEvents {
         _ files: [ReceivedFile], from senderName: String, after delay: Duration = .zero, onShown: @escaping () -> Void = {}
     ) {
         let (emoji, peerName) = Peer.parseDisplayName(senderName)
-        let detail = files.count == 1 ? files[0].name : String(localized: "\(files.count) files")
+        let detail = files.count == 1 ? files[0].name
+            : files.contains(where: \.url.isDirectory) ? String(localized: "\(files.count) items") : String(localized: "\(files.count) files")
         let recordID = UUID()
         let srcURLs = files.map(\.url)
-        let totalBytes = attachmentCache.fileBytes(for: srcURLs)
 
         Task { @MainActor [weak self] in
             guard let self else { return }
             // files[i].name is the original filename sent by the peer.
             let fileNames: [String?] = files.map { $0.name }
+            async let bytes = attachmentCache.fileBytes(for: srcURLs)
             async let cachedURLs = attachmentCache.cache(srcURLs, names: fileNames, forRecord: recordID)
             if delay > .zero { try? await Task.sleep(for: delay) }
             let urls = await cachedURLs
+            let totalBytes = await bytes
             onShown()
             flushPendingDisconnects()
             haptics.success()

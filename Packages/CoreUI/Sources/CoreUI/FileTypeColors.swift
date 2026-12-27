@@ -1,8 +1,14 @@
 import UIKit
 import UniformTypeIdentifiers
 
+extension String {
+    /// Stands for a folder where a file has its uppercased extension.
+    nonisolated public static let folderFileType = "folder"
+}
+
 /// Colours of a file type, used by `DocumentCardView` (placeholder glyph and
-/// wash) and `FileTypeLabel`. Takes an uppercased extension.
+/// wash) and `FileTypeLabel`. Takes an uppercased extension, or
+/// `folderFileType`.
 extension UIColor {
     /// The type's own colour, lighter in dark mode so it stays readable on a
     /// dark card.
@@ -45,6 +51,7 @@ extension UIColor {
         case "DOC", "DOCX":  return UIColor(red: 0.17, green: 0.45, blue: 0.90, alpha: 1)
         case "XLS", "XLSX":  return UIColor(red: 0.13, green: 0.60, blue: 0.35, alpha: 1)
         case "PPT", "PPTX":  return UIColor(red: 0.91, green: 0.38, blue: 0.17, alpha: 1)
+        case .folderFileType: return UIColor(red: 0.13, green: 0.55, blue: 0.92, alpha: 1)
         case "ZIP", "RAR":   return fileTypeArchive
         default:             return fileKindBase(for: ext)
         }

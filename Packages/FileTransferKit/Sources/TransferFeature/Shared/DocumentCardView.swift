@@ -165,7 +165,7 @@ final class DocumentCardView: UIView {
     }
 
     private func applyBadge() {
-        let ext = url.pathExtension.uppercased()
+        let ext = url.fileType
         badge.configure(extension: ext)
         placeholderIcon.image = UIImage(systemName: Self.symbolName(forExtension: ext))
         placeholderIcon.tintColor = .fileTypeTint(for: ext)
@@ -177,6 +177,7 @@ final class DocumentCardView: UIView {
     /// known kind still get a fitting icon. Unknown data falls back to a
     /// generic document.
     nonisolated static func symbolName(forExtension ext: String) -> String {
+        if ext == .folderFileType { return "folder.fill" }
         let lower = ext.lowercased()
         guard !lower.isEmpty, let type = UTType(filenameExtension: lower) else { return "doc" }
         let rules: [(UTType, String)] = [

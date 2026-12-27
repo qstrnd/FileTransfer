@@ -16,6 +16,9 @@ public nonisolated struct IncomingTransferItemInfo: Codable, Sendable, Equatable
     public let fileName: String?
     /// Lowercase extension without dot; used to name the received temp file.
     public let fileExtension: String
+    /// The file is an archive of a folder, to be unpacked on arrival. Nil for
+    /// anything else, also in what earlier versions kept.
+    public let isFolder: Bool?
 
     public init(
         transferID: String,
@@ -24,7 +27,8 @@ public nonisolated struct IncomingTransferItemInfo: Codable, Sendable, Equatable
         payload: Payload,
         kind: MediaFileKind,
         fileName: String?,
-        fileExtension: String
+        fileExtension: String,
+        isFolder: Bool = false
     ) {
         self.transferID = transferID
         self.index = index
@@ -33,6 +37,7 @@ public nonisolated struct IncomingTransferItemInfo: Codable, Sendable, Equatable
         self.kind = kind
         self.fileName = fileName
         self.fileExtension = fileExtension
+        self.isFolder = isFolder ? true : nil
     }
 
     /// Names the item on both devices.

@@ -74,12 +74,17 @@ struct SendFileUseCaseTests {
         return (useCase, service, history, cache)
     }
 
+    /// Until the history has the send. Counts polls, see AGENTS.md.
+    private func recorded(_ history: SpyHistoryGate) async {
+        for _ in 0..<500 where history.addedRecords.isEmpty { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
     @Test func send_multiplePeers_createsSingleRecordWithAllPeers() async throws {
         let (useCase, service, history, cache) = makeUseCase()
         let peers = [peer("🐟 Fish"), peer("🦊 Fox")]
 
         useCase.send([URL(fileURLWithPath: "/tmp/report.pdf")], to: peers)
-        try await Task.sleep(for: .milliseconds(50))
+        await recorded(history)
 
         #expect(history.addedRecords.count == 1, "one send to multiple peers must produce a single history entry")
         #expect(history.addedRecords.first?.peers.count == 2)
@@ -92,10 +97,23 @@ struct SendFileUseCaseTests {
         let p = peer("🐟 Fish")
 
         useCase.send([URL(fileURLWithPath: "/tmp/report.pdf")], to: [p])
-        try await Task.sleep(for: .milliseconds(50))
+        await recorded(history)
 
         #expect(history.addedRecords.count == 1)
         #expect(history.addedRecords.first?.peers == [p])
+    }
+
+    @Test func send_aFolder_isMarkedAsOne() async throws {
+        let (useCase, service, history, _) = makeUseCase()
+        let folder = URL.temporaryDirectory.appending(path: "fp_\(UUID().uuidString)_Trip")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        useCase.send([folder, URL(fileURLWithPath: "/tmp/report.pdf")], to: [peer("🐟 Fish")])
+        await recorded(history)
+
+        let files = try #require(service.sendFilesCalls.first?.files)
+        #expect(files.map(\.name) == ["Trip", "report.pdf"] && files.map(\.isFolder) == [true, false])
+        #expect(history.addedRecords.first?.detail == "2 items")
     }
 
     @Test func send_noPeers_addsNoRecord() async throws {

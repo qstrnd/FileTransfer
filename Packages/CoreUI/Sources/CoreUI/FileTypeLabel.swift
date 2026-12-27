@@ -36,11 +36,13 @@ public final class FileTypeLabel: UIView {
 
     public required init?(coder: NSCoder) { fatalError() }
 
-    /// - Parameter ext: Uppercased file extension; empty shows "FILE".
+    /// - Parameter ext: Uppercased file extension, or `folderFileType`; empty shows "FILE".
     public func configure(extension ext: String) {
-        textLabel.text = ext.isEmpty
-            ? String(localized: "FILE", comment: "Badge on a file without an extension")
-            : ext
+        textLabel.text = switch ext {
+        case "": String(localized: "FILE", comment: "Badge on a file without an extension")
+        case .folderFileType: String(localized: "FOLDER", comment: "Badge on a folder")
+        default: ext
+        }
         textLabel.textColor = .fileTypeTint(for: ext)
         let glass = UIGlassEffect(style: .regular)
         glass.tintColor = .fileTypeGlass(for: ext)

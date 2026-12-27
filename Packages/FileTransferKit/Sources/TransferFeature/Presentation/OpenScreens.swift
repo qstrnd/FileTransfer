@@ -50,7 +50,7 @@ public enum OpenScreens {
     }
 
     private static func closes(_ screen: UIViewController) -> Bool {
-        if screen is QLPreviewController || screen is UIActivityViewController || screen is UIAlertController
+        if screen is QLPreviewController || screen is FolderBrowserScreen || screen is UIActivityViewController || screen is UIAlertController
             || screen is UIDocumentPickerViewController { return true }
         #if targetEnvironment(macCatalyst)
         return false

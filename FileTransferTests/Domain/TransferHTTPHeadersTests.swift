@@ -41,6 +41,20 @@ struct TransferHTTPHeadersTests {
         #expect(roundTrip(item)?.item == item)
     }
 
+    @Test func roundTrip_folder() {
+        let item = IncomingTransferItemInfo(
+            transferID: "ffeeddcc00112233ffeeddcc00112233", index: 0, total: 1,
+            payload: .file, kind: .regular, fileName: "Trip.zip", fileExtension: "zip", isFolder: true
+        )
+        #expect(roundTrip(item)?.item == item)
+    }
+
+    /// Batches an earlier version left unfinished.
+    @Test func itemWithoutAFolderNoteStillReads() throws {
+        let json = #"{"transferID":"a","index":0,"total":1,"payload":"file","kind":"regular","fileName":"a.zip","fileExtension":"zip"}"#
+        #expect(try JSONDecoder().decode(IncomingTransferItemInfo.self, from: Data(json.utf8)).isFolder != true)
+    }
+
     @Test func decode_isCaseInsensitiveOnHeaderNames() {
         let item = IncomingTransferItemInfo(
             transferID: "aabbccdd00112233aabbccdd00112233", index: 0, total: 1,

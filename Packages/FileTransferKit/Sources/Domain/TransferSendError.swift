@@ -19,6 +19,8 @@ public nonisolated enum TransferSendError: Error, Sendable, Equatable {
     case directFailed(String)
     /// The source file disappeared before it could be read/uploaded.
     case sourceFileMissing
+    /// Not enough room on this device to pack a folder.
+    case noRoomToPack
 }
 
 nonisolated extension TransferSendError: LocalizedError {
@@ -32,6 +34,7 @@ nonisolated extension TransferSendError: LocalizedError {
         case .cancelled:                  String(localized: "Transfer cancelled")
         case .directFailed:            String(localized: "Nearby connection failed")
         case .sourceFileMissing:          String(localized: "File is no longer available")
+        case .noRoomToPack:               String(localized: "Not enough space on this device to pack the folder")
         }
     }
 }

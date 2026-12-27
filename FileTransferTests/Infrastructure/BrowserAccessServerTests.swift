@@ -238,6 +238,28 @@ final class BrowserAccessServerTests {
         #expect(try await visitor.send("GET", "/api/file/\(entry.id)/2").status == 404)
     }
 
+    /// A browser can't save a folder, so it gets an archive of it.
+    @Test func aFolderDownloadsAsAnArchive() async throws {
+        let address = try await start()
+        defer { server.turnOff() }
+        let visitor = try await joinedBrowser(address)
+        let folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data("hello".utf8).write(to: folder.appending(path: "a.txt"))
+        var isDone = false
+        _ = server.share([BrowserUploadedFile(url: folder, name: "Trip")], asPhotos: false, with: events.joined[0].0) { _ in isDone = true }
+        try await waitUntil { isDone }
+
+        let entry = try #require(try await visitor.state().entries.first)
+        #expect(entry.files.map(\.name) == ["Trip.zip"] && entry.files.map(\.size) == [5])
+        for path in ["file/\(entry.id)/0", "zip/\(entry.id)"] {
+            let archive = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).zip")
+            try await visitor.send("GET", "/api/\(path)").data.write(to: archive)
+            let unpacked = try #require(await FolderUnpacker.unpack(archive, named: "Trip"))
+            #expect(try String(contentsOf: unpacked.appending(path: "a.txt"), encoding: .utf8) == "hello")
+        }
+    }
+
     @Test func newsArrivesWithoutAskingAgain() async throws {
         let address = try await start()
         defer { server.turnOff() }

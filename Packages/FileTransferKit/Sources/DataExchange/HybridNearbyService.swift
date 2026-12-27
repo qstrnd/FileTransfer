@@ -1,6 +1,7 @@
 import CoreNetworking
 import CoreSystem
 import CoreSystemInterfaces
+import CoreUtilities
 import Domain
 import Foundation
 import OSLog
@@ -186,13 +187,15 @@ public final class HybridNearbyService: NearbySessionService {
     /// even after the process suspends.
     public func refreshDiscovery() { direct.refreshDiscovery() }
 
-    public var isReceiving: Bool { server.activeReceptionCount > 0 }
+    public var isReceiving: Bool { server.activeReceptionCount > 0 || unpacking > 0 }
+    /// Folders that arrived and are being unpacked.
+    private var unpacking = 0 { didSet { transferStackActivityChanged() } }
 
     public func stop() {
         waitForKey?.cancel()
         isStarted = false
         let transfersActive = TransferFeatureFlags.backgroundTransferAndLiveActivity
-            && (!httpSender.isIdle || server.isBusy)
+            && (!httpSender.isIdle || server.isBusy || unpacking > 0)
         guard transfersActive else {
             stopDeferred = false
             direct.stop()
@@ -219,7 +222,7 @@ public final class HybridNearbyService: NearbySessionService {
     /// and finishes a deferred stop once nothing is in flight.
     private func transferStackActivityChanged() {
         guard TransferFeatureFlags.backgroundTransferAndLiveActivity else { return }
-        let busy = !httpSender.isIdle || server.isBusy
+        let busy = !httpSender.isIdle || server.isBusy || unpacking > 0
         ScreenAwakeKeeper.shared.keepAwake(busy, for: .transfer)
         backgroundKeeper.hasActiveWork = busy
         if stopDeferred && !busy {
@@ -414,11 +417,30 @@ extension HybridNearbyService: FileTransferServerDelegate {
                 at: url, kind: item.kind, fileName: item.fileName, from: peer
             )
         case .file:
-            didReceiveFile(
-                transferID: item.transferID, index: item.index, totalCount: item.total,
-                at: url, name: item.fileName ?? "file", from: peer
-            )
+            guard item.isFolder == true else { return handOver(item, at: url, named: item.fileName ?? "file", from: peer) }
+            unpacking += 1
+            Task {
+                // Once it's handed over, since the wait for it goes on until then.
+                defer { unpacking -= 1 }
+                let name = Self.folderName(of: item)
+                if let folder = await FolderUnpacker.unpack(url, named: name) {
+                    handOver(item, at: folder, named: name, from: peer)
+                } else {
+                    handOver(item, at: url, named: item.fileName ?? "file", from: peer)
+                }
+            }
         }
+    }
+
+    private func handOver(_ item: IncomingTransferItemInfo, at url: URL, named name: String, from peer: Peer) {
+        didReceiveFile(transferID: item.transferID, index: item.index, totalCount: item.total, at: url, name: name, from: peer)
+    }
+
+    /// Without the ending it has as an archive.
+    private static func folderName(of item: IncomingTransferItemInfo) -> String {
+        let name = item.fileName ?? ""
+        let own = name.lowercased().hasSuffix(".zip") ? String(name.dropLast(4)) : name
+        return SafeFileName.sanitize(own) ?? "Folder"
     }
 
     public func serverIsReceiving(item: IncomingTransferItemInfo, bytes: Int64, of size: Int64, from peer: Peer) {
