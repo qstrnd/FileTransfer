@@ -62,6 +62,7 @@ More detail on the connection, interruptions and the background is in [docs/test
 
 - [ ] Enter the name, subtitle, keywords, description and promotional text, in every language of the app.
 - [ ] Take and upload the screenshots (`scripts/appstore-screenshots.sh`).
+- [ ] Usage statistics: answer App Privacy ([docs/usage-statistics.md](docs/usage-statistics.md)): **Product Interaction**, for analytics, not linked to the user
 - [ ] Answer App Privacy: **Customer support** and **Photos or videos** (the feedback form and its screenshots), and **Device ID** (the random ID that limits it), for app functionality, not linked to the user and not used for tracking, and what Google's ads collect ([docs/ads.md](docs/ads.md)), and set the privacy policy, support and marketing URLs.
 - [ ] Set the EU trader status.
 - [ ] Add Remove Ads to version 1.0's In-App Purchases section. It's ready to submit. For local testing, select `FileTransfer.storekit` under Edit Scheme → Run → Options → StoreKit Configuration.

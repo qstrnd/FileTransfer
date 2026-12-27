@@ -129,24 +129,24 @@ struct OutgoingBatchSenderTests {
 
     @Test func onEnd_tellsSuccessFailureAndCancelApart() async {
         let h = makeHarness()
-        var ends: [Bool] = []
-        h.sender.onEnd = { ends.append($0) }
+        var ends: [SendOutcome] = []
+        h.sender.onEnd = { outcome, _ in ends.append(outcome) }
 
         await start(h, to: [fox, fish])
         h.transport.finish(fox, [true, true])
         #expect(ends.isEmpty, "the other device is still receiving")
         h.transport.finish(fish, [true, true])
-        #expect(ends == [true])
+        #expect(ends == [.sent])
 
         await start(h, to: [fox])
         h.transport.finish(fox, [true, false])
-        #expect(ends == [true, false])
+        #expect(ends == [.sent, .failed])
         h.sender.cancel()
-        #expect(ends == [true, false], "it had ended already")
+        #expect(ends == [.sent, .failed], "it had ended already")
 
         await start(h, to: [fox])
         h.sender.cancel()
-        #expect(ends == [true, false, false])
+        #expect(ends == [.sent, .failed, .cancelled])
     }
 
     // MARK: Interrupted sends

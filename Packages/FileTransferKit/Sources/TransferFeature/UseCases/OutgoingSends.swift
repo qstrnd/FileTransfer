@@ -12,7 +12,7 @@ import OSLog
 final class OutgoingSends {
     private(set) var all: [OutgoingBatchSender] = []
     /// See `OutgoingBatchSender.onEnd`.
-    @ObservationIgnored var onEnd: (Bool) -> Void = { _ in }
+    @ObservationIgnored var onEnd: (SendOutcome, _ bytes: Double) -> Void = { _, _ in }
 
     private let history: any TransferHistoryGate
     private let attachmentCache: any AttachmentCacheGate
@@ -62,7 +62,7 @@ final class OutgoingSends {
     private func add(title: String?, log: Logger) -> OutgoingBatchSender {
         let sender = OutgoingBatchSender(
             title: title, history: history, attachmentCache: attachmentCache, haptics: haptics, log: log)
-        sender.onEnd = { [weak self] in self?.onEnd($0) }
+        sender.onEnd = { [weak self] in self?.onEnd($0, $1) }
         sender.onClose = { [weak self, weak sender] in
             if let sender { self?.remove(sender) }
         }

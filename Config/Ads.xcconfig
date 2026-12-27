@@ -1,3 +1,5 @@
+#include "Usage.xcconfig"
+
 // The ad IDs of Release builds. Debug keeps Google's test IDs in the target's
 // build settings: tapping your own live ads can get the account closed.
 //

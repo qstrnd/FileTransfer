@@ -26,7 +26,7 @@ struct RootView: View {
             return AppCoordinator(scenario: scenario)
         }
         #endif
-        return AppCoordinator()
+        return AppCoordinator(usage: TelemetryDeckUsageService())
     }
 
     /// An invisible element UI tests wait for: the scenario has played out

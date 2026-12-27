@@ -128,12 +128,15 @@ public final class SearchViewModel {
     private let isScreenClear: () -> Bool
     /// Nil never asks for a rating (scenarios, tests).
     private let rating: AskForRatingUseCase?
+    private let usage: (any UsageGate)?
     /// Items shared in from another app's share sheet, waiting for devices.
     public var pendingSharedItems: ShareSendPlan? { shareHandoffUseCase.pending }
 
     /// The only device the pending pasteboard share goes to, when it was
     /// started from "Send to <last device>"; nil sends to every connected one.
     private var pendingPasteboardTarget: Peer?
+    /// Who left the shared items.
+    @ObservationIgnored private var sharedItemsOrigin = SendOrigin.shareSheet
 
     // MARK: - Quick resend
 
@@ -269,6 +272,7 @@ public final class SearchViewModel {
         closeScreens: @escaping () -> Void = { OpenScreens.closeForSharedItems() },
         isScreenClear: @escaping () -> Bool = { OpenScreens.areNone },
         rating: AskForRatingUseCase? = nil,
+        usage: (any UsageGate)? = nil,
         requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout),
         onBack: @escaping () -> Void
     ) {
@@ -277,6 +281,7 @@ public final class SearchViewModel {
         self.closeScreens = closeScreens
         self.isScreenClear = isScreenClear
         self.rating = rating
+        self.usage = usage
         self.quickResendUseCase = QuickResendUseCase(history: connectionHistory)
         self.emoji = emoji
         self.name = name
@@ -300,17 +305,17 @@ public final class SearchViewModel {
         self.shareHandoffUseCase = ShareHandoffUseCase(inbox: shareInbox)
         // Owns the retention setting and the launch-time / on-change history clean.
         self.settings = SettingsMenuViewModel(
-            historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults
+            historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults, usage: usage
         )
         self.receivedHistory = ReceivedHistoryViewModel(
             settings: settings, historyStore: historyStore, attachmentCache: attachmentCache
         )
         self.browserAccess = browserAccessGate.map {
-            BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults)
+            BrowserAccessViewModel(gate: $0, hostName: "\(emoji) \(name)", haptics: haptics, defaults: settingsDefaults, usage: usage)
         }
         sessionAdapter.events = self
         devices.trust.onEnd = { [weak self] in self?.trustEnded(with: $0, $1) }
-        sends.onEnd = { [weak self] in self?.sendEnded(successfully: $0) }
+        sends.onEnd = { [weak self] in self?.sendEnded($0, bytes: $1) }
         // A path change (e.g. Airplane Mode toggled from Control Center, which
         // never backgrounds the app) is a hint to recheck — not a verdict by
         // itself, so this just re-runs the same probe `checkLocalNetworkAccess` does.
@@ -600,7 +605,7 @@ public final class SearchViewModel {
     /// Sends text to every connected device, or only to `target` (a quick
     /// resend). A message that is a single web URL arrives as a link; it
     /// still travels as text, so older app versions show it as text.
-    func sendText(_ text: String, to target: Peer? = nil) {
+    func sendText(_ text: String, to target: Peer? = nil, from origin: SendOrigin = .app) {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         guard let peers = recipients(for: target), !peers.isEmpty else { return }
@@ -608,6 +613,7 @@ public final class SearchViewModel {
             service.send(text: trimmed, to: peer)
         }
         rememberRecipients(peers)
+        countSend(SharedLink.url(in: trimmed) == nil ? .text : .link, items: 1, to: peers, from: origin)
         addRecord(TransferRecord(
             peers: peers,
             direction: .sent,
@@ -616,9 +622,10 @@ public final class SearchViewModel {
         ))
     }
 
-    public func sendMedia(_ items: [MediaItem], to target: Peer? = nil) {
+    public func sendMedia(_ items: [MediaItem], to target: Peer? = nil, from origin: SendOrigin = .app) {
         guard let peers = recipients(for: target), !peers.isEmpty else { return }
         rememberRecipients(peers)
+        countSend(.media, items: items.count, to: peers, from: origin)
         sendMediaUseCase.send(items, to: peers)
     }
 
@@ -647,8 +654,9 @@ public final class SearchViewModel {
         if sends.all.isEmpty { showsSends = false }
     }
 
-    private func sendEnded(successfully: Bool) {
-        transferEnded(successfully: successfully)
+    private func sendEnded(_ outcome: SendOutcome, bytes: Double) {
+        usage?.count(.sendEnded(outcome, bytes: bytes))
+        transferEnded(successfully: outcome == .sent)
         // Not for one the user cancelled.
         if sends.all.contains(where: { $0.transfer?.isComplete == true && $0.transfer?.hasFailed == true }) { showsSends = true }
     }
@@ -661,10 +669,18 @@ public final class SearchViewModel {
         sendContactUseCase.abort()
     }
 
-    public func sendFiles(_ urls: [URL], to target: Peer? = nil) {
+    public func sendFiles(_ urls: [URL], to target: Peer? = nil, from origin: SendOrigin = .app) {
         guard let peers = recipients(for: target), !peers.isEmpty else { return }
         rememberRecipients(peers)
+        countSend(urls.contains(where: \.hasDirectoryPath) ? .folder : .files, items: urls.count, to: peers, from: origin)
         sendFileUseCase.send(urls, to: peers)
+    }
+
+    private func countSend(_ kind: UsageEvent.SendKind, items: Int, to peers: [Peer], from origin: SendOrigin) {
+        guard items > 0 else { return }
+        let visitors = peers.count(where: isBrowserVisitor)
+        let destination: UsageEvent.SendDestination = visitors == 0 ? .app : visitors == peers.count ? .browser : .both
+        usage?.count(.sendStarted(kind, items: items, to: destination, from: origin))
     }
 
     /// Who a send goes to: every connected device, or just `target` when it
@@ -750,7 +766,7 @@ public final class SearchViewModel {
             return
         }
         if record.type == .text {
-            sendText(record.detail ?? "")
+            sendText(record.detail ?? "", from: .history)
             return
         }
         let urls = record.attachmentURLs
@@ -759,9 +775,9 @@ public final class SearchViewModel {
             sendMedia(urls.map {
                 MediaItem(fileURL: $0, livePhotoVideoURL: nil,
                           fileName: $0.deletingPathExtension().lastPathComponent)
-            })
+            }, from: .history)
         } else {
-            sendFiles(urls)
+            sendFiles(urls, from: .history)
         }
     }
 
@@ -791,14 +807,14 @@ public final class SearchViewModel {
         haptics.light()
         switch content {
         case .text(let text):
-            sendText(text, to: target)
+            sendText(text, to: target, from: .clipboard)
         case .link(let url):
-            sendText(url.absoluteString, to: target)
+            sendText(url.absoluteString, to: target, from: .clipboard)
         case .images(let urls):
             let items = urls.map { MediaItem(fileURL: $0, livePhotoVideoURL: nil, fileName: nil) }
-            sendMedia(items, to: target)
+            sendMedia(items, to: target, from: .clipboard)
         case .files(let files):
-            sendFiles(files.map(\.url), to: target)
+            sendFiles(files.map(\.url), to: target, from: .clipboard)
         }
     }
 
@@ -815,12 +831,15 @@ public final class SearchViewModel {
 
     /// Picks up a share left by the share extension. Runs on start, on
     /// returning to the foreground, and when the extension opens the app.
-    public func refreshSharedItems() {
+    public func refreshSharedItems(from origin: SendOrigin = .shareSheet) {
         let previous = pendingSharedItems?.id
         shareHandoffUseCase.refresh(
             sendOnScreen: !sends.all.isEmpty
         )
-        if let id = pendingSharedItems?.id, id != previous { closeScreens() }
+        if let id = pendingSharedItems?.id, id != previous {
+            sharedItemsOrigin = origin
+            closeScreens()
+        }
         sendToChosenDevice()
     }
 
@@ -864,14 +883,14 @@ public final class SearchViewModel {
             return
         }
         haptics.light()
-        if let text = plan.text { sendText(text, to: target) }
+        if let text = plan.text { sendText(text, to: target, from: sharedItemsOrigin) }
         switch plan.attachments {
         case .none:
             break
         case .media(let files):
-            sendMedia(files.map { MediaItem(fileURL: $0.url, livePhotoVideoURL: nil, fileName: $0.baseName) }, to: target)
+            sendMedia(files.map { MediaItem(fileURL: $0.url, livePhotoVideoURL: nil, fileName: $0.baseName) }, to: target, from: sharedItemsOrigin)
         case .files(let files):
-            sendFiles(files.map(\.url), to: target)
+            sendFiles(files.map(\.url), to: target, from: sharedItemsOrigin)
         }
     }
 
@@ -1083,6 +1102,7 @@ public final class SearchViewModel {
         // The receiving side never went through .connecting (they didn't initiate),
         // so the state machine doesn't apply here — set .connected directly.
         withAnimation { peerStates[peer] = .connected }
+        usage?.count(.connected(.accepted))
         service.acceptInvitation(from: peer)
         requests.accepted(peer)
         pendingInvitationFrom = nil
@@ -1258,6 +1278,7 @@ extension SearchViewModel: PeerSessionEvents {
             return
         }
         guard let next = preState!.applying(.connectionAccepted) else { return }
+        usage?.count(.connected(reconnectingPeers.contains(peer.id) ? .automatic : .asked))
         haptics.success()
         withAnimation { peerStates[peer] = next }
         connectionHistory.record(peer: peer)
@@ -1454,6 +1475,7 @@ extension SearchViewModel: PeerSessionEvents {
     private func acceptKnownDevice(_ peer: Peer) {
         log.info("acceptKnownDevice — \(peer.displayName, privacy: .private(mask: .hash))")
         withAnimation { peerStates[peer] = .connected }
+        usage?.count(.connected(.automatic))
         service.acceptInvitation(from: peer)
         if isRecentlyLaunched {
             showConnectionsRestoredToast()
@@ -1888,6 +1910,7 @@ extension SearchViewModel: BrowserAccessEvents {
             peerStates[visitor.peer] = .connected
         }
         guard !isReturning else { return }
+        usage?.count(.browserJoined(system: visitor.browser.system))
         haptics.success()
         let message = visitor.browser.browser.map {
             String(localized: "joined from \($0)", comment: "Follows a device name in a toast; the placeholder is a browser, e.g. Chrome")
