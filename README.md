@@ -99,7 +99,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Usage statistics**
 - The app counts a few events, such as a sent photo or a browser that joined, to show which features are used. There's no ID of a person or device, and never content, names, addresses or exact sizes. It goes to TelemetryDeck in Germany, behind an interface that another service can take over. What is counted is listed in [docs/usage-statistics.md](docs/usage-statistics.md).
-- **Usage Statistics** in the ⋯ menu turns it off. Builds without the service's keys count nothing.
+- It's on from the start, without a switch; the privacy policy describes it. Builds without the service's keys count nothing.
 
 **Ratings and feedback**
 - The app asks for an App Store rating with Apple's own prompt, two seconds after a transfer succeeds and only when nothing else is on screen. It waits for 5 successful transfers on 3 different days and a week of use, skips days with a failed or cancelled transfer, and asks at most once per version and every 120 days. iOS may decide not to show it. TestFlight builds never do.

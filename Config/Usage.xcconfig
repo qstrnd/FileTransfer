@@ -1,7 +1,7 @@
 // Where usage statistics go: the app's ID and namespace in TelemetryDeck.
 //
-// Without Usage.secret.xcconfig (a fresh clone) nothing is counted, and the
-// switch in the ⋯ menu isn't shown. See docs/usage-statistics.md.
+// Without Usage.secret.xcconfig (a fresh clone) nothing is counted.
+// See docs/usage-statistics.md.
 TELEMETRYDECK_APP_ID =
 TELEMETRYDECK_NAMESPACE =
 

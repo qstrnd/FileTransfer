@@ -80,22 +80,6 @@ struct TelemetryDeckUsageServiceTests {
         #expect(try sent.last?.map { $0["type"] } == ["Browser.pageOpened"])
     }
 
-    @Test func offCountsNothingAndDropsWhatWaited() async throws {
-        status.withLock { $0 = nil }
-        let service = service()
-        service.count(.profileCreated)
-        await service.sending?.value
-        service.isOn = false
-        status.withLock { $0 = 200 }
-        service.count(.browserPageOpened)
-        #expect(requests.withLock { $0.count } == 1)
-        #expect(!self.service().isOn, "the choice is kept")
-        service.isOn = true
-        service.count(.removeAdsOpened)
-        await service.sending?.value
-        #expect(try sent.last?.map { $0["type"] } == ["RemoveAds.opened"])
-    }
-
     @Test func keepsOnlySoManyWithoutInternet() async throws {
         status.withLock { $0 = nil }
         let service = service()

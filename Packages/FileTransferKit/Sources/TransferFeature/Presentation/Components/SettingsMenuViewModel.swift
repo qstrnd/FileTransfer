@@ -39,11 +39,6 @@ public final class SettingsMenuViewModel {
         }
     }
 
-    /// Whether how the app is used is counted. Nil where nothing is.
-    var sharesUsage: Bool? {
-        didSet { if let sharesUsage { usage?.isOn = sharesUsage } }
-    }
-
     private let historyStore: any TransferHistoryStoring
     private let attachmentCache: any AttachmentCacheGate
     private let defaults: UserDefaults
@@ -64,7 +59,6 @@ public final class SettingsMenuViewModel {
         self.attachmentCache = attachmentCache
         self.defaults = defaults
         self.usage = usage
-        sharesUsage = usage?.isOn
         // Setting a property in init doesn't fire didSet, so read the persisted
         // retention here and run the launch-time clean explicitly below. When the
         // user hasn't chosen yet the key is absent (not 0), so default to 1 Month.

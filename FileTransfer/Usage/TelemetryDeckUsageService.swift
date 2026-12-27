@@ -12,7 +12,6 @@ final class TelemetryDeckUsageService: UsageGate {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Usage")
-    private static let isOffKey = "ft.usageStatisticsOff"
     private static let waitingKey = "ft.usageWaiting"
     private static let milestonesKey = "ft.usageMilestones"
     /// The app is often used without internet, so events wait. Beyond this
@@ -75,18 +74,7 @@ final class TelemetryDeckUsageService: UsageGate {
         )
     }
 
-    var isOn: Bool {
-        get { !defaults.bool(forKey: Self.isOffKey) }
-        set {
-            defaults.set(!newValue, forKey: Self.isOffKey)
-            guard !newValue else { return }
-            sending?.cancel()
-            waiting = []
-        }
-    }
-
     func count(_ event: UsageEvent) {
-        guard isOn else { return }
         var entry = event.details
         entry["type"] = event.name
         entry["appID"] = appID
@@ -120,7 +108,7 @@ final class TelemetryDeckUsageService: UsageGate {
         sending = Task {
             // Ends when nothing is left, or at the first failure: the next
             // event tries again.
-            while !waiting.isEmpty, !Task.isCancelled, await deliver(waiting) {}
+            while !waiting.isEmpty, await deliver(waiting) {}
             sending = nil
         }
     }
@@ -131,8 +119,7 @@ final class TelemetryDeckUsageService: UsageGate {
         request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONEncoder().encode(batch)
         let status = (try? await transport(request)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode }
-        // Turned off meanwhile: nothing of this batch is waiting anymore.
-        guard !Task.isCancelled, let status else { return false }
+        guard let status else { return false }
         switch status {
         case 200..<300: break
         // It would be refused every time, and hold up the rest.

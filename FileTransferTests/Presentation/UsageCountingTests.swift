@@ -10,7 +10,6 @@ import Testing
 @testable import TransferFeature
 
 final class CountingUsageGate: UsageGate {
-    var isOn = true
     private(set) var events: [UsageEvent] = []
     func count(_ event: UsageEvent) { events.append(event) }
 }
@@ -110,14 +109,11 @@ struct UsageCountingTests {
 
     // MARK: Settings
 
-    @Test func settingsCountWhenTheyChange_andTheSwitchReachesTheService() throws {
+    @Test func settingsCountWhenTheyChange() throws {
         let settings = try searchViewModel().settings
         settings.historyRetention = settings.historyRetention
         settings.historyRetention = .week
         settings.autoConnect = .off
         #expect(usage.events == [.historyChanged(.week), .autoConnectChanged(.off)])
-        #expect(settings.sharesUsage == true)
-        settings.sharesUsage = false
-        #expect(!usage.isOn)
     }
 }

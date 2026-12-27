@@ -4,7 +4,7 @@ The app counts a few events, to see which features are used. Nobody can be told 
 
 ## Turning it on
 
-Without these steps nothing is counted, and the switch in the ⋯ menu isn't there.
+Without these steps nothing is counted.
 
 1. **Create an account** at [dashboard.telemetrydeck.com](https://dashboard.telemetrydeck.com) and add an app. Free up to 50,000 events a month.
 2. **Check the contract**: the [data processing agreement](https://telemetrydeck.com/dpa/), which the GDPR asks for, is part of TelemetryDeck's terms and comes with the account.
@@ -46,6 +46,6 @@ The share of people who skip the story is `Story.ended` by `Story.result`. Someo
 - `UsageGate` (Domain) is all that the screens know, and `UsageEvent` lists what can be counted. Another service means writing another `UsageGate` and creating it in `RootView`.
 - `TelemetryDeckUsageService` talks to TelemetryDeck's [ingest API](https://telemetrydeck.com/docs/ingest/v3/) and not through its SDK, which gives each installation an ID and adds language, screen and accessibility settings to every event.
 - Events wait on the device without internet, 200 at most, and go out with the next one.
-- Off in the ⋯ menu (Usage Statistics) drops what waits and counts nothing more. It's on from the start, and the privacy policy says so.
+- It's on from the start and has no switch in the app. The privacy policy says what is counted and why.
 - The system of a browser visitor comes from what its browser tells this device anyway. The page itself sends nothing to TelemetryDeck.
 - Scenarios and tests count nothing.
