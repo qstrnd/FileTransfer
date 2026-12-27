@@ -34,7 +34,8 @@ struct NetworkNearbyServiceTests {
         var known: [UUID] = []
         let announcement: DeviceAnnouncement
 
-        init(_ name: String, certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30), introductionTime: Duration = .seconds(5)) {
+        init(_ name: String, certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30), introductionTime: Duration = .seconds(5),
+             questionTime: Duration = .seconds(10)) {
             self.name = name
             let own = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
             self.certificate = own
@@ -44,6 +45,7 @@ struct NetworkNearbyServiceTests {
             let screen = Screen()
             service = NetworkNearbyService(
                 certificate: own, knownDevices: { knows.device?.known ?? [] }, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout, introductionTime: introductionTime,
+                questionTime: questionTime,
                 keepScreenOn: { screen.onChange($0) })
             screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
             knows.device = self
@@ -486,6 +488,24 @@ struct NetworkNearbyServiceTests {
         owl.service.reportReceived(5, ofItem: "t/0/r", to: fox.peer)
         owl.service.reportReceived(9, ofItem: "t/0/r", to: fox.peer)
         #expect(await Self.wait { fox.reports == [5, 9] })
+    }
+
+    /// A lost question would hold the transfer up for as long as the connection.
+    @Test func aQuestionNobodyAnswers_givesUp() async throws {
+        let fox = Device("🦊 Fox", questionTime: .milliseconds(500)), owl = Device("🦉 Owl")
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.acceptsAll = true
+        await fox.finds(owl)
+        fox.service.connect(to: owl.peer, isReconnect: false)
+        #expect(await Self.wait { fox.tokens.outboundPass(for: owl.id) != nil })
+        var unanswered: [any UploadConnection] = []
+        owl.service.onUpload = { unanswered.append($0) }
+        let request = FileUploadRequest(
+            endpoint: nil, serverKey: try #require(fox.tokens.outboundPass(for: owl.id)).serverKey, fileURL: try file(Data([1])),
+            headers: [:], itemKey: "t/0/r", expectedBytes: 1)
+        #expect(await fox.service.uploads.missingBytes(of: request) == .failed(.transport("no answer")))
+        #expect(unanswered.count == 1)
+        #expect(fox.events.last == "connected 🦉 Owl", "the connection stays")
     }
 
     // MARK: - Found devices

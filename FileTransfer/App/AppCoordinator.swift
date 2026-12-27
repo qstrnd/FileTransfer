@@ -47,8 +47,12 @@ final class AppCoordinator {
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
     private let howItWorksStore: any HowItWorksStore
-    /// Where the feedback form sends to; nil while there's no API.
-    private let feedbackGate: (any FeedbackGate)?
+    private let feedbackGate: any FeedbackGate
+    private let feedbackDraftStore: any FeedbackDraftStore
+    /// Kept while it sends, so reopening the form shows how that goes.
+    private var lastFeedback: FeedbackViewModel?
+    /// A page shown inside the app.
+    var webPage: WebPage?
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
@@ -81,12 +85,12 @@ final class AppCoordinator {
         adBanner: AdBannerViewModel? = nil,
         trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
         localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker(serviceType: HTTPFileTransferServer.bonjourServiceType) },
-        // TODO: Pass a service that posts to the feedback API once there is one.
-        // Until then "Send Feedback" opens the app's web page instead of the form.
-        feedbackGate: (any FeedbackGate)? = nil,
+        feedbackGate: any FeedbackGate = FeedbackService(),
+        feedbackDraftStore: any FeedbackDraftStore = FeedbackDraftService(),
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
         self.feedbackGate = feedbackGate
+        self.feedbackDraftStore = feedbackDraftStore
         self.identityStore = identityStore
         self.connectionHistory = connectionHistory
         self.profileStore = profileStore
@@ -252,13 +256,11 @@ final class AppCoordinator {
 
     // MARK: - Feedback
 
-    /// Opens the feedback form; nil while it has nowhere to send to.
-    var onSendFeedback: (() -> Void)? {
-        feedbackGate == nil ? nil : { [weak self] in self?.showFeedback() }
-    }
-
     func showFeedback() {
-        guard let feedbackGate else { return }
+        if let lastFeedback, lastFeedback.state == .sending {
+            feedback = lastFeedback
+            return
+        }
         #if targetEnvironment(macCatalyst)
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let system = "Mac, macOS \(version.majorVersion).\(version.minorVersion)"
@@ -266,12 +268,25 @@ final class AppCoordinator {
         let device = UIDevice.current
         let system = "\(device.model), \(device.systemName) \(device.systemVersion)"
         #endif
-        feedback = FeedbackViewModel(
+        let form = FeedbackViewModel(
             gate: feedbackGate,
+            store: feedbackDraftStore,
+            screenshotGate: ScreenshotService(),
             appVersion: "\(Self.version) (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"))",
             system: system
         )
+        lastFeedback = form
+        feedback = form
     }
+
+    // MARK: - Web pages
+
+    struct WebPage: Identifiable {
+        let url: URL
+        var id: URL { url }
+    }
+
+    func showPrivacyPolicy() { webPage = WebPage(url: AppWebsite.privacyPolicy.url()) }
 
     private static var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"

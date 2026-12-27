@@ -1,3 +1,4 @@
+import CoreUI
 import SwiftUI
 
 struct TextShareView: View {
@@ -6,64 +7,24 @@ struct TextShareView: View {
     let hasConnections: Bool
 
     @AppStorage("textShareDraft") private var text = ""
-    @FocusState private var isFocused: Bool
 
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var canSend: Bool { hasConnections && !trimmed.isEmpty }
 
     var body: some View {
-        NavigationStack {
-            VStack(spacing: 0) {
-                ZStack(alignment: .topLeading) {
-                    TextEditor(text: $text)
-                        .font(.body)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .focused($isFocused)
-
-                    if text.isEmpty {
-                        Text("Write a message to share…")
-                            .font(.body)
-                            .foregroundStyle(.placeholder)
-                            .padding(EdgeInsets(top: 24, leading: 21, bottom: 0, trailing: 0))
-                            .allowsHitTesting(false)
-                    }
-                }
-
-                Divider()
-
-                Button {
-                    let toSend = trimmed
-                    text = ""
-                    onSend(toSend)
-                } label: {
-                    Text("Send")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.glassProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.extraLarge)
-                .disabled(!canSend)
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
-                .padding(.bottom, 24)
-            }
-            .navigationTitle("Share Text")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel", action: onCancel)
-                }
-                if !trimmed.isEmpty {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Clear") { text = "" }
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-        .onAppear { isFocused = true }
+        WritingSheet(
+            title: "Share Text",
+            placeholder: "Write a message to share…",
+            text: $text,
+            canSend: canSend,
+            onSend: {
+                let toSend = trimmed
+                text = ""
+                onSend(toSend)
+            },
+            onCancel: onCancel,
+            onClear: trimmed.isEmpty ? nil : { text = "" }
+        )
     }
 }
 

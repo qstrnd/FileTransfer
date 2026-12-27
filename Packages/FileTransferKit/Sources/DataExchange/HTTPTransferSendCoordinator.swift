@@ -634,10 +634,10 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             batch.pass = livePass(of: batch) ?? batch.pass
             batch.endpoint = endpointResolver.cachedEndpoint(for: id) ?? batch.endpoint
             batch.searchTask?.cancel()
-            if batch.isActive {
-                batch.isUnproven = true
-                batch.quietChecks = 0
-            }
+            // Those that were paused too: what they start now can get lost just
+            // as well.
+            batch.isUnproven = true
+            batch.quietChecks = 0
             goOn(batch)
         }
     }

@@ -1,0 +1,241 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Emails what people write in FileTransfer's Send Feedback form.
+
+# The app posts JSON to an HTTP API, a Lambda function checks it, and SNS sends
+# it as an email. Screenshots go to a private bucket for 30 days, and the email
+# links to them. A small table holds the counters that keep a flood out. The
+# address is a parameter, so it isn't in this public repository.
+
+Parameters:
+  Email:
+    Type: String
+    Description: Where feedback is sent. AWS first sends a link there to confirm it.
+    AllowedPattern: "[^@ ]+@[^@ ]+"
+
+Resources:
+  Topic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: FileTransfer
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref Email
+
+  Screenshots:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Status: Enabled
+            ExpirationInDays: 30
+
+  Counters:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions: [{ AttributeName: id, AttributeType: S }]
+      KeySchema: [{ AttributeName: id, KeyType: HASH }]
+      TimeToLiveSpecification: { AttributeName: expires, Enabled: true }
+
+  Role:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: SendAndLog
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Topic
+              - Effect: Allow
+                Action: ["s3:PutObject", "s3:GetObject"]
+                Resource: !Sub "${Screenshots.Arn}/*"
+              - Effect: Allow
+                Action: ["dynamodb:UpdateItem", "dynamodb:PutItem", "dynamodb:DeleteItem"]
+                Resource: !GetAtt Counters.Arn
+              - Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:PutLogEvents"]
+                Resource: !GetAtt Log.Arn
+
+  Log:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}"
+      RetentionInDays: 14
+
+  Function:
+    Type: AWS::Lambda::Function
+    DependsOn: Log
+    Properties:
+      FunctionName: !Ref AWS::StackName
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt Role.Arn
+      Timeout: 20
+      MemorySize: 256
+      Environment:
+        Variables: { TOPIC: !Ref Topic, BUCKET: !Ref Screenshots, TABLE: !Ref Counters }
+      Code:
+        ZipFile: |
+          import base64, hashlib, json, os, re, secrets, time
+          import boto3
+
+          sns, s3, db = (boto3.client(n) for n in ("sns", "s3", "dynamodb"))
+          TOPIC, BUCKET, TABLE = (os.environ[n] for n in ("TOPIC", "BUCKET", "TABLE"))
+          Full = db.exceptions.ConditionalCheckFailedException
+          DAY = 86400
+          # Anyone can find the address in the app. These keep a flood out of the
+          # inbox and the bill at cents. The time is this server's, not the phone's.
+          PER_ADDRESS, PER_DAY, BYTES_PER_DAY = 10, 200, 100_000_000
+          MAX_SHOTS, MAX_BYTES = 5, 4_200_000
+
+          def answer(status, **body):
+              return {"statusCode": status, "headers": {"content-type": "application/json"}, "body": json.dumps(body)}
+
+          def text(body, key, limit):
+              value = body.get(key)
+              return value.strip()[:limit] if isinstance(value, str) else ""
+
+          def scramble(value):
+              return hashlib.sha256((TABLE + value).encode()).hexdigest()
+
+          def count(key, limit, amount=1):
+              """Adds to today's counter, or raises Full if that passes the limit."""
+              today = int(time.time()) // DAY
+              db.update_item(
+                  TableName=TABLE, Key={"id": {"S": f"{key}#{today}"}},
+                  UpdateExpression="ADD n :a SET expires = :e",
+                  ConditionExpression="attribute_not_exists(n) OR n <= :room",
+                  ExpressionAttributeValues={":a": {"N": str(amount)}, ":room": {"N": str(limit - amount)},
+                                             ":e": {"N": str((today + 1) * DAY)}})
+
+          def shots_in(body):
+              shots = body.get("screenshots") or []
+              if not isinstance(shots, list) or len(shots) > MAX_SHOTS:
+                  raise ValueError
+              shots = [base64.b64decode(s, validate=True) for s in shots]
+              if sum(map(len, shots)) > MAX_BYTES or not all(s[:3] == b"\xff\xd8\xff" for s in shots):
+                  raise ValueError
+              return shots
+
+          def show(key):
+              """A link from the email. The name is too long to guess."""
+              try:
+                  if not re.fullmatch(r"[\w-]{43}\.jpg", key):
+                      return answer(404)
+                  data = s3.get_object(Bucket=BUCKET, Key=key)["Body"].read()
+              except s3.exceptions.ClientError:
+                  return answer(404)
+              return {"statusCode": 200, "isBase64Encoded": True, "body": base64.b64encode(data).decode(),
+                      "headers": {"content-type": "image/jpeg", "cache-control": "no-store", "x-content-type-options": "nosniff"}}
+
+          def handler(event, context):
+              if event.get("pathParameters"):
+                  return show(event["pathParameters"].get("key", ""))
+              try:
+                  raw = event.get("body") or ""
+                  body = json.loads(base64.b64decode(raw) if event.get("isBase64Encoded") else raw)
+                  message, sender = text(body, "message", 10000), text(body, "sender", 64)
+                  shots = shots_in(body)
+              except (ValueError, TypeError, AttributeError):
+                  return answer(400)
+              if not message or len(sender) < 16:
+                  return answer(400)
+              ip, host = (event["requestContext"][k] for k in ("http", "domainName"))
+              ip = ip["sourceIp"]
+              # A home's IPv6 addresses share their first half.
+              ip = ":".join(ip.split(":")[:4]) if ":" in ip else ip
+              now, sender = int(time.time()), {"S": "sender#" + scramble(sender)}
+              try:
+                  count("ip#" + scramble(ip), PER_ADDRESS)
+              except Full:
+                  return answer(429, reason="busy")
+              try:
+                  db.put_item(TableName=TABLE, Item={"id": sender, "expires": {"N": str(now + DAY)}},
+                              ConditionExpression="attribute_not_exists(id) OR expires <= :now",
+                              ExpressionAttributeValues={":now": {"N": str(now)}},
+                              ReturnValuesOnConditionCheckFailure="ALL_OLD")
+              except Full as error:
+                  return answer(429, reason="recent", wait=int(error.response["Item"]["expires"]["N"]) - now)
+              try:
+                  count("messages", PER_DAY)
+                  if shots:
+                      count("bytes", BYTES_PER_DAY, sum(map(len, shots)))
+                  links = []
+                  for shot in shots:
+                      key = secrets.token_urlsafe(32) + ".jpg"
+                      s3.put_object(Bucket=BUCKET, Key=key, Body=shot, ContentType="image/jpeg")
+                      links.append(f"https://{host}/screenshots/{key}")
+                  parts = [message, *(["Screenshots, for 30 days:\n" + "\n".join(links)] if links else []),
+                           f"--\nFileTransfer {text(body, 'appVersion', 100)}\n{text(body, 'system', 100)}"]
+                  sns.publish(TopicArn=TOPIC, Subject="FileTransfer feedback", Message="\n\n".join(parts))
+              except Exception as error:
+                  # Not delivered, so it doesn't count as this sender's one a day.
+                  db.delete_item(TableName=TABLE, Key={"id": sender})
+                  if isinstance(error, Full):
+                      return answer(429, reason="busy")
+                  raise
+              return answer(200, wait=DAY)
+
+  Api:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: !Ref AWS::StackName
+      ProtocolType: HTTP
+
+  Integration:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref Api
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Function.Arn
+      PayloadFormatVersion: "2.0"
+
+  Route:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: POST /feedback
+      Target: !Sub "integrations/${Integration}"
+
+  ScreenshotRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref Api
+      RouteKey: GET /screenshots/{key}
+      Target: !Sub "integrations/${Integration}"
+
+  Stage:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref Api
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 1
+        ThrottlingBurstLimit: 5
+
+  AllowApi:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Function
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub "arn:${AWS::Partition}:execute-api:${AWS::Region}:${AWS::AccountId}:${Api}/*"
+
+Outputs:
+  Url:
+    Description: Where the app sends feedback
+    Value: !Sub "${Api.ApiEndpoint}/feedback"
