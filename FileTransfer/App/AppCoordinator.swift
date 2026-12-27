@@ -54,6 +54,8 @@ final class AppCoordinator {
     /// A page shown inside the app.
     var webPage: WebPage?
     private let historyStore: TransferHistoryStore
+    /// Nil counts nothing.
+    private let usage: (any UsageGate)?
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
     private let searchViewModelFactory: SearchViewModelFactory?
@@ -87,8 +89,10 @@ final class AppCoordinator {
         localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker(serviceType: HTTPFileTransferServer.bonjourServiceType) },
         feedbackGate: any FeedbackGate = FeedbackService(),
         feedbackDraftStore: any FeedbackDraftStore = FeedbackDraftService(),
+        usage: (any UsageGate)? = nil,
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
+        self.usage = usage
         self.feedbackGate = feedbackGate
         self.feedbackDraftStore = feedbackDraftStore
         self.identityStore = identityStore
@@ -109,7 +113,7 @@ final class AppCoordinator {
                 direct: NetworkNearbyService(knownDevices: { connectionHistory.allRecords().filter { $0.keyFingerprint != nil }.map(\.deviceID) }),
                 unfinishedSends: UnfinishedSendStore()), browser: server)
         }
-        let live = Self.makeAds()
+        let live = Self.makeAds(usage: usage)
         self.adBanner = adBanner ?? live.banner
         adCard = adBanner == nil ? live.card : { AnyView(SampleAdCard(content: $0)) }
         self.searchViewModelFactory = searchViewModelFactory
@@ -126,7 +130,7 @@ final class AppCoordinator {
 
     /// What Shortcuts and Siri leave to send, and the screen they open.
     private func followIntents() {
-        SendIntentInbox.onArrival = { [weak self] in self?.searchViewModel?.refreshSharedItems() }
+        SendIntentInbox.onArrival = { [weak self] in self?.searchViewModel?.refreshSharedItems(from: .shortcut) }
         LaunchActionInbox.handler = { [weak self] in self?.start($0) }
         SystemDeviceList.update()
     }
@@ -152,11 +156,11 @@ final class AppCoordinator {
         }
     }
 
-    private static func makeAds() -> (banner: AdBannerViewModel?, card: (NativeAdContent) -> AnyView) {
+    private static func makeAds(usage: (any UsageGate)?) -> (banner: AdBannerViewModel?, card: (NativeAdContent) -> AnyView) {
         #if !targetEnvironment(macCatalyst)
         if let service = AdMobService() {
             return (
-                AdBannerViewModel(gate: StoreKitAdRemovalService(), ads: service),
+                AdBannerViewModel(gate: StoreKitAdRemovalService(), ads: service, usage: usage),
                 { content in
                     guard let ad = service.nativeAd(for: content) else { return AnyView(EmptyView()) }
                     return AnyView(AdMobCard(content: content, ad: ad))
@@ -195,6 +199,7 @@ final class AppCoordinator {
                 searchViewModel.changeProfile(emoji: emoji, name: name)
             } else {
                 searchViewModel = makeSearchViewModel(emoji: emoji, name: name)
+                usage?.count(.profileCreated)
             }
             isEditingProfile = false
         }
@@ -214,6 +219,7 @@ final class AppCoordinator {
             permissionsOnly: permissionsOnly,
             start: start,
             permissions: makePermissions(wasNetworkAsked: false),
+            usage: usage,
             onStoryTold: { [weak self] in self?.howItWorksStore.markStorySeen() },
             onFinish: { [weak self] in withAnimation(.smooth(duration: 0.4)) { self?.firstLaunchStory = nil } }
         )
@@ -358,6 +364,7 @@ final class AppCoordinator {
             rating: AskForRatingUseCase(
                 store: UserDefaultsRatingHistoryStore(), prompt: AppStoreRatingPrompt(), version: Self.version
             ),
+            usage: usage,
             onBack: onBack
         )
     }

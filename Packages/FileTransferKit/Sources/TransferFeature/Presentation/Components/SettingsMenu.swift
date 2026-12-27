@@ -73,6 +73,14 @@ struct SettingsMenu: View {
                 Button("Privacy Policy", systemImage: "lock.shield") { onShowPrivacyPolicy() }
                 #endif
                 Button("Send Feedback", systemImage: "envelope") { onSendFeedback() }
+                if let sharesUsage = Binding($viewModel.sharesUsage) {
+                    choiceMenu("Usage Statistics", systemImage: "chart.bar",
+                               current: sharesUsage.wrappedValue ? String(localized: "On") : String(localized: "Off"),
+                               selection: sharesUsage) {
+                        Text("On").tag(true)
+                        Text("Off").tag(false)
+                    }
+                }
             }
         } label: {
             Image(systemName: "ellipsis")

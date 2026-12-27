@@ -92,6 +92,7 @@ final class ScenarioWorld {
             settingsDefaults: settingsDefaults,
             shareInbox: shareInbox,
             browserAccessGate: browserAccess,
+            usage: ScenarioUsageGate(),
             onBack: onBack
         )
     }

@@ -1,3 +1,5 @@
+import CoreSystemInterfaces
+import Domain
 import Foundation
 import Observation
 
@@ -25,6 +27,9 @@ public final class HowItWorksViewModel {
     private let onStoryTold: () -> Void
     private let onFinish: () -> Void
     private let now: () -> Date
+    private let usage: (any UsageGate)?
+    /// Going back to the story doesn't count again.
+    private var isStoryCounted = false
 
     /// - Parameter onStoryTold: The story is over and the permissions show.
     ///   Changing a permission in Settings makes the system quit the app, and
@@ -34,6 +39,7 @@ public final class HowItWorksViewModel {
         permissionsOnly: Bool = false,
         start: HowItWorksPage = .story(.find),
         permissions: PermissionsViewModel,
+        usage: (any UsageGate)? = nil,
         now: @escaping () -> Date = { Date() },
         onStoryTold: @escaping () -> Void = {},
         onFinish: @escaping () -> Void
@@ -41,6 +47,7 @@ public final class HowItWorksViewModel {
         self.isReplay = isReplay
         self.permissionsOnly = permissionsOnly
         self.permissions = permissions
+        self.usage = usage
         self.now = now
         self.onStoryTold = onStoryTold
         self.onFinish = onFinish
@@ -77,15 +84,26 @@ public final class HowItWorksViewModel {
 
     /// On first launch the questions come anyway, so they stay explained.
     func skip() {
-        if isReplay { finish() } else { showPermissions() }
+        if isReplay { finish() } else { showPermissions(skippedAt: String(describing: step)) }
     }
 
-    private func showPermissions() {
+    private func showPermissions(skippedAt chapter: String? = nil) {
+        if !isReplay, !isStoryCounted {
+            isStoryCounted = true
+            usage?.count(.storyEnded(skippedAt: chapter))
+        }
         isAtPermissions = true
         onStoryTold()
     }
 
     private func finish() {
+        if !isReplay {
+            switch permissions.localNetwork {
+            case .on: usage?.count(.networkChecked(isReachable: true))
+            case .off: usage?.count(.networkChecked(isReachable: false))
+            default: break
+            }
+        }
         permissions.stop()
         onFinish()
     }

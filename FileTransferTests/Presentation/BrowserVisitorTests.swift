@@ -79,13 +79,27 @@ struct BrowserVisitorTests {
         #expect(nearby.forgotten == [fox] && known.allRecords().isEmpty)
     }
 
+    private let usage = CountingUsageGate()
+
+    @Test func countsThePageTheVisitorsSystemAndWhatGoesToIt() {
+        let viewModel = makeViewModel()
+        defer { viewModel.handleBackground() }
+        viewModel.browserAccess?.openSheet()
+        join(owl, viewModel)
+        join(owl, viewModel, returning: true)
+        viewModel.sendText("hi")
+        #expect(usage.events == [
+            .browserPageOpened, .browserJoined(system: owl.browser.system), .sendStarted(.text, items: 1, to: .browser, from: .app),
+        ])
+    }
+
     private func makeViewModel() -> SearchViewModel {
         let viewModel = SearchViewModel(
             emoji: "🐟", name: "Fish", deviceID: UUID(),
             service: BrowserAwareNearbyService(nearby: nearby, browser: gate),
             localNetworkAccessGate: ScenarioLocalNetworkAccessGate(), networkPathMonitor: ScenarioNetworkPathMonitor(),
             connectionHistory: known, historyStore: TransferHistoryStore.preview, attachmentCache: TransferAttachmentCache(), toastCenter: toasts, haptics: ScenarioHaptics(),
-            settingsDefaults: defaults, browserAccessGate: gate, onBack: {}
+            settingsDefaults: defaults, browserAccessGate: gate, usage: usage, onBack: {}
         )
         viewModel.start()
         return viewModel

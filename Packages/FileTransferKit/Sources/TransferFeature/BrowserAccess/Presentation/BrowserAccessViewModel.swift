@@ -10,6 +10,7 @@ public final class BrowserAccessViewModel {
     private let gate: any BrowserAccessGate
     private let haptics: any HapticsGate
     private let defaults: UserDefaults
+    private let usage: (any UsageGate)?
     public var hostName: String
 
     static let autoStartKey = "ft.browserAccessOnStartup"
@@ -43,11 +44,12 @@ public final class BrowserAccessViewModel {
 
     private func saveScope() { defaults.set(gate.scope == .allHistory, forKey: Self.scopeKey) }
 
-    public init(gate: any BrowserAccessGate, hostName: String, haptics: any HapticsGate, defaults: UserDefaults) {
+    public init(gate: any BrowserAccessGate, hostName: String, haptics: any HapticsGate, defaults: UserDefaults, usage: (any UsageGate)? = nil) {
         self.gate = gate
         self.hostName = hostName
         self.haptics = haptics
         self.defaults = defaults
+        self.usage = usage
         startsWithApp = defaults.bool(forKey: Self.autoStartKey)
         // A page that is already on (the profile was just edited) keeps its scope.
         if gate.status.isOff {
@@ -78,6 +80,7 @@ public final class BrowserAccessViewModel {
     public func openSheet() {
         haptics.light()
         showsHelp = false
+        if !isSheetOpen { usage?.count(.browserPageOpened) }
         isSheetOpen = true
         updateStaysOn()
         if gate.status.isOff, !startsWithApp { gate.scope = .sharedOnly }
