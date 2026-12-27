@@ -553,7 +553,7 @@ struct ResumableTransferTests {
         let long = "PUT /v1/transfer HTTP/1.1\r\nA: " + String(repeating: "a", count: 200_000)
         for nonsense in ["\r\n\r\n", "GET / HTTP/1.1\r\n\r\n", "PUT /v1/transfer HTTP/1.1\r\nContent-Length: -5\r\n\r\n", "🦊\r\n\r\n", long] {
             let stream = try await connection.openStream()
-            try await PeerChannel.send(.upload, on: stream)
+            try await PeerChannel.send(.upload, on: stream, over: connection)
             try? await stream.send(Data(nonsense.utf8))
             let answer = try? await stream.receive(atLeast: 1, atMost: 100).content
             #expect(answer?.starts(with: Data("HTTP/1.1 2".utf8)) != true, "\(nonsense.prefix(40))")

@@ -53,12 +53,12 @@ final class PeerLink {
 
     func attach(_ connection: PeerChannel.Connection) { self.connection = connection }
 
-    func startWriting(on control: PeerChannel.Stream) {
+    func startWriting(on control: PeerChannel.Stream, over connection: PeerChannel.Connection) {
         isWriting = true
         let messages = outbox.stream
         run(Task {
             for await message in messages {
-                do { try await PeerChannel.send(message, on: control) } catch { return }
+                do { try await PeerChannel.send(message, on: control, over: connection) } catch { return }
             }
         })
     }

@@ -42,8 +42,11 @@ nonisolated enum PeerChannel {
         .prohibitedInterfaceTypes([.cellular])
     }
 
-    /// The key the other side proved. Only valid once something was received.
-    static func keyFingerprint(of connection: Connection) throws -> String {
+    /// The key the other side proved. Only valid once something was received,
+    /// and the system stops the app when the connection has ended since. So
+    /// it's read the moment a message that needs it arrives.
+    private static func keyFingerprint(of connection: Connection) throws -> String {
+        guard isReady(connection) else { throw Failure.noKey }
         var fingerprint: String?
         sec_protocol_metadata_access_peer_certificate_chain(connection.securityProtocolMetadata) { certificate in
             // The first one is the device's own; there are no others.
@@ -103,22 +106,67 @@ nonisolated enum PeerChannel {
 
     // MARK: - Messages
 
-    static func send(_ message: PeerMessage, on stream: Stream) async throws {
+    static func send(_ message: PeerMessage, on stream: Stream, over connection: Connection) async throws {
         guard let data = message.framed() else { throw Failure.tooLong }
-        try await stream.send(data)
+        try await write(data, on: stream, over: connection)
     }
 
-    /// The next message, or nil for one this version doesn't know.
+    // MARK: - Bytes
+
+    static func write(_ data: Data, on stream: Stream, over connection: Connection) async throws {
+        try await cancellable(over: connection) { try await stream.send(data) }
+    }
+
+    static func read(_ count: Int, on stream: Stream, over connection: Connection) async throws -> Data {
+        try await cancellable(over: connection) { try await stream.receive(atLeast: 1, atMost: count).content }
+    }
+
+    /// Everything read and written goes through here. Before iOS 26.4 the
+    /// system stops the app when something on a stream is cancelled after its
+    /// connection ended. There it's only cancelled while the connection lives;
+    /// otherwise it fails by itself.
+    private static func cancellable<Result: Sendable>(
+        over connection: Connection, _ work: @escaping @Sendable () async throws -> Result
+    ) async throws -> Result {
+        try Task.checkCancellation()
+        if #available(iOS 26.4, *) { return try await work() }
+        let task = Task { try await work() }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: {
+            Task {
+                // The end shows in the connection's state a moment late.
+                try? await Task.sleep(for: .milliseconds(250))
+                if isReady(connection) { task.cancel() }
+            }
+        }
+    }
+
+    struct Received: Sendable {
+        /// Nil for one this version doesn't know.
+        let message: PeerMessage?
+        /// The key its sender proved. Only for messages that introduce someone.
+        let key: String?
+    }
+
+    /// The next message. Off the main actor, so that a busy app doesn't read
+    /// the key long after it.
     /// - Parameter limit: asked once the message's length is known.
-    static func receive(on stream: Stream, limit: @Sendable () async -> Int) async throws -> PeerMessage? {
-        let length = PeerMessage.length(fromPrefix: try await exactly(4, on: stream))
+    @concurrent static func receive(
+        on stream: Stream, over connection: Connection, limit: @Sendable () async -> Int
+    ) async throws -> Received {
+        let length = PeerMessage.length(fromPrefix: try await exactly(4, on: stream, over: connection))
         guard length <= (await limit()) else { throw Failure.tooLong }
-        return PeerMessage(body: try await exactly(length, on: stream))
+        let message = PeerMessage(body: try await exactly(length, on: stream, over: connection))
+        switch message {
+        case .hello, .accepted: return Received(message: message, key: try keyFingerprint(of: connection))
+        default: return Received(message: message, key: nil)
+        }
     }
 
-    private static func exactly(_ count: Int, on stream: Stream) async throws -> Data {
+    private static func exactly(_ count: Int, on stream: Stream, over connection: Connection) async throws -> Data {
         guard count > 0 else { return Data() }
-        let data = try await stream.receive(exactly: count).content
+        let data = try await cancellable(over: connection) { try await stream.receive(exactly: count).content }
         // A stream that ends hands over what it has.
         guard data.count == count else { throw Failure.closedEarly }
         return data
@@ -158,18 +206,18 @@ nonisolated enum PeerChannel {
         defer { try? file.close() }
         let stream = try await connection.openStream()
         return try await using(stream, over: connection) {
-            try await upload(request, from: file, on: stream, onSent: onSent)
+            try await upload(request, from: file, on: stream, over: connection, onSent: onSent)
         }
     }
 
     private static func upload(
-        _ request: FileUploadRequest, from file: FileHandle, on stream: Stream,
+        _ request: FileUploadRequest, from file: FileHandle, on stream: Stream, over connection: Connection,
         onSent: @escaping @MainActor @Sendable (Int64) -> Void
     ) async throws -> Answer {
-        try await send(.upload, on: stream)
-        try await stream.send(head("PUT /v1/transfer", request.headers.merging(["Content-Length": "\(request.expectedBytes)"]) { $1 }))
+        try await send(.upload, on: stream, over: connection)
+        try await write(head("PUT /v1/transfer", request.headers.merging(["Content-Length": "\(request.expectedBytes)"]) { $1 }), on: stream, over: connection)
         return try await withThrowingTaskGroup(of: Answer?.self) { group in
-            group.addTask { try await answer(on: stream) }
+            group.addTask { try await answer(on: stream, over: connection) }
             group.addTask {
                 var sent: Int64 = 0
                 while sent < request.expectedBytes {
@@ -177,7 +225,7 @@ nonisolated enum PeerChannel {
                     let wanted = Int(min(Int64(chunk), request.expectedBytes - sent))
                     guard let data = try file.read(upToCount: wanted), !data.isEmpty else { throw Failure.closedEarly }
                     // They stop listening when they don't want it, and say why.
-                    do { try await stream.send(data) } catch { return nil }
+                    do { try await write(data, on: stream, over: connection) } catch { return nil }
                     sent += Int64(data.count)
                     await onSent(sent)
                 }
@@ -195,17 +243,17 @@ nonisolated enum PeerChannel {
     @concurrent static func askForMissing(_ request: FileUploadRequest, over connection: Connection) async throws -> Answer {
         let stream = try await connection.openStream()
         return try await using(stream, over: connection) {
-            try await send(.upload, on: stream)
-            try await stream.send(head(
-                "GET /v1/transfer/missing", request.headers.merging([TransferHTTPHeaders.size: "\(request.expectedBytes)"]) { $1 }))
-            return try await answer(on: stream)
+            try await send(.upload, on: stream, over: connection)
+            try await write(head(
+                "GET /v1/transfer/missing", request.headers.merging([TransferHTTPHeaders.size: "\(request.expectedBytes)"]) { $1 }), on: stream, over: connection)
+            return try await answer(on: stream, over: connection)
         }
     }
 
-    private static func answer(on stream: Stream) async throws -> Answer {
+    private static func answer(on stream: Stream, over connection: Connection) async throws -> Answer {
         var data = Data()
         while data.count < 64 << 10 {
-            let more = try await stream.receive(atLeast: 1, atMost: 4 << 10).content
+            let more = try await read(4 << 10, on: stream, over: connection)
             guard !more.isEmpty else { throw Failure.closedEarly }
             data += more
             if let answer = Answer(data) { return answer }

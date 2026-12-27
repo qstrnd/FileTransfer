@@ -291,8 +291,8 @@ public final class NetworkNearbyService: NearbySessionService {
             do {
                 let control = try await connection.openStream()
                 try await PeerChannel.using(control, over: connection) {
-                    try await PeerChannel.send(.hello(PeerIntroduction(name: self.displayName), isReconnect: isReconnect), on: control)
-                    link.startWriting(on: control)
+                    try await PeerChannel.send(.hello(PeerIntroduction(name: self.displayName), isReconnect: isReconnect), on: control, over: connection)
+                    link.startWriting(on: control, over: connection)
                     link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
                     try await self.converse(on: control, over: connection, with: link)
                 }
@@ -548,16 +548,16 @@ public final class NetworkNearbyService: NearbySessionService {
     /// Handles the control stream until the link ends.
     private func converse(on control: PeerChannel.Stream, over connection: PeerChannel.Connection, with link: PeerLink) async throws {
         while !link.isShut {
-            let message = try await PeerChannel.receive(on: control) {
+            let received = try await PeerChannel.receive(on: control, over: connection) {
                 await link.phase == .connected ? PeerMessage.maxBytes : PeerMessage.maxBytesBeforeAccepting
             }
-            guard let message else { continue }
-            guard try handle(message, over: connection, on: link) else { return }
+            guard let message = received.message else { continue }
+            guard handle(message, key: received.key, on: link) else { return }
         }
     }
 
     /// Returns false when the conversation is over.
-    private func handle(_ message: PeerMessage, over connection: PeerChannel.Connection, on link: PeerLink) throws -> Bool {
+    private func handle(_ message: PeerMessage, key: String?, on link: PeerLink) -> Bool {
         switch (link.phase, message) {
         case (.connected, .bye):
             if links[link.peer.id] === link { delegate?.didSayGoodbye(peer: link.peer) }
@@ -566,8 +566,7 @@ public final class NetworkNearbyService: NearbySessionService {
             return false
 
         case (.dialing, .accepted(let introduction)):
-            let key = try PeerChannel.keyFingerprint(of: connection)
-            guard let id = UUID(deviceKey: key), let announcement = link.announcement, announcement.isFrom(id) else {
+            guard let key, let id = UUID(deviceKey: key), let announcement = link.announcement, announcement.isFrom(id) else {
                 Self.log.warning("someone else answered — refusing")
                 refuse(link)
                 return false
@@ -637,20 +636,21 @@ public final class NetworkNearbyService: NearbySessionService {
     }
 
     private func handle(_ stream: PeerChannel.Stream, over connection: PeerChannel.Connection, on link: PeerLink) async throws {
-        switch try await PeerChannel.receive(on: stream, limit: { PeerMessage.maxBytesBeforeAccepting }) {
+        let received = try await PeerChannel.receive(on: stream, over: connection) { PeerMessage.maxBytesBeforeAccepting }
+        switch received.message {
         case .hello(let introduction, let isReconnect):
             // Only the first one counts, and only on a link they opened.
             guard link.phase == .asking, link.peer.deviceID == nil else { return }
             defer { ended(link) }
-            let key = try PeerChannel.keyFingerprint(of: connection)
-            link.startWriting(on: stream)
-            guard received(hello: introduction, isReconnect: isReconnect, key: key, on: link) else { return }
+            guard let key = received.key else { return }
+            link.startWriting(on: stream, over: connection)
+            guard self.received(hello: introduction, isReconnect: isReconnect, key: key, on: link) else { return }
             try await converse(on: stream, over: connection, with: link)
         case .upload:
             guard await link.isAccepted(), let onUpload else { return }
             uploadsArriving += 1
             defer { uploadsArriving -= 1 }
-            let upload = StreamUploadConnection(stream)
+            let upload = StreamUploadConnection(stream, over: connection)
             onUpload(upload)
             await upload.waitUntilOver()
         default:

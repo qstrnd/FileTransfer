@@ -40,7 +40,7 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     private let lock = NSLock()
     // Guarded by `lock`.
     /// Let go of once over, however long this object stays around.
-    private var stream: PeerChannel.Stream?
+    private var stream: (stream: PeerChannel.Stream, connection: PeerChannel.Connection)?
     private var queue = DispatchQueue.main
     private var ended: (@Sendable (String?) -> Void)?
     private var tasks: [Int: Task<Void, Never>] = [:]
@@ -48,16 +48,16 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     private var isOver = false
     private var waiter: CheckedContinuation<Void, Never>?
 
-    init(_ stream: PeerChannel.Stream) { self.stream = stream }
+    init(_ stream: PeerChannel.Stream, over connection: PeerChannel.Connection) { self.stream = (stream, connection) }
 
     let losesAnswers = false
     func start(on queue: DispatchQueue) { lock.withLock { self.queue = queue } }
     func onEnd(_ handler: @escaping @Sendable (String?) -> Void) { lock.withLock { ended = handler } }
 
     func receive(atMost count: Int, _ handler: @escaping @Sendable (Data?, Bool, String?) -> Void) {
-        run { stream in
+        run { stream, connection in
             do {
-                let data = try await stream.receive(atLeast: 1, atMost: count).content
+                let data = try await PeerChannel.read(count, on: stream, over: connection)
                 return { handler(data, data.isEmpty, nil) }
             } catch {
                 return { handler(nil, false, "\(error)") }
@@ -66,19 +66,19 @@ nonisolated final class StreamUploadConnection: UploadConnection, @unchecked Sen
     }
 
     func send(_ data: Data, isLast: Bool, _ done: @escaping @Sendable () -> Void) {
-        run { stream in
-            try? await stream.send(data)
+        run { stream, connection in
+            try? await PeerChannel.write(data, on: stream, over: connection)
             return done
         }
     }
 
-    private func run(_ work: @escaping @Sendable (PeerChannel.Stream) async -> @Sendable () -> Void) {
+    private func run(_ work: @escaping @Sendable (PeerChannel.Stream, PeerChannel.Connection) async -> @Sendable () -> Void) {
         lock.withLock {
-            guard !isOver, let stream else { return }
+            guard !isOver, let (stream, connection) = stream else { return }
             let queue = queue, id = started
             started += 1
             tasks[id] = Task { [weak self] in
-                let report = await work(stream)
+                let report = await work(stream, connection)
                 self?.isDone(id)
                 queue.async(execute: report)
             }

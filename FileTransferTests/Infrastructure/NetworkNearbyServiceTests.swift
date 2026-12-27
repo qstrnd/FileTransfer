@@ -226,6 +226,19 @@ struct NetworkNearbyServiceTests {
         }
     }
 
+    /// Before iOS 26.4 the system stops the app when it cancels something on a
+    /// connection that has just ended.
+    @Test(arguments: 0..<12) func hangingUpRightAfterTheOtherDevice(step: Int) async {
+        let fox = Device("🦊 Fox", timeout: .milliseconds(120)), owl = Device("🦉 Owl")
+        await fox.finds(owl)
+        fox.service.connect(to: owl.peer, isReconnect: false)
+        #expect(await Self.wait { fox.events.contains("disconnected 🦉 Owl") })
+        Self.holdUp(microseconds: UInt32(step) * 200)
+        fox.service.stop()
+        owl.service.stop()
+        for _ in 0..<5 { try? await Task.sleep(for: .milliseconds(10)) }
+    }
+
     /// What someone said before a busy moment is read after it.
     @Test(arguments: [2, 5]) func aRequestSurvivesAppsBeingHeldUp(after milliseconds: Int) async {
         let fox = Device("🦊 Fox"), owl = Device("🦉 Owl", introductionTime: .milliseconds(500))
@@ -234,11 +247,11 @@ struct NetworkNearbyServiceTests {
         await fox.finds(owl)
         fox.service.connect(to: owl.peer, isReconnect: false)
         try? await Task.sleep(for: .milliseconds(milliseconds))
-        Self.holdUp()
+        Self.holdUp(microseconds: 600_000)
         #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" }, "\(fox.events) \(owl.events)")
     }
 
-    private static func holdUp() { usleep(600_000) }
+    private static func holdUp(microseconds: UInt32) { usleep(microseconds) }
 
     /// Those over the limit are turned away, and the device goes on. Before
     /// iOS 26.4 the system stops the app when it's the last to hold one.
