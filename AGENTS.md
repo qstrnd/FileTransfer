@@ -299,6 +299,12 @@ New UIKit view controller (complex gesture/layout)?
 
 ---
 
+## Protocol between devices
+
+Read [docs/protocol-versions.md](docs/protocol-versions.md) before changing what devices say to each other (`PeerMessage`, `PeerIntroduction`, `TransferHTTPHeaders`, `PeerChannel`): apps people already have must keep working, or say that they need an update.
+
+---
+
 ## Suspended features
 
 Some capabilities are gated off in `Domain/TransferFeatureFlags.swift` and are **not currently supported**. Do not extend, "fix", or build new work on top of them, and do not re-enable a flag as a side effect of unrelated work.

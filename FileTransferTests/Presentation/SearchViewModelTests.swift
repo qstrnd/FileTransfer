@@ -1390,6 +1390,28 @@ struct SearchViewModelTests {
         #expect(vm.disconnectQuestion == nil)
     }
 
+    @Test(arguments: [PeerCompatibility.needsUpdateHere, .needsUpdateThere])
+    func aVersionThatDoesntFit_isSaid_andNotTriedAgainByItself(_ compatibility: PeerCompatibility) async throws {
+        let p = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")
+        let history = InMemoryConnectionHistoryStore()
+        history.record(peer: p)
+        let (vm, service, toastCenter) = makeVMWithToast(history: history)
+        vm.handleForeground()   // this device would ask by itself
+        vm.peerIncompatible(p, compatibility)
+        #expect(toastCenter.shownIDs == ["incompatible"])
+        #expect(vm.pendingInvitationFrom == nil)
+        vm.peerDiscovered(p)
+        try await Task.sleep(for: .seconds(1))
+        #expect(service.connectCalls.isEmpty)
+
+        vm.connect(to: p)
+        #expect(service.connectCalls.count == 1, "but when the user says so")
+        vm.peerIncompatible(p, compatibility)
+        vm.peerDisconnected(p)
+        #expect(vm.peerStates[p] == .rejected)
+        #expect(toastCenter.shownIDs == ["incompatible", "incompatible"])
+    }
+
     /// The rescan reports everyone nearby again, also who just disconnected.
     @Test func aDeviceThatSaidGoodbye_isNotConnectedAgainByTheRescan() async throws {
         let p = Peer(displayName: "🦊 Fox", deviceID: UUID(), keyFingerprint: "key")

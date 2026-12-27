@@ -28,6 +28,8 @@ Nothing below matters if a transfer fails. These close the known gaps.
 
 ~~**A sturdier connection.** A review compared finding, connecting and sending with Apple's guidance and common rules for such apps.~~ Done: a device is known by its key alone and announces nothing lasting, new keys live in the Secure Enclave, what other devices may ask for has limits, both routes share one way of sending that pauses, resumes and changes route midway, and a large file starts before its checksum is ready. Tested with damaged data and with networks that keep breaking. Left: [two iPhones and a Mac](docs/testing/two-iphones-and-a-mac.md).
 
+~~**Versions that say when they don't fit.** An app that is already out can't learn this later, so it had to come before 1.0.~~ Done: devices compare versions when they connect, and both say which one needs an update. Tests keep version 2's messages as they are. The rules for changing the protocol are in [docs/protocol-versions.md](docs/protocol-versions.md). Checked by unit tests with real connections on one machine.
+
 ## Next: share from where people already are
 
 Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.

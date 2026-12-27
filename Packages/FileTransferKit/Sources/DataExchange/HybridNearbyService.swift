@@ -321,6 +321,9 @@ extension HybridNearbyService: NearbySessionServiceDelegate {
         keepApart(from: peer)
         delegate?.didSayGoodbye(peer: peer)
     }
+    public func didFindIncompatible(peer: Peer, _ compatibility: PeerCompatibility) {
+        delegate?.didFindIncompatible(peer: peer, compatibility)
+    }
     public func didReceiveInvitation(from peer: Peer)    { delegate?.didReceiveInvitation(from: peer) }
     public func didReceiveReconnectInvitation(from peer: Peer) { delegate?.didReceiveReconnectInvitation(from: peer) }
     public func didCancelInvitation(from peer: Peer)     { delegate?.didCancelInvitation(from: peer) }

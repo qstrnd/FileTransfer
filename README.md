@@ -23,6 +23,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Connected devices move to the front, in the top row.
 - **Known Devices** (in the ⋯ menu) lists every device you've connected to, and when it was last here. Forget a device there; a forgotten one has to ask again, and can't finish what it was sending.
 - Auto-connect (in the ⋯ menu: Known Devices, the default, or Off) reconnects to devices you've connected to before when the app launches or comes back to the foreground, and shows "Connections are restored". A device outside the choice asks first.
+- Devices with different versions of the app connect as long as the versions fit. If one is too old for the other, both devices say which one needs an update, before anyone is asked and before anything is sent.
 - When someone disconnects, the other device shows it at once, also in the middle of a transfer. A keepalive ping notices a device that went away without saying so.
 - Close or leave the app and come back, also in the middle of a transfer: the devices connect again within seconds and the transfer goes on.
 - Connections last for as long as you stay in the app: opening a photo, a picker, How It Works or your profile doesn't end them. Change your emoji or name while connected, and the other devices see the new one at once.

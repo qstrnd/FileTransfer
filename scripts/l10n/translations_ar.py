@@ -215,6 +215,8 @@ AR_T = {
     "Too many wrong codes. The code has changed. Try again in {time}.": "عدد كبير من الرموز الخاطئة. تغيّر الرمز. حاول مجددًا بعد {time}.",
     "Connected": "متصل",
     "Send files": "إرسال ملفات",
+    "needs a newer version of FileTransfer to connect": "يحتاج إلى إصدار أحدث من FileTransfer للاتصال",
+    "Update FileTransfer on this device to connect to %@": "حدّث FileTransfer على هذا الجهاز للاتصال بـ %@",
     "FOLDER": "مجلد",
     "sent you a folder": "أرسل إليك مجلدًا",
     "Empty Folder": "مجلد فارغ",
