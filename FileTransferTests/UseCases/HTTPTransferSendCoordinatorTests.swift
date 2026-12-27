@@ -205,6 +205,28 @@ struct HTTPTransferSendCoordinatorTests {
         #expect(harness.uploadGate.requests.count == 2)
     }
 
+    @Test func aPausedUploadThatStandsStillAfterAReconnect_startsOverSoon() async {
+        let store = UnfinishedSendStore(folder: .temporaryDirectory.appending(path: UUID().uuidString))
+        let harness = Harness(store: store, checkEvery: .seconds(3600))
+        let url = harness.makeTempFile("a.mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let progress = harness.coordinator.sendFiles(
+            [FileToSend(url: url, name: "a.mov", index: 0, total: 1)], to: harness.peer, endpoint: harness.endpoint) { _ in }[0]
+        func uploads(_ count: Int) async -> Bool {
+            for _ in 0..<2000 where harness.uploadGate.requests.count < count { try? await Task.sleep(for: .milliseconds(2)) }
+            return harness.uploadGate.requests.count == count
+        }
+        #expect(await uploads(1))
+        harness.coordinator.hold(harness.peer)
+        #expect(progress.isPaused)
+        harness.coordinator.peerReady(harness.peer)
+        #expect(await uploads(2))
+
+        for _ in 0...HTTPTransferSendCoordinator.quietChecksAllowedUnproven { harness.coordinator.checkForStandstill() }
+        #expect(await uploads(3))
+        progress.cancel()
+    }
+
     @Test func noRoomOnTheOtherDevice_failsRightAway() async {
         let harness = Harness()
         let url = harness.makeTempFile("a.mov")

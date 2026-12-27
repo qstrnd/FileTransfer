@@ -9,14 +9,17 @@ final class ConnectionUploads: FileUploadGate {
     /// To the device that proved this key.
     private let connection: (_ key: String) -> PeerChannel.Connection?
     private let onChange: (_ isRunning: Bool) -> Void
+    /// How long a question may take. As long as one to the server.
+    private let questionTime: Duration
     private let turns: AsyncTurns
     private var running: [String: (key: String, task: Task<Void, Never>)] = [:] { didSet { onChange(!running.isEmpty) } }
 
     init(
-        atOnce: Int, connection: @escaping (_ key: String) -> PeerChannel.Connection?,
+        atOnce: Int, questionTime: Duration = .seconds(10), connection: @escaping (_ key: String) -> PeerChannel.Connection?,
         onChange: @escaping (_ isRunning: Bool) -> Void
     ) {
         turns = AsyncTurns(atOnce)
+        self.questionTime = questionTime
         self.connection = connection
         self.onChange = onChange
     }
@@ -68,13 +71,32 @@ final class ConnectionUploads: FileUploadGate {
 
     func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer {
         guard let connection = connection(request.serverKey) else { return .failed(.transport("not connected")) }
-        do {
-            let answer = try await PeerChannel.askForMissing(request, over: connection)
-            return MissingBytesAnswer(
-                status: answer.status, missing: answer.headers[TransferHTTPHeaders.missing.lowercased()], size: request.expectedBytes)
-        } catch {
-            return .failed(.transport(String(describing: error)))
+        // Whichever comes first. Nothing else notices a question that got lost,
+        // and the transfer would stand still for as long as the connection.
+        let (answers, continuation) = AsyncStream.makeStream(of: MissingBytesAnswer.self)
+        let question = Task {
+            do {
+                let answer = try await PeerChannel.askForMissing(request, over: connection)
+                continuation.yield(MissingBytesAnswer(
+                    status: answer.status, missing: answer.headers[TransferHTTPHeaders.missing.lowercased()], size: request.expectedBytes))
+            } catch {
+                continuation.yield(.failed(.transport(String(describing: error))))
+            }
         }
+        let limit = Task { [questionTime] in
+            // In steps: while this app is held up, the answer waits unread.
+            for _ in 0..<50 {
+                try? await Task.sleep(for: questionTime / 50)
+                if Task.isCancelled { return }
+            }
+            continuation.yield(.failed(.transport("no answer")))
+        }
+        defer {
+            question.cancel()
+            limit.cancel()
+        }
+        for await answer in answers { return answer }
+        return .failed(.cancelled)
     }
 }
 

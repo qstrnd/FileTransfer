@@ -51,12 +51,13 @@ public final class NetworkNearbyService: NearbySessionService {
     private var isUploading = false { didSet { updateScreen() } }
     public var onUpload: (@MainActor (any UploadConnection) -> Void)?
     func connection(to peer: Peer) -> PeerChannel.Connection? { links[peer.id]?.connection }
-    private lazy var connectionUploads = ConnectionUploads(atOnce: Self.filesAtOnce) { [weak self] key in
+    private lazy var connectionUploads = ConnectionUploads(atOnce: Self.filesAtOnce, questionTime: questionTime) { [weak self] key in
         self?.links.values.first { $0.phase == .connected && $0.peer.keyFingerprint == key }?.connection
     } onChange: { [weak self] in
         self?.isUploading = $0
     }
     private let introductionTime: Duration
+    private let questionTime: Duration
     private let keepScreenOn: @MainActor (Bool) -> Void
 
     /// A device found by Bonjour. One can be listed twice for a while: its
@@ -90,9 +91,11 @@ public final class NetworkNearbyService: NearbySessionService {
         // Longer than the prompt on the other device, so that one runs out first.
         requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
         introductionTime: Duration = .seconds(5),
+        questionTime: Duration = .seconds(10),
         keepScreenOn: @escaping @MainActor (Bool) -> Void = { ScreenAwakeKeeper.shared.keepAwake($0, for: .connection) }
     ) {
         self.introductionTime = introductionTime
+        self.questionTime = questionTime
         self.keepScreenOn = keepScreenOn
         source = certificate
         self.knownDevices = knownDevices
