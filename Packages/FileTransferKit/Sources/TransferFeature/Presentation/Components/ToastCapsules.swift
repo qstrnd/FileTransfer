@@ -16,6 +16,7 @@ struct ToastCapsuleShell<Content: View>: View {
             .shadow(color: .black.opacity(0.28), radius: 20, y: 5)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .padding(.top, 6)
+            .padding(.horizontal, 8)
     }
 }
 
