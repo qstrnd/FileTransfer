@@ -48,9 +48,22 @@ private final class TestClock { var now = Date(timeIntervalSince1970: 1_000_000)
 struct AdBannerViewModelTests {
     private let ads = MockAdGate()
     private let clock = TestClock()
+    private let usage = CountingUsageGate()
+
+    @Test func countsTheOfferAndThePurchase() async {
+        let gate = MockAdRemovalGate()
+        let vm = makeViewModel(gate)
+        vm.asksToRemove = true
+        gate.purchaseResult = .success(false)
+        await vm.removeAds()
+        #expect(usage.events == [.removeAdsOpened], "cancelled in the App Store's sheet")
+        gate.purchaseResult = .success(true)
+        await vm.removeAds()
+        #expect(usage.events == [.removeAdsOpened, .removeAdsBought])
+    }
 
     private func makeViewModel(_ gate: MockAdRemovalGate = MockAdRemovalGate()) -> AdBannerViewModel {
-        AdBannerViewModel(gate: gate, ads: ads, now: { [clock] in clock.now })
+        AdBannerViewModel(gate: gate, ads: ads, usage: usage, now: { [clock] in clock.now })
     }
 
     @Test func peopleWhoPaidNeverReachTheAdNetwork() async {

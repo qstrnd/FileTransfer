@@ -16,6 +16,7 @@ public final class SettingsMenuViewModel {
             defaults.set(historyRetention.rawValue, forKey: Self.retentionKey)
             historyStore.isRecordingEnabled = historyRetention.isRecordingEnabled
             cleanHistory()
+            if historyRetention != oldValue { usage?.count(.historyChanged(historyRetention)) }
             if historyRetention == .disabled, oldValue != .disabled, !historyStore.records.isEmpty {
                 asksToDeleteHistory = true
             }
@@ -32,12 +33,16 @@ public final class SettingsMenuViewModel {
     /// Which devices connect by themselves as they're discovered, and are let
     /// in without the accept/decline alert.
     var autoConnect: AutoConnect {
-        didSet { defaults.set(autoConnect.rawValue, forKey: Self.autoConnectKey) }
+        didSet {
+            defaults.set(autoConnect.rawValue, forKey: Self.autoConnectKey)
+            if autoConnect != oldValue { usage?.count(.autoConnectChanged(autoConnect)) }
+        }
     }
 
     private let historyStore: any TransferHistoryStoring
     private let attachmentCache: any AttachmentCacheGate
     private let defaults: UserDefaults
+    private let usage: (any UsageGate)?
 
     static let retentionKey = "ft.historyRetentionDays"
     public static let autoConnectKey = "ft.autoConnect"
@@ -47,11 +52,13 @@ public final class SettingsMenuViewModel {
     public init(
         historyStore: any TransferHistoryStoring,
         attachmentCache: any AttachmentCacheGate,
-        defaults: UserDefaults = .standard
+        defaults: UserDefaults = .standard,
+        usage: (any UsageGate)? = nil
     ) {
         self.historyStore = historyStore
         self.attachmentCache = attachmentCache
         self.defaults = defaults
+        self.usage = usage
         // Setting a property in init doesn't fire didSet, so read the persisted
         // retention here and run the launch-time clean explicitly below. When the
         // user hasn't chosen yet the key is absent (not 0), so default to 1 Month.

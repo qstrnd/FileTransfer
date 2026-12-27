@@ -38,6 +38,11 @@
 	<string>$(ADMOB_APP_ID)</string>
 	<key>AdMobNativeUnitID</key>
 	<string>$(ADMOB_NATIVE_UNIT_ID)</string>
+	<!-- Usage statistics; empty counts nothing. See docs/usage-statistics.md. -->
+	<key>TelemetryDeckAppID</key>
+	<string>$(TELEMETRYDECK_APP_ID)</string>
+	<key>TelemetryDeckNamespace</key>
+	<string>$(TELEMETRYDECK_NAMESPACE)</string>
 	<!-- Lets advertisers see which ads led to installs without tracking anyone.
 	     Google's list: developers.google.com/admob/ios/quick-start -->
 	<key>SKAdNetworkItems</key>

@@ -32,9 +32,9 @@ final class OutgoingBatchSender: Identifiable {
     /// Devices a Retry would send to: the batch failed for them and they
     /// haven't received it in an earlier attempt.
     private(set) var retryablePeerIDs: Set<Peer.ID> = []
-    /// Called when an attempt ends: true when every device got everything,
-    /// false when something failed or the user cancelled.
-    @ObservationIgnored var onEnd: (Bool) -> Void = { _ in }
+    /// Called when an attempt ends, with the size of the batch for all devices
+    /// together. Sent means that every device got everything.
+    @ObservationIgnored var onEnd: (SendOutcome, _ bytes: Double) -> Void = { _, _ in }
     /// Called when there's nothing more to show: sent, cancelled or closed.
     @ObservationIgnored var onClose: () -> Void = {}
 
@@ -122,7 +122,7 @@ final class OutgoingBatchSender: Identifiable {
     /// Stops every item still in flight and closes.
     func cancel() {
         guard let transfer else { return }
-        if !transfer.isComplete { onEnd(false) }
+        if !transfer.isComplete { onEnd(.cancelled, totalBytes) }
         log.info("cancel — stopping \(self.progresses.count) item(s)")
         let inFlight = progresses
         // Outcomes of the cancelled items must not reach the next attempt.
@@ -185,7 +185,7 @@ final class OutgoingBatchSender: Identifiable {
         pollingTask = nil
         // A resumed batch isn't the whole one, so it can't be sent again.
         retryablePeerIDs = send == nil ? [] : ledger.retryablePeers
-        onEnd(!transfer.hasFailed)
+        onEnd(transfer.hasFailed ? .failed : .sent, totalBytes)
         // One outcome haptic for the whole batch (all items, all devices).
         if transfer.hasFailed {
             haptics.heavy()
@@ -224,13 +224,15 @@ final class OutgoingBatchSender: Identifiable {
         }
     }
 
+    private var totalBytes: Double { progresses.reduce(0) { $0 + Double($1.totalUnitCount) } }
+
     private func startPolling() {
         pollingTask?.cancel()
         pollingTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(50))
                 guard let self, transfer != nil else { break }
-                let total = progresses.reduce(0.0) { $0 + Double($1.totalUnitCount) }
+                let total = totalBytes
                 let completed = progresses.reduce(0.0) { $0 + Double($1.completedUnitCount) }
                 if total > 0 { transfer?.progress = completed / total }
                 if transfer?.totalBytes != total { transfer?.totalBytes = total }

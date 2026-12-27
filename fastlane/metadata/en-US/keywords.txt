@@ -1,0 +1,1 @@
+share,photo,video,folder,android,data,mac,document,large,offline,drop,air,wireless,local,qr,browser

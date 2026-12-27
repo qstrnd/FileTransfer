@@ -8,7 +8,7 @@ An arrow means "imports". Everything points down; nothing in Core knows the app.
 
 ```mermaid
 graph TD
-  App["<b>App</b><br/>puts everything together, scenarios, AdMob"]
+  App["<b>App</b><br/>puts everything together, scenarios, AdMob, TelemetryDeck"]
   Widget["TransferWidget<br/>(extension)"]
   Share["ShareExtension<br/>(extension)"]
 
@@ -88,7 +88,7 @@ graph TD
 | HowItWorksFeature | FileTransferKit | The first-launch story and permissions | Domain, CoreSystemInterfaces, CoreUI |
 | OnboardingFeature | FileTransferKit | Name and emoji | Domain, CoreUtilities, CoreSystem, CoreUI |
 | TransferFeature | FileTransferKit | The main screen, the curtain, history and viewer | Domain, ShareHandoff, AdsFeature, CoreRating, CoreUI, CoreSystemInterfaces, CoreUtilities |
-| FileTransfer (app) | app target | Wiring, scenarios, AdMob, the web page's files | all |
+| FileTransfer (app) | app target | Wiring, scenarios, AdMob, TelemetryDeck, the web page's files | all |
 | TransferWidget | app target | The Live Activity, the Home Screen widget and the controls; reads the devices to offer from the App Group | LiveActivity, ShareHandoff |
 | ShareExtension | app target | The share sheet entry | ShareHandoff |
 

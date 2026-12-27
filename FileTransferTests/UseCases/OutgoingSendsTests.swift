@@ -97,12 +97,12 @@ struct OutgoingSendsTests {
 
     @Test func aFailedOneStaysUntilItIsClosed() throws {
         let sends = makeSends()
-        var ends: [Bool] = []
-        sends.onEnd = { ends.append($0) }
+        var ends: [SendOutcome] = []
+        sends.onEnd = { outcome, _ in ends.append(outcome) }
         start("film", to: fox, in: sends)
         start("notes", to: owl, in: sends)
         try finish("film", .failure(.peerUnreachable))
-        #expect(ends == [false])
+        #expect(ends == [.failed])
         #expect(sends.all.count == 2)
         sends.all[0].dismiss()
         #expect(sends.all.compactMap(\.title) == ["notes"])
