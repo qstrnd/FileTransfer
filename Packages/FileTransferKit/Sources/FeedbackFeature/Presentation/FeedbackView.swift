@@ -74,18 +74,9 @@ public struct FeedbackView: View {
 
     private var thanks: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 14) {
-                // Looks like "Sent!" after a transfer (`SendsCapsule`), larger
-                // because it stands alone.
-                HStack(spacing: 12) {
-                    Image(systemName: "checkmark.circle.fill").font(.title).foregroundStyle(.green)
-                    Text("Thank you!").font(.title3.weight(.semibold))
-                }
-                .padding(.leading, 16)
-                .padding(.trailing, 24)
-                .frame(minHeight: 60)
-                .glassEffect(.regular, in: .capsule)
-                .shadow(color: .black.opacity(0.16), radius: 16, y: 4)
+            VStack(spacing: 6) {
+                SentEnvelope().padding(.bottom, 16)
+                Text("Thank you!").font(.title2.weight(.bold))
                 Text("Your feedback was sent.").foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
