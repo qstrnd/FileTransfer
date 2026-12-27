@@ -40,6 +40,8 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+fastlane/store/
+*.profraw
 
 # Instruments
 *.trace

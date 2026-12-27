@@ -39,6 +39,7 @@ struct RootView: View {
                 .frame(width: 1, height: 1)
                 .accessibilityElement()
                 .accessibilityIdentifier("scenario.settled")
+                .task { await ScenarioWindowPicture.saveIfAsked() }
         }
         #endif
     }

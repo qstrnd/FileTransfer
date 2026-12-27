@@ -43,7 +43,7 @@ Most sharing starts in another app (Photos, Files, Safari), not in FileTransfer.
 9. ~~**Folders.** Send a folder as one item (zipped on the way, unpacked on arrival) and keep its structure. Effort: small to medium.~~ Done: a folder is chosen, dropped or shared like a file, arrives as a folder and opens in the app. It travels as one archive, so it resumes and is checked like any file; older versions and browsers get the ZIP. Left: real devices (4.4 and 4.5 in [TODO.md](TODO.md)).
 10. **Received files browser and search.** Opening a transfer now shows all its photos and documents in a viewer with thumbnails. Next: a view of everything received, grouped by type, and search across history. It becomes worth it as history grows with "Forever" retention. Effort: medium.
 11. ~~**Home Screen widget and Control Center control.** Open straight to sending the clipboard or the latest photo. Effort: small, after 7.~~ Done, with the browser QR code as the third choice, and a device to send to in the widget's settings.
-12. **Real ads: built, and the IDs are in.** Release builds on iPhone and iPad ask for live ads. Left: finishing the AdMob account, the consent message, `app-ads.txt` and the App Store privacy answers. Steps are in [docs/ads.md](docs/ads.md).
+12. **Real ads: built, and the IDs are in.** Release builds on iPhone and iPad ask for live ads. Left: finishing the AdMob account, the consent message and the App Store privacy answers. Steps are in [docs/ads.md](docs/ads.md).
 13. ~~**Connect Send Feedback.** A form in the menu instead of the web page. Effort: small.~~ Done. It takes up to 5 screenshots and one message a day, and arrives as an email through a small AWS service.
 
 ## Not planned

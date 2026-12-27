@@ -21,4 +21,27 @@ platform :ios do
     languages = options[:languages]&.split(",")
     capture_screenshots(languages ? { languages: languages } : {})
   end
+
+  desc "Put the listing texts (fastlane/metadata) into App Store Connect. Never submits for review."
+  lane :listing do |options|
+    key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_filepath: File.expand_path(ENV.fetch("ASC_KEY_FILE")),
+    )
+    (options[:platforms] || "ios,osx").split(",").each do |platform|
+      upload_to_app_store(
+        api_key: key,
+        app_identifier: "com.qstrnd.FileTransfer",
+        platform: platform,
+        app_version: "1.0",
+        metadata_path: "./fastlane/metadata",
+        skip_binary_upload: true,
+        skip_screenshots: true, # scripts/store-pictures/upload.rb sends those
+        submit_for_review: false,
+        run_precheck_before_submit: false,
+        force: true, # no HTML preview to confirm
+      )
+    end
+  end
 end
