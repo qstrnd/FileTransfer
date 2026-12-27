@@ -35,6 +35,7 @@ private final class SpyNearbyService: NearbySessionService {
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
     func acceptInvitation(from peer: Peer) { acceptCallCount += 1 }
     func declineInvitation(from peer: Peer) { declineCallCount += 1 }
+    func forget(_ peer: Peer) {}
     private(set) var cancelCalls: [Peer] = []
     func cancelConnection(to peer: Peer) { cancelCalls.append(peer) }
     func sendPing(to peer: Peer) { pingCalls.append(peer) }
@@ -979,7 +980,7 @@ struct SearchViewModelTests {
         #expect(vm.discoveredPeers.isEmpty)
     }
 
-    @Test func invitationCancelled_closesTheAlertAndSaysSo() {
+    @Test func invitationCancelled_closesTheAlertAndSaysSo() async {
         let (vm, service, toasts) = makeVMWithToast()
         let p = peer()
         vm.peerDiscovered(p)
@@ -992,7 +993,7 @@ struct SearchViewModelTests {
         #expect(service.acceptCallCount == 0)
         // The next request from the same device prompts again.
         vm.invitationReceived(from: p)
-        #expect(vm.pendingInvitationFrom == p)
+        #expect(await waitUntil { vm.pendingInvitationFrom == p })
     }
 
     /// A tap meant for the first device must not let the second one in.
@@ -1026,11 +1027,37 @@ struct SearchViewModelTests {
         #expect(vm.pendingInvitationFrom == third)
     }
 
+    /// Of a double tap, the second may come after the next request.
+    @Test func aRequestRightAfterAnAnswer_waitsToo() async {
+        let (vm, service, _) = makeVMWithToast()
+        let first = peer("🦊 Fox"), second = peer("🐬 Dolphin")
+        vm.invitationReceived(from: first)
+        vm.acceptInvitation()
+        vm.invitationReceived(from: second)
+        #expect(vm.pendingInvitationFrom == nil)
+        vm.acceptInvitation()
+        #expect(service.acceptCallCount == 1)
+        #expect(await waitUntil { vm.pendingInvitationFrom == second })
+    }
+
+    /// The person may just not be there.
+    @Test func requestsNobodyAnswered_areNoRefusals() async {
+        let (vm, _, _) = makeVMWithToast()
+        let fox = peer("🦊 Fox")
+        for _ in 0..<4 {
+            vm.invitationReceived(from: fox)
+            #expect(await waitUntil { vm.pendingInvitationFrom == fox })
+            await vm.requestRanOut(fox)
+            vm.invitationCancelled(by: fox)
+        }
+    }
+
     @Test func aDeviceThatKeepsAsking_isRefusedWithoutAPrompt() async {
         let (vm, service, _) = makeVMWithToast()
         let fox = peer("🦊 Fox")
         for _ in 0..<3 {
             vm.invitationReceived(from: fox)
+            #expect(await waitUntil { vm.pendingInvitationFrom == fox })
             vm.declineInvitation()
         }
         #expect(service.declineCallCount == 3)
@@ -1038,7 +1065,7 @@ struct SearchViewModelTests {
         #expect(vm.pendingInvitationFrom == nil && service.declineCallCount == 4)
         // Others can still ask.
         vm.invitationReceived(from: Peer(displayName: "🦉 Owl", deviceID: UUID(), keyFingerprint: "another key"))
-        #expect(vm.pendingInvitationFrom?.displayName == "🦉 Owl")
+        #expect(await waitUntil { vm.pendingInvitationFrom?.displayName == "🦉 Owl" })
     }
 
     // MARK: - reconnectInvitationReceived

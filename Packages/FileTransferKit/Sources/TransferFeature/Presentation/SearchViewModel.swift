@@ -40,6 +40,8 @@ public final class SearchViewModel {
         didSet { if pendingInvitationFrom == nil, oldValue != nil { showNextRequest() } }
     }
     @ObservationIgnored private var requests = ConnectionRequestQueue()
+    /// Between two prompts.
+    @ObservationIgnored private var requestPause: Task<Void, Never>?
     /// Set briefly when an incoming invitation expires before the user responds.
     var expiredInvitationFrom: Peer? = nil
     /// Set when a text message arrives; cleared when the user dismisses the alert.
@@ -1374,8 +1376,11 @@ extension SearchViewModel: PeerSessionEvents {
     private func isAsking(_ peer: Peer) -> Bool { pendingInvitationFrom == peer || requests.waiting.contains(peer) }
 
     private func showNextRequest() {
-        Task {
+        requestPause?.cancel()
+        requestPause = Task {
             try? await Task.sleep(for: ConnectionRequestQueue.pause)
+            guard !Task.isCancelled else { return }
+            requestPause = nil
             guard pendingInvitationFrom == nil, let peer = requests.next() else { return }
             pendingInvitationFrom = peer
             haptics.warning()
@@ -1384,7 +1389,7 @@ extension SearchViewModel: PeerSessionEvents {
 
     /// Shows the accept/decline prompt, once it's this device's turn.
     private func askToAccept(_ peer: Peer) {
-        switch requests.add(peer, shown: pendingInvitationFrom) {
+        switch requests.add(peer, shown: pendingInvitationFrom, isPausing: requestPause != nil) {
         case .show:
             pendingInvitationFrom = peer
             haptics.warning()
@@ -1403,17 +1408,22 @@ extension SearchViewModel: PeerSessionEvents {
         Task {
             try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout))
             guard requestIDs[peer.id] == requestID, isAsking(peer) else { return }
-            requests.remove(peer)
-            guard pendingInvitationFrom == peer else { return service.declineInvitation(from: peer) }
-            requests.turnedDown(peer)
-            log.info("didReceiveInvitation — timeout; auto-dismissing alert for \(peer.displayName, privacy: .private(mask: .hash))")
-            withAnimation {
-                pendingInvitationFrom = nil
-                expiredInvitationFrom = peer
-            }
-            try? await Task.sleep(for: .seconds(4))
-            withAnimation { expiredInvitationFrom = nil }
+            await requestRanOut(peer)
         }
+    }
+
+    /// Nobody answered. That's no refusal: the person may just not be there.
+    // Internal so tests don't have to wait for it.
+    func requestRanOut(_ peer: Peer) async {
+        requests.remove(peer)
+        guard pendingInvitationFrom == peer else { return service.declineInvitation(from: peer) }
+        log.info("didReceiveInvitation — timeout; auto-dismissing alert for \(peer.displayName, privacy: .private(mask: .hash))")
+        withAnimation {
+            pendingInvitationFrom = nil
+            expiredInvitationFrom = peer
+        }
+        try? await Task.sleep(for: .seconds(4))
+        withAnimation { expiredInvitationFrom = nil }
     }
 
     public func reconnectInvitationReceived(from peer: Peer) {

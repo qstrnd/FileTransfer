@@ -22,8 +22,10 @@ public nonisolated struct ConnectionRequestQueue: Sendable {
 
     public init() {}
 
-    /// - Parameter shown: the device on screen, if any.
-    public mutating func add(_ peer: Peer, shown: Peer?, now: Date = .now) -> Decision {
+    /// - Parameters:
+    ///   - shown: the device on screen, if any.
+    ///   - isPausing: a prompt was just closed, and another tap may follow.
+    public mutating func add(_ peer: Peer, shown: Peer?, isPausing: Bool = false, now: Date = .now) -> Decision {
         refusals.removeAll { now.timeIntervalSince($0.date) > Self.refusalsCountFor }
         guard refusals.count < Self.refusalsAltogether,
               refusals.count(where: { $0.device == Self.name(peer) }) < Self.refusalsPerDevice else { return .refuse }
@@ -33,7 +35,7 @@ public nonisolated struct ConnectionRequestQueue: Sendable {
             waiting[index] = peer
             return .wait
         }
-        guard shown != nil || !waiting.isEmpty else { return .show }
+        guard shown != nil || isPausing || !waiting.isEmpty else { return .show }
         guard waiting.count < Self.maxWaiting else { return .refuse }
         waiting.append(peer)
         return .wait
@@ -43,7 +45,7 @@ public nonisolated struct ConnectionRequestQueue: Sendable {
     public mutating func remove(_ peer: Peer) { waiting.removeAll { $0 == peer } }
     public mutating func removeAll() { waiting = [] }
 
-    /// The user said no, or didn't answer in time.
+    /// The user said no.
     public mutating func turnedDown(_ peer: Peer, now: Date = .now) { refusals.append((Self.name(peer), now)) }
     /// The user let it in after all.
     public mutating func accepted(_ peer: Peer) { refusals.removeAll { $0.device == Self.name(peer) } }

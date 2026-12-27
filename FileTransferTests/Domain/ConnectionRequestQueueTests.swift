@@ -31,6 +31,14 @@ struct ConnectionRequestQueueTests {
         expect(queue.add(peers[2], shown: nil), .wait)
     }
 
+    /// Nor does one that arrives right after an answer, where another tap may land.
+    @Test func aRequestAfterAnAnswer_waitsForThePause() {
+        var queue = ConnectionRequestQueue()
+        let fox = peer(0)
+        expect(queue.add(fox, shown: nil, isPausing: true), .wait)
+        expect(queue.next(), fox)
+    }
+
     @Test func refusalsAreForgottenInTime_orWhenLetIn() {
         var queue = ConnectionRequestQueue()
         let fox = peer(0), start = Date.now
