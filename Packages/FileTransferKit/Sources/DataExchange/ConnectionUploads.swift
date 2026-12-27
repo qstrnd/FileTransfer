@@ -10,7 +10,7 @@ final class ConnectionUploads: FileUploadGate {
     private let connection: (_ key: String) -> PeerChannel.Connection?
     private let onChange: (_ isRunning: Bool) -> Void
     private let turns: AsyncTurns
-    private var running: [String: Task<Void, Never>] = [:] { didSet { onChange(!running.isEmpty) } }
+    private var running: [String: (key: String, task: Task<Void, Never>)] = [:] { didSet { onChange(!running.isEmpty) } }
 
     init(
         atOnce: Int, connection: @escaping (_ key: String) -> PeerChannel.Connection?,
@@ -23,8 +23,8 @@ final class ConnectionUploads: FileUploadGate {
 
     @discardableResult
     func upload(_ request: FileUploadRequest) -> Progress {
-        running[request.itemKey]?.cancel()
-        running[request.itemKey] = Task { [weak self, turns] in
+        running[request.itemKey]?.task.cancel()
+        running[request.itemKey] = (request.serverKey, Task { [weak self, turns] in
             var outcome = FileUploadOutcome.transport("not connected")
             do {
                 try await turns.take()
@@ -44,15 +44,26 @@ final class ConnectionUploads: FileUploadGate {
             guard !Task.isCancelled, let self else { return }
             running[request.itemKey] = nil
             events?.uploadFinished(itemKey: request.itemKey, outcome: outcome)
-        }
+        })
         return Progress(totalUnitCount: max(1, request.expectedBytes))
     }
 
     func cancelUploads(withPrefix prefix: String) {
-        for (key, task) in running where key.hasPrefix(prefix) {
-            task.cancel()
-            running[key] = nil
+        for (itemKey, upload) in running where itemKey.hasPrefix(prefix) {
+            upload.task.cancel()
+            running[itemKey] = nil
         }
+    }
+
+    /// The connection to the device that proved `key` is over. Its uploads
+    /// might not notice for a minute.
+    func end(to key: String) {
+        let ended = running.filter { $0.value.key == key }
+        for (itemKey, upload) in ended {
+            upload.task.cancel()
+            running[itemKey] = nil
+        }
+        for itemKey in ended.keys { events?.uploadFinished(itemKey: itemKey, outcome: .transport("the connection ended")) }
     }
 
     func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer {

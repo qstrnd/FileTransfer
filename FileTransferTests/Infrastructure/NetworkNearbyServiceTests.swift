@@ -34,7 +34,7 @@ struct NetworkNearbyServiceTests {
         var known: [UUID] = []
         let announcement: DeviceAnnouncement
 
-        init(_ name: String, certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30)) {
+        init(_ name: String, certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30), introductionTime: Duration = .seconds(5)) {
             self.name = name
             let own = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
             self.certificate = own
@@ -43,7 +43,7 @@ struct NetworkNearbyServiceTests {
             let knows = Known()
             let screen = Screen()
             service = NetworkNearbyService(
-                certificate: own, knownDevices: { knows.device?.known ?? [] }, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout,
+                certificate: own, knownDevices: { knows.device?.known ?? [] }, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout, introductionTime: introductionTime,
                 keepScreenOn: { screen.onChange($0) })
             screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
             knows.device = self
@@ -224,6 +224,47 @@ struct NetworkNearbyServiceTests {
             fox.service.stop()
             owl.service.stop()
         }
+    }
+
+    /// What someone said before a busy moment is read after it.
+    @Test(arguments: [2, 5]) func aRequestSurvivesAppsBeingHeldUp(after milliseconds: Int) async {
+        let fox = Device("🦊 Fox"), owl = Device("🦉 Owl", introductionTime: .milliseconds(500))
+        defer { fox.service.stop(); owl.service.stop() }
+        owl.acceptsAll = true
+        await fox.finds(owl)
+        fox.service.connect(to: owl.peer, isReconnect: false)
+        try? await Task.sleep(for: .milliseconds(milliseconds))
+        Self.holdUp()
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" }, "\(fox.events) \(owl.events)")
+    }
+
+    private static func holdUp() { usleep(600_000) }
+
+    /// Those over the limit are turned away, and the device goes on. Before
+    /// iOS 26.4 the system stops the app when it's the last to hold one.
+    @Test func tooManyStrangers_areTurnedAway() async throws {
+        let owl = Device("🦉 Owl")
+        defer { owl.service.stop() }
+        let crowd = (0..<(NetworkNearbyService.maxStrangersPerHost + 4)).map { Device("\($0)") }
+        defer { crowd.forEach { $0.service.stop() } }
+        for one in crowd { await one.finds(owl) }
+        for one in crowd { one.service.connect(to: owl.peer, isReconnect: false) }
+        let limit = NetworkNearbyService.maxStrangersPerHost
+        func asked() -> Int { owl.events.filter { $0.hasPrefix("asked") }.count }
+        #expect(await Self.wait { asked() == limit })
+        // The others hear nothing. As long as the system may take to clean up.
+        for _ in 0..<150 { try? await Task.sleep(for: .milliseconds(10)) }
+        #expect(asked() == limit)
+
+        // There's room again once the others are gone.
+        crowd.forEach { $0.service.stop() }
+        #expect(await Self.wait { owl.events.filter { $0.hasPrefix("cancelled") }.count >= limit })
+        let fox = Device("🦊 Fox")
+        defer { fox.service.stop() }
+        owl.acceptsAll = true
+        await fox.finds(owl)
+        fox.service.connect(to: owl.peer, isReconnect: false)
+        #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
     }
 
     // MARK: - Identity

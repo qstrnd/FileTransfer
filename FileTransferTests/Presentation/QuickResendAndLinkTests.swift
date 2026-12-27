@@ -23,6 +23,7 @@ private final class SpyNearbyService: NearbySessionService {
     func send(text: String, to peer: Peer) { sendTextCalls.append((text, peer)) }
     func acceptInvitation(from peer: Peer) {}
     func declineInvitation(from peer: Peer) {}
+    func forget(_ peer: Peer) {}
     func sendPing(to peer: Peer) {}
     func disconnect(from peer: Peer) {}
     func refreshDiscovery() {}

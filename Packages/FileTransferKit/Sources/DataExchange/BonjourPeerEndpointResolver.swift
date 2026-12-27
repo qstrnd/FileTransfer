@@ -31,7 +31,11 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
         return parameters
     }
 
-    public init() {}
+    /// How long an address may take to answer. One that's out of reach never
+    /// says so, and a transfer that waits for it could go another way.
+    private let probeTime: Duration
+
+    public init(probeTime: Duration = .seconds(5)) { self.probeTime = probeTime }
 
     // MARK: - PeerEndpointResolving
 
@@ -103,7 +107,8 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
 
     // MARK: - Browse + resolve
 
-    private func browseResultsChanged(_ endpoints: [NWEndpoint]) {
+    // Internal for tests.
+    func browseResultsChanged(_ endpoints: [NWEndpoint]) {
         var current: [DeviceAnnouncement: NWEndpoint] = [:]
         for endpoint in endpoints {
             guard case .service(let name, _, _, _) = endpoint, let announcement = DeviceAnnouncement(instance: name) else { continue }
@@ -142,6 +147,12 @@ public final class BonjourPeerEndpointResolver: PeerEndpointResolving {
             }
         }
         probe.start(queue: .main)
+        Task { [weak self, probeTime] in
+            try? await Task.sleep(for: probeTime)
+            guard let self, probes[announcement] === probe else { return }
+            Self.log.warning("probe got no answer")
+            probeCompleted(announcement, remote: nil)
+        }
     }
 
     private func probeCompleted(_ announcement: DeviceAnnouncement, remote: NWEndpoint?) {

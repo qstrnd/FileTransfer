@@ -34,6 +34,8 @@ public final class BrowserAwareNearbyService: NearbySessionService {
         if let visitor = browser.visitor(for: peer) { browser.remove(visitor) } else { nearby.disconnect(from: peer) }
     }
 
+    public func forget(_ peer: Peer) { nearby.forget(peer) }
+
     public func send(text: String, to peer: Peer) {
         if let visitor = browser.visitor(for: peer) { browser.share(text: text, with: visitor) } else { nearby.send(text: text, to: peer) }
     }

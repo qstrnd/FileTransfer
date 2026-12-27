@@ -607,6 +607,32 @@ struct ResumableTransferTests {
         #expect(owl.received.isEmpty)
     }
 
+    // MARK: - Reconnecting
+
+    /// What was on the old connection must not wait there for its time to run out.
+    @Test func aReconnectGoesOnAtOnce_overTheConnection() async throws {
+        let foxID = Identity("🦊 Fox"), owlID = Identity("🦉 Owl")
+        let fox = Device(foxID), owl = Device(owlID)
+        defer { fox.end(); owl.end() }
+        await connect(fox, to: owl, reachesServer: false)
+        let film = try makeFile(200)
+        var wasCut = false
+        owl.onBytes = { [fox] in
+            guard $0 > 50 << 20, !wasCut else { return }
+            wasCut = true
+            fox.direct.disconnect(from: owlID.peer)
+            #expect(!fox.screenStaysOn, "nothing is left on the old connection")
+        }
+        var results: [Result<Void, TransferSendError>] = []
+        _ = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }
+        #expect(await Self.wait { wasCut && !fox.isConnected && !owl.isConnected })
+        await connect(fox, to: owl, reachesServer: false)
+        // Well before the minute an upload may stand still.
+        #expect(await Self.wait(polls: 2000) { !results.isEmpty })
+        #expect(throws: Never.self) { try results.first?.get() }
+        #expect(try digest(of: owl.received["film.mov"]) == film.digest)
+    }
+
     // MARK: - Forgetting
 
     /// It may otherwise finish what it began, also without a connection.

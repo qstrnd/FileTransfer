@@ -149,6 +149,33 @@ struct HTTPTransferSendCoordinatorTests {
         progress.cancel()
     }
 
+    /// It may still be on the network the other device just left.
+    @Test func anUploadThatStandsStillAfterAReconnect_startsOverSoon() async {
+        let harness = Harness(checkEvery: .seconds(3600))
+        let url = harness.makeTempFile("a.mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        _ = harness.coordinator.sendFiles(
+            [FileToSend(url: url, name: "a.mov", index: 0, total: 1)], to: harness.peer, endpoint: harness.endpoint) { _ in }
+        await harness.settle()
+        let quick = HTTPTransferSendCoordinator.quietChecksAllowedUnproven + 1
+        for _ in 0..<quick { harness.coordinator.checkForStandstill() }
+        for _ in 0..<50 { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(harness.uploadGate.requests.count == 1, "nothing happened to the connection")
+
+        harness.coordinator.peerReady(harness.peer)
+        for _ in 0..<quick { harness.coordinator.checkForStandstill() }
+        for _ in 0..<2000 where harness.uploadGate.requests.count < 2 { try? await Task.sleep(for: .milliseconds(2)) }
+        #expect(harness.uploadGate.requests.count == 2)
+
+        // Once something moves, it's as patient as before.
+        harness.coordinator.peerReady(harness.peer)
+        let request = harness.uploadGate.requests[1]
+        harness.coordinator.uploadProgressed(itemKey: request.itemKey, sentBytes: 1, totalBytes: request.expectedBytes)
+        for _ in 0..<quick { harness.coordinator.checkForStandstill() }
+        for _ in 0..<50 { try? await Task.sleep(for: .milliseconds(1)) }
+        #expect(harness.uploadGate.requests.count == 2)
+    }
+
     @Test func noRoomOnTheOtherDevice_failsRightAway() async {
         let harness = Harness()
         let url = harness.makeTempFile("a.mov")

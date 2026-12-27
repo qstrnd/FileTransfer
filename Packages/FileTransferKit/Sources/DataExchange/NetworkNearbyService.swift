@@ -56,6 +56,7 @@ public final class NetworkNearbyService: NearbySessionService {
     } onChange: { [weak self] in
         self?.isUploading = $0
     }
+    private let introductionTime: Duration
     private let keepScreenOn: @MainActor (Bool) -> Void
 
     /// A device found by Bonjour. One can be listed twice for a while: its
@@ -88,8 +89,10 @@ public final class NetworkNearbyService: NearbySessionService {
         usesBonjour: Bool = true,
         // Longer than the prompt on the other device, so that one runs out first.
         requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
+        introductionTime: Duration = .seconds(5),
         keepScreenOn: @escaping @MainActor (Bool) -> Void = { ScreenAwakeKeeper.shared.keepAwake($0, for: .connection) }
     ) {
+        self.introductionTime = introductionTime
         self.keepScreenOn = keepScreenOn
         source = certificate
         self.knownDevices = knownDevices
@@ -139,6 +142,7 @@ public final class NetworkNearbyService: NearbySessionService {
         links = [:]
         for link in open { hangUp(link) }
         uploadAuthorizer.revokeAll()
+        for link in open { link.peer.keyFingerprint.map(connectionUploads.end) }
     }
 
     /// The system stops both when the network changes under them.
@@ -320,14 +324,18 @@ public final class NetworkNearbyService: NearbySessionService {
         let endpoint = connection.remoteEndpoint
         guard strangers.add(endpoint) else {
             Self.log.warning("too many requests — refusing one")
-            return
+            return PeerChannel.letGo(of: connection)
         }
         let link = PeerLink(peer: Peer(displayName: ""), phase: .asking, connection: connection)
         link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
         link.run(Task { [weak self] in
-            // Someone who connects has to say who they are.
-            try? await Task.sleep(for: .seconds(5))
-            guard !Task.isCancelled, link.peer.deviceID == nil else { return }
+            // Someone who connects has to say who they are. Counted in steps:
+            // while this app is held up, what they said waits unread.
+            for _ in 0..<50 {
+                guard let step = self?.introductionTime else { return }
+                try? await Task.sleep(for: step / 50)
+                guard !Task.isCancelled, link.peer.deviceID == nil else { return }
+            }
             self?.ended(link)
         })
         _ = await link.isAccepted()
@@ -414,6 +422,9 @@ public final class NetworkNearbyService: NearbySessionService {
         Task { self.delegate?.didDisconnect(peer: peer) }
     }
 
+    /// What it was allowed ends with its connection.
+    public func forget(_ peer: Peer) { disconnect(from: peer) }
+
     private func hangUp(_ link: PeerLink) {
         switch link.phase {
         case .dialing: link.close(saying: .cancelled)
@@ -424,6 +435,8 @@ public final class NetworkNearbyService: NearbySessionService {
 
     private func forgetToken(of link: PeerLink) {
         if let id = link.peer.deviceID { uploadAuthorizer.revoke(peerDeviceID: id) }
+        // They'd stay on a connection nobody answers any more, and keep it open.
+        if link.phase != .asking, let key = link.peer.keyFingerprint { connectionUploads.end(to: key) }
     }
 
     /// The link is over, from their side or because the network went.

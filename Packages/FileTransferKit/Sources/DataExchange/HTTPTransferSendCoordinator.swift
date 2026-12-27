@@ -162,6 +162,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         /// Checks in a row during which nothing moved.
         var quietChecks = 0
         var isSaveDue = false
+        /// Its uploads may be from before the network broke, and lead nowhere.
+        var isUnproven = false
 
         init(transferID: String, peer: Peer, endpoint: PeerEndpoint?) {
             self.transferID = transferID
@@ -582,6 +584,10 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             batch.pass = livePass(of: batch) ?? batch.pass
             batch.endpoint = endpointResolver.cachedEndpoint(for: id) ?? batch.endpoint
             batch.searchTask?.cancel()
+            if batch.isActive {
+                batch.isUnproven = true
+                batch.quietChecks = 0
+            }
             goOn(batch)
         }
     }
@@ -598,10 +604,13 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private let checkEvery: Duration
     /// A minute. Counted in checks, not on the clock: time the app was suspended
     /// says nothing about the upload.
-    private static let quietChecksAllowed = 30
+    static let quietChecksAllowed = 30
     /// When the connection to the peer is over as well, it's most likely gone.
     /// In the background that connection ends anyway, while uploads go on.
     private static let quietChecksAllowedAlone = 4
+    /// Right after the peer connected again. Starting over from where it is
+    /// costs little.
+    static let quietChecksAllowedUnproven = 4
 
     /// The system keeps trying an upload that stands still without telling, so
     /// this looks for itself.
@@ -611,13 +620,18 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         Task { [weak self] in
             while let self, !self.isIdle {
                 try? await Task.sleep(for: self.checkEvery)
-                for batch in self.batches.values where batch.isActive { self.checkForStandstill(batch) }
+                self.checkForStandstill()
             }
             self?.isWatching = false
         }
     }
 
     private static let questionsAtOnce = 8
+
+    /// Internal so tests can check without waiting.
+    func checkForStandstill() {
+        for batch in batches.values where batch.isActive { checkForStandstill(batch) }
+    }
 
     private func checkForStandstill(_ batch: Batch) {
         batch.quietChecks += 1
@@ -629,8 +643,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             .prefix(Self.questionsAtOnce)
             .forEach { askWhetherItArrived($0, in: batch) }
         let isAlone = store != nil && livePass(of: batch) == nil && !isInBackground
-        guard batch.quietChecks > (isAlone ? Self.quietChecksAllowedAlone : Self.quietChecksAllowed) else { return }
+        let allowed = isAlone ? Self.quietChecksAllowedAlone
+            : batch.isUnproven ? Self.quietChecksAllowedUnproven : Self.quietChecksAllowed
+        guard batch.quietChecks > allowed else { return }
         batch.quietChecks = 0
+        batch.isUnproven = false
         for item in batch.items.values {
             guard case .uploading(let attempt) = item.state, !item.running.isEmpty else { continue }
             guard !isAlone else {
@@ -930,6 +947,7 @@ extension HTTPTransferSendCoordinator: FileUploadEvents {
               case .uploading = item.state, item.running[itemKey] != nil else { return }
         item.running[itemKey]!.sent = sentBytes
         batch.quietChecks = 0
+        batch.isUnproven = false
         let sent = item.arrived + item.running.values.reduce(0) { $0 + $1.sent }
         guard let shown = item.delivery.sent(min(sent, item.progress.totalUnitCount)) else { return }
         item.progress.completedUnitCount = shown

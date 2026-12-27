@@ -740,6 +740,7 @@ private final class PreviewNearbyService: NearbySessionService {
     func send(text: String, to peer: Peer) {}
     func acceptInvitation(from peer: Peer) {}
     func declineInvitation(from peer: Peer) {}
+    func forget(_ peer: Peer) {}
 }
 
 @MainActor

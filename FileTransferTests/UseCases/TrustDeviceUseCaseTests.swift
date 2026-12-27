@@ -16,6 +16,7 @@ struct TrustDeviceUseCaseTests {
         func disconnect(from peer: Peer) {}
         func acceptInvitation(from peer: Peer) {}
         func declineInvitation(from peer: Peer) {}
+        func forget(_ peer: Peer) {}
         func refreshDiscovery() {}
         func send(text: String, to peer: Peer) {}
         func compareKeys(with peer: Peer) { asked.append(peer) }

@@ -143,6 +143,7 @@ private enum PreviewSupport {
         func send(text: String, to peer: Peer) {}
         func acceptInvitation(from peer: Peer) {}
         func declineInvitation(from peer: Peer) {}
+        func forget(_ peer: Peer) {}
     }
 
     private final class PreviewLocalNetworkAccessGate: LocalNetworkAccessGate {

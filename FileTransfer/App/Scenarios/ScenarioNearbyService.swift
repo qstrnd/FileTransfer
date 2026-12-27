@@ -58,6 +58,7 @@ final class ScenarioNearbyService: NearbySessionService {
     }
 
     func declineInvitation(from peer: Peer) {}
+    func forget(_ peer: Peer) {}
 
     func send(text: String, to peer: Peer) {}
 

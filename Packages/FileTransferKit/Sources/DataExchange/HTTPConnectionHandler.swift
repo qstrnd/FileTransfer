@@ -246,7 +246,9 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         isReusable = !wantsClose
         fileSize = part?.size ?? length
         offset = part?.range.lowerBound ?? 0
-        claim = room.claim(length, whole: fileSize - store.receivedCount(of: itemKey, from: senderID))
+        claim = room.claim(
+            length, whole: fileSize - store.receivedCount(of: itemKey, from: senderID),
+            of: "\(senderID)/\(itemKey)")
         guard claim != nil else {
             finish(.failed("not enough free space for \(fileSize) bytes"), response: .payloadTooLarge)
             return
