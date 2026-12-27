@@ -86,6 +86,7 @@
 		A1628F382FE9C5CC00A4A1D3 /* FileTransferUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FileTransferUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF17DEC0DE00000000000001 /* TransferWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TransferWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		5E4AEE7E0000000000000001 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD5C0F1600000000000000A1 /* Ads.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Ads.xcconfig; path = Config/Ads.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -227,6 +228,7 @@
 				5E4AEE7E0000000000000005 /* ShareExtension */,
 				A1628F312FE9C5CC00A4A1D3 /* FileTransferTests */,
 				A1628F3B2FE9C5CC00A4A1D3 /* FileTransferUITests */,
+				AD5C0F1600000000000000A1 /* Ads.xcconfig */,
 				A1628F1E2FE9C5CA00A4A1D3 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -598,9 +600,8 @@
 		};
 		A1628F432FE9C5CC00A4A1D3 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = AD5C0F1600000000000000A1 /* Ads.xcconfig */;
 			buildSettings = {
-				ADMOB_APP_ID = "ca-app-pub-3940256099942544~1458002511";
-				ADMOB_NATIVE_UNIT_ID = "ca-app-pub-3940256099942544/3986624511";
 				ASSETCATALOG_COMPILER_APPICON_NAME = FileTransferIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = FileTransfer/FileTransfer.entitlements;
