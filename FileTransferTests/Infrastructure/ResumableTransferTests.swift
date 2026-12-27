@@ -534,6 +534,16 @@ struct ResumableTransferTests {
         #expect(owl.received.isEmpty)
     }
 
+    @Test(arguments: ["content", "Content", "v1.2", "Trip.zip"]) func aFolderKeepsItsName(name: String) async throws {
+        let trip = try makeFolder(1)
+        defer { try? FileManager.default.removeItem(at: trip.url) }
+        let archive = try await FolderPacker().archive(of: trip.url, named: name)
+        let folder = try #require(await FolderUnpacker.unpack(archive, named: name))
+        #expect(folder.lastPathComponent == name && folder.isDirectory)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == ["Day 1", "Plan.txt"])
+        try? FileManager.default.removeItem(at: folder.deletingLastPathComponent())
+    }
+
     /// What says it's a folder but isn't one arrives as it is.
     @Test func anArchiveThatCantBeUnpackedStays() async throws {
         let file = try makeFile(1)

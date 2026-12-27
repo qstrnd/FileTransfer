@@ -15,7 +15,8 @@ nonisolated enum FolderUnpacker {
             // Together the files aren't larger than the archive.
             guard let size = archive.sizeOnDisk, let claim = room.claim(size) else { throw CocoaError(.fileWriteOutOfSpace) }
             defer { withExtendedLifetime(claim) {} }
-            let content = place.appending(path: "content")
+            // Not a name the folder could have.
+            let content = place.appending(path: UUID().uuidString)
             try FileManager.default.createDirectory(at: content, withIntermediateDirectories: true)
             try StoredZipReader.unpack(archive, into: content)
             let items = try FileManager.default.contentsOfDirectory(atPath: content.path(percentEncoded: false))
