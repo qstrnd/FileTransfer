@@ -245,6 +245,9 @@ public final class SearchViewModel {
     private var backgroundGraceTimer: Task<Void, Never>?
     private var backgroundGraceTaskID: UIBackgroundTaskIdentifier = .invalid
 
+    /// A request nobody answered is over after this.
+    private let requestTimeout: Duration
+
     public init(
         emoji: String,
         name: String,
@@ -266,8 +269,10 @@ public final class SearchViewModel {
         closeScreens: @escaping () -> Void = { OpenScreens.closeForSharedItems() },
         isScreenClear: @escaping () -> Bool = { OpenScreens.areNone },
         rating: AskForRatingUseCase? = nil,
+        requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout),
         onBack: @escaping () -> Void
     ) {
+        self.requestTimeout = requestTimeout
         self.linkHandler = linkHandler
         self.closeScreens = closeScreens
         self.isScreenClear = isScreenClear
@@ -565,7 +570,7 @@ public final class SearchViewModel {
         // Failsafe: fires 3 s after the request times out, so the service's own
         // didDisconnect has a chance to set the proper .rejected state first.
         Task {
-            try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout + 3))
+            try? await Task.sleep(for: requestTimeout + .seconds(3))
             // A cancelled attempt's timer must not end the one after it.
             if peerStates[peer] == .connecting, connectAttempts[peer.id] == attempt {
                 log.warning("connect — failsafe fired for \(peer.displayName, privacy: .private(mask: .hash)); resetting to idle")
@@ -1407,7 +1412,7 @@ extension SearchViewModel: PeerSessionEvents {
         // Auto-dismiss the alert once the request times out so the alert
         // does not linger forever. Show a brief banner so the user knows why it disappeared.
         Task {
-            try? await Task.sleep(for: .seconds(ConnectionPolicy.requestTimeout))
+            try? await Task.sleep(for: requestTimeout)
             guard requestIDs[peer.id] == requestID, isAsking(peer) else { return }
             await requestRanOut(peer)
         }
