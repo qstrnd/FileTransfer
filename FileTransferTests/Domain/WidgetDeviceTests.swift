@@ -40,6 +40,14 @@ struct LaunchRequestTests {
 struct WidgetDeviceStoreTests {
     private let name = "WidgetDeviceStoreTests-\(UUID().uuidString)"
 
+    @Test func aDeviceIsFoundByItsEarlierID() throws {
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let store = WidgetDeviceStore(defaults: defaults), earlier = UUID()
+        _ = store.share([WidgetDevice(id: UUID(), name: "🦊 Clever Fox", earlierIDs: [earlier])])
+        #expect(store.devices.first?.wasCalled(earlier) == true && store.devices.first?.wasCalled(UUID()) == false)
+    }
+
     @Test func sharesDevices_andSaysWhenTheyChanged() throws {
         let defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }

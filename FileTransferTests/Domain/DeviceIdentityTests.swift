@@ -47,6 +47,14 @@ struct DeviceIdentityTests {
         let fox = try #require(records.first { $0.deviceID == UUID(deviceKey: key) })
         #expect(fox.displayName == "🦊 Fox" && fox.lastSent != nil && fox.keyFingerprint == key)
         #expect(records.count == 2)
+        // Widgets and shortcuts still ask for it by the old ones.
+        #expect(old[..<2].allSatisfy { fox.wasCalled($0.deviceID) } && fox.wasCalled(fox.deviceID) && !fox.wasCalled(old[2].deviceID))
+
+        let store = UserDefaultsConnectionHistoryStore(defaults: defaults)
+        let peer = Peer(displayName: "🦊 New name", deviceID: fox.deviceID, keyFingerprint: key)
+        store.record(peer: peer)
+        store.recordSend(to: [peer])
+        #expect(store.allRecords().first { $0.wasCalled(old[0].deviceID) }?.displayName == "🦊 New name")
     }
 }
 

@@ -299,7 +299,8 @@ final class AppCoordinator {
     /// From a widget, a control or a shortcut.
     private func start(_ action: LaunchAction, deviceID: UUID? = nil) {
         // One forgotten since is chosen in the app again.
-        let device = deviceID.flatMap { id in DeviceQuery.known().first { $0.id == id } }
+        let device = deviceID.flatMap { id in DeviceQuery.records().first { $0.wasCalled(id) } }
+            .map { DeviceEntity(id: $0.deviceID, name: $0.displayName) }
         Task {
             do {
                 switch action {
