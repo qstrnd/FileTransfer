@@ -123,6 +123,8 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         var isCutting = false
         /// The receiver was asked whether it has the file by now.
         var isAsked = false
+        /// What this attempt began with.
+        var pass: UploadPass?
 
         init(source: Source, info: IncomingTransferItemInfo) {
             self.source = source
@@ -448,6 +450,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             handleFailedAttempt(item, in: batch, outcome: .rejected(status: 403), attempt: attempt)
             return
         }
+        item.pass = batch.pass
         item.running = [item.itemKey: (0..<item.expectedBytes, nil, 0)]
         uploadGate.upload(request)
     }
@@ -472,6 +475,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
             guard let self else { return }
             var answer = MissingBytesAnswer.failed(.rejected(status: 403))
             if let request = request(for: item, in: batch, key: item.itemKey, file: item.fileURL, bytes: item.expectedBytes) {
+                item.pass = batch.pass
                 answer = await uploadGate.missingBytes(of: request)
             }
             guard case .asking(attempt) = item.state else { return }
@@ -844,6 +848,11 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         if outcome == .cancelled, store != nil, livePass(of: batch) == nil { return pause(item, in: batch) }
         guard FileManager.default.isReadableFile(atPath: item.fileURL.path) else {
             return complete(item, in: batch, with: .failure(.sourceFileMissing))
+        }
+        // Refused for the pass of the connection before: the one of a new
+        // connection arrives a moment after it.
+        if outcome == .rejected(status: 403), let pass = livePass(of: batch), let old = item.pass, pass != old {
+            return askAndUpload(item, in: batch, attempt: 1)
         }
         switch retryPolicy.decision(outcome: outcome, attempt: attempt) {
         case .retry(let delay):

@@ -754,16 +754,17 @@ struct ResumableTransferTests {
         defer { fox.end(); owl.end() }
         await connect(fox, to: owl, reachesServer: false)
         let film = try makeFile(200)
-        var wasCut = false
+        var wasCut = false, screenStayedOn = false
         owl.onBytes = { [fox] in
             guard $0 > 50 << 20, !wasCut else { return }
             wasCut = true
             fox.direct.disconnect(from: owlID.peer)
-            #expect(!fox.screenStaysOn, "nothing is left on the old connection")
+            screenStayedOn = fox.screenStaysOn
         }
         var results: [Result<Void, TransferSendError>] = []
         _ = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }
         #expect(await Self.wait { wasCut && !fox.isConnected && !owl.isConnected })
+        #expect(!screenStayedOn, "nothing is left on the old connection")
         await connect(fox, to: owl, reachesServer: false)
         // Well before the minute an upload may stand still.
         #expect(await Self.wait(polls: 2000) { !results.isEmpty })
