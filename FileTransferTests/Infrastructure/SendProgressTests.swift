@@ -123,8 +123,9 @@ struct SendProgressTests {
 
         #expect(throws: Never.self) { try results.first?.get() }
         #expect(progress.fractionCompleted == 1)
+        // Reports take another way than the result, and can come after it.
+        #expect(await Self.wait { fox.sender.reports.count >= 2 })
         let reports = fox.sender.reports
-        #expect(reports.count >= 2)
         #expect(reports == reports.sorted())
         #expect(reports.allSatisfy { $0 > 0 && $0 <= size })
     }
