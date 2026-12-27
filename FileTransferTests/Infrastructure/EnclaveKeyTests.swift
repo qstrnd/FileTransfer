@@ -3,13 +3,22 @@ import CryptoKit
 @testable import DataExchange
 @testable import Domain
 import Foundation
+import Security
 import Testing
 
 /// With a key that never leaves the Secure Enclave.
 @MainActor struct EnclaveKeyTests {
     private let storage = KeychainDeviceKey(service: "test.\(UUID().uuidString)")
 
-    @Test(.enabled(if: SecureEnclave.isAvailable))
+    /// The Keychain refuses an app that isn't signed, as on CI.
+    nonisolated private static let hasKeychain: Bool = {
+        let query: [CFString: Any] = [
+            kSecClass: kSecClassGenericPassword, kSecAttrService: "test.\(UUID().uuidString)", kSecUseDataProtectionKeychain: true,
+        ]
+        return SecItemCopyMatching(query as CFDictionary, nil) != errSecMissingEntitlement
+    }()
+
+    @Test(.enabled(if: SecureEnclave.isAvailable && hasKeychain))
     func itsMadeOnceAndFoundAgain() throws {
         defer { storage.remove() }
         _ = try #require(storage.makeInEnclave())
@@ -18,7 +27,8 @@ import Testing
     }
 
     /// Those who know the device by it would have to be asked again otherwise.
-    @Test func anExistingKeyStays() throws {
+    @Test(.enabled(if: hasKeychain))
+    func anExistingKeyStays() throws {
         defer { storage.remove() }
         let key = P256.Signing.PrivateKey()
         #expect(storage.save(key))
