@@ -47,8 +47,7 @@ final class AppCoordinator {
     private let connectionHistory: any ConnectionHistoryStore
     private let profileStore: any UserProfileStore
     private let howItWorksStore: any HowItWorksStore
-    /// Where the feedback form sends to; nil while there's no API.
-    private let feedbackGate: (any FeedbackGate)?
+    private let feedbackGate: any FeedbackGate
     private let historyStore: TransferHistoryStore
     /// Builds the Search screen's view model in place of the live wiring.
     /// Set only by scenario mode (Debug builds).
@@ -81,9 +80,7 @@ final class AppCoordinator {
         adBanner: AdBannerViewModel? = nil,
         trackingGate: (any TrackingPermissionGate)? = AppCoordinator.makeTrackingGate(),
         localNetworkGate: @escaping () -> any LocalNetworkAccessGate = { LocalNetworkAccessChecker(serviceType: HTTPFileTransferServer.bonjourServiceType) },
-        // TODO: Pass a service that posts to the feedback API once there is one.
-        // Until then "Send Feedback" opens the app's web page instead of the form.
-        feedbackGate: (any FeedbackGate)? = nil,
+        feedbackGate: any FeedbackGate = FeedbackService(),
         searchViewModelFactory: SearchViewModelFactory? = nil
     ) {
         self.feedbackGate = feedbackGate
@@ -252,13 +249,7 @@ final class AppCoordinator {
 
     // MARK: - Feedback
 
-    /// Opens the feedback form; nil while it has nowhere to send to.
-    var onSendFeedback: (() -> Void)? {
-        feedbackGate == nil ? nil : { [weak self] in self?.showFeedback() }
-    }
-
     func showFeedback() {
-        guard let feedbackGate else { return }
         #if targetEnvironment(macCatalyst)
         let version = ProcessInfo.processInfo.operatingSystemVersion
         let system = "Mac, macOS \(version.majorVersion).\(version.minorVersion)"

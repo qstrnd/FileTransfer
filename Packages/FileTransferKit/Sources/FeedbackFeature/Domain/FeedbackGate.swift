@@ -15,6 +15,11 @@ public nonisolated struct Feedback: Equatable, Sendable {
     }
 }
 
+/// The connection failed, or the service refused.
+public nonisolated enum FeedbackError: Error {
+    case notDelivered
+}
+
 /// Delivers feedback to the developer. Throws when it couldn't.
 @MainActor
 public protocol FeedbackGate {

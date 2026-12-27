@@ -58,7 +58,7 @@ struct RootView: View {
             if let vm = coordinator.visibleSearch {
                 SearchView(viewModel: vm, namespace: hero, adBanner: coordinator.adBanner, adCard: coordinator.adCard,
                            onShowHowItWorks: coordinator.replayStory, onShowPermissions: coordinator.showPermissions,
-                           onSendFeedback: coordinator.onSendFeedback)
+                           onSendFeedback: coordinator.showFeedback)
                     .transition(.opacity)
                     .zIndex(1)
             } else if let story = coordinator.firstLaunchStory {

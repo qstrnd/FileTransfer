@@ -99,7 +99,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 
 **Ratings and feedback**
 - The app asks for an App Store rating with Apple's own prompt, two seconds after a transfer succeeds and only when nothing else is on screen. It waits for 5 successful transfers on 3 different days and a week of use, skips days with a failed or cancelled transfer, and asks at most once per version and every 120 days. iOS may decide not to show it. TestFlight builds never do.
-- The ⋯ menu ends with **Privacy Policy**, which opens the policy on the web in the app's language, and **Send Feedback**. Until the feedback API exists (see [ROADMAP.md](ROADMAP.md)) that opens the app's web page, which has the address to write to; the form for it, sent with the app, device and system version, is built and waits.
+- The ⋯ menu ends with **Privacy Policy**, which opens the policy on the web in the app's language, and **Send Feedback**, a form. What's written goes out with the app version, device type and system version, and arrives as an email: nothing is stored on the way. The service behind it is one file, [infra/feedback/template.yaml](infra/feedback/template.yaml), set up as a CloudFormation stack in AWS (Frankfurt). `python3 infra/feedback/test_feedback.py` tests its code without AWS.
 
 **Monetization**
 - On iPhone and iPad, one small ad above the curtain, at the bottom of the screen while the history is open (under the devices in landscape), from Google AdMob, labelled as an ad. It only appears when one has loaded: offline there's no ad and no empty space. The Mac app has no ads.
