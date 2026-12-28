@@ -46,6 +46,8 @@ The share of people who skip the story is `Story.ended` by `Story.result`. Someo
 - `UsageGate` (Domain) is all that the screens know, and `UsageEvent` lists what can be counted. Another service means writing another `UsageGate` and creating it in `RootView`.
 - `TelemetryDeckUsageService` talks to TelemetryDeck's [ingest API](https://telemetrydeck.com/docs/ingest/v3/) and not through its SDK, which gives each installation an ID and adds language, screen and accessibility settings to every event.
 - Events wait on the device without internet, 200 at most, and go out with the next one.
-- It's on from the start and has no switch in the app. The privacy policy says what is counted and why.
+- "Anonymous Usage Data" on the Permissions screen (last page of the first launch, later in the ⋯ menu) turns it on and off. Nothing is counted before that page is left. Turning it off deletes the waiting events and the first-time marks.
+- The switch starts on, except in the EU and EEA outside France, Spain and Italy, and where the device has no region (`UsageConsentPolicy`). There, keeping even anonymous statistics on a device can need a yes first, and a switch that starts on isn't one. The device's region setting decides, once, when the app first opens. Expect few numbers from those countries.
+- The privacy policy says what is counted, why, and how to turn it off. Change it when this changes.
 - The system of a browser visitor comes from what its browser tells this device anyway. The page itself sends nothing to TelemetryDeck.
 - Scenarios and tests count nothing.

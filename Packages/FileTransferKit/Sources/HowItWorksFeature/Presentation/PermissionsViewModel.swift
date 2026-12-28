@@ -15,11 +15,16 @@ public final class PermissionsViewModel {
     public private(set) var tracking: PermissionAnswer
     /// Nil where the ad network needs no consent.
     public private(set) var adConsent: PermissionAnswer?
+    /// Whether how the app is used is counted. Nil where nothing is.
+    public var sharesUsage: Bool? {
+        didSet { if let sharesUsage { usage?.isOn = sharesUsage } }
+    }
 
     private let networkGate: any LocalNetworkAccessGate
     private let trackingGate: (any TrackingPermissionGate)?
     private let consentGate: (any AdConsentGate)?
     private let hasAds: () -> Bool
+    private let usage: (any UsageGate)?
     /// False while a system question covers the app.
     private var isActive = true
 
@@ -27,6 +32,7 @@ public final class PermissionsViewModel {
     ///   - trackingGate: Nil where there are no ads (Mac).
     ///   - consentGate: Likewise.
     ///   - hasAds: False for people who bought Remove Ads: they aren't asked.
+    ///   - usage: Nil where nothing is counted: there's no switch then.
     ///   - wasNetworkAsked: The system has already asked about the local
     ///     network, so looking the answer up can't bring up its question.
     public init(
@@ -34,12 +40,15 @@ public final class PermissionsViewModel {
         trackingGate: (any TrackingPermissionGate)?,
         consentGate: (any AdConsentGate)? = nil,
         hasAds: @escaping () -> Bool,
+        usage: (any UsageGate)? = nil,
         wasNetworkAsked: Bool
     ) {
         self.networkGate = networkGate
         self.trackingGate = trackingGate
         self.consentGate = consentGate
         self.hasAds = hasAds
+        self.usage = usage
+        sharesUsage = usage?.isOn
         localNetwork = .notAsked
         tracking = trackingGate?.answer ?? .notAsked
         if wasNetworkAsked { askAboutLocalNetwork() }

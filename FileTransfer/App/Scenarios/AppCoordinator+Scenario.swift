@@ -23,6 +23,7 @@ extension AppCoordinator {
             localNetworkGate: { ScenarioLocalNetworkAccessGate() },
             feedbackGate: ScenarioFeedbackGate(isFull: scenario.id == .feedbackFull),
             feedbackDraftStore: ScenarioFeedbackDraftStore(scenario: scenario),
+            usage: ScenarioUsageGate(),
             searchViewModelFactory: { emoji, name, onBack in
                 let viewModel = world.makeSearchViewModel(emoji: emoji, name: name, onBack: onBack)
                 Task { await world.play(on: viewModel) }

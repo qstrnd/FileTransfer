@@ -240,7 +240,7 @@ private extension HowItWorksPage {
     var explanation: LocalizedStringResource {
         switch self {
         case .story(let step): step.explanation
-        case .permissions: "You can change your answers in Settings at any time."
+        case .permissions: "You can change your answers at any time."
         }
     }
 }

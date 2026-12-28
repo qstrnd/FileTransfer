@@ -10,8 +10,9 @@ import Testing
 @testable import TransferFeature
 
 final class CountingUsageGate: UsageGate {
+    var isOn = true
     private(set) var events: [UsageEvent] = []
-    func count(_ event: UsageEvent) { events.append(event) }
+    func count(_ event: UsageEvent) { if isOn { events.append(event) } }
 }
 
 private final class AnsweringNetworkGate: LocalNetworkAccessGate {
@@ -33,19 +34,33 @@ struct UsageCountingTests {
         HowItWorksViewModel(
             isReplay: isReplay,
             permissions: PermissionsViewModel(
-                networkGate: AnsweringNetworkGate(isReachable), trackingGate: nil, hasAds: { false }, wasNetworkAsked: isReplay
+                networkGate: AnsweringNetworkGate(isReachable), trackingGate: nil, hasAds: { false }, usage: usage, wasNetworkAsked: isReplay
             ),
             usage: usage, onFinish: {}
         )
     }
 
-    @Test func theStoryIsCountedOnceWithTheChapterItWasSkippedIn() {
+    @Test func theStoryIsCountedOnceWithTheChapterItWasSkippedIn() async {
         let story = story()
         story.showNext()
         story.skip()
         story.showPrevious()
         story.skip()
-        #expect(usage.events == [.storyEnded(skippedAt: "connect")])
+        #expect(usage.events.isEmpty, "the switch is on screen, and may be turned off")
+        await story.proceed()
+        await story.proceed()
+        #expect(usage.events == [.storyEnded(skippedAt: "connect"), .networkChecked(isReachable: true)])
+    }
+
+    @Test func turnedOffOnFirstLaunchNothingIsCounted() async {
+        let story = story()
+        story.skip()
+        #expect(story.permissions.sharesUsage == true)
+        story.permissions.sharesUsage = false
+        await story.proceed()
+        await story.proceed()
+        #expect(!usage.isOn && usage.events.isEmpty)
+        #expect(self.story(isReplay: true).permissions.sharesUsage == false, "the menu shows the choice")
     }
 
     @Test(arguments: [true, false]) func aStorySeenToTheEndAndTheNetwork(isReachable: Bool) async {
