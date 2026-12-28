@@ -5,6 +5,7 @@ import AppTrackingTransparency
 import Domain
 import GoogleMobileAds
 import OSLog
+import StoreKit
 import UIKit
 import UserMessagingPlatform
 
@@ -17,7 +18,11 @@ import UserMessagingPlatform
 final class AdMobService: NSObject, AdGate {
     private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Ads")
 
-    private let adUnitID: String
+    /// Google's own test unit. Its ads count for nothing, so testers may tap
+    /// them: taps on the live ones could get the AdMob account closed.
+    private static let testAdUnitID = "ca-app-pub-3940256099942544/3986624511"
+
+    private var adUnitID: String
     private var isStarted = false
     private var loader: AdLoader?
     private var loading: CheckedContinuation<NativeAdContent?, Never>?
@@ -51,6 +56,7 @@ final class AdMobService: NSObject, AdGate {
         await requestTrackingIfNeeded()
         if !isStarted {
             isStarted = true
+            if await Self.isTestVersion() { adUnitID = Self.testAdUnitID }
             let configuration = MobileAds.shared.requestConfiguration
             configuration.setPublisherFirstPartyIDEnabled(isTrackingAllowed)
             configuration.coarseLocationCollectionEnabled = false
@@ -113,6 +119,16 @@ final class AdMobService: NSObject, AdGate {
             guard (try? await Task.sleep(for: .milliseconds(300))) != nil else { return }
         }
         _ = await ATTrackingManager.requestTrackingAuthorization()
+    }
+
+    /// True in TestFlight, whose builds are the same as the App Store's; only
+    /// the app's receipt tells them apart. Apple's reviewers get a test receipt
+    /// too. Unknown counts as the App Store.
+    private static func isTestVersion() async -> Bool {
+        switch try? await AppTransaction.shared {
+        case .verified(let app), .unverified(let app, _): app.environment != .production
+        case nil: false
+        }
     }
 
     // MARK: - Loading

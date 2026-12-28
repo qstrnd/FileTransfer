@@ -17,7 +17,7 @@ Until these steps are done, every build shows Google's test ads, which earn noth
    ADMOB_NATIVE_UNIT_ID = ca-app-pub-…/…
    ```
 
-   `Config/Ads.xcconfig` reads it for **Release only**. Debug stays on the test IDs, because tapping your own live ads can get the account closed. Each checkout and worktree that makes a release needs its own copy: without the file, the build works but shows test ads. To see which IDs a build has, run `plutil -extract GADApplicationIdentifier raw <app>/Info.plist`; the test ID starts with `ca-app-pub-3940256099942544`.
+   `Config/Ads.xcconfig` reads it for **Release only**, and TestFlight shows test ads anyway (see below). Debug stays on the test IDs, because tapping your own live ads can get the account closed. Each checkout and worktree that makes a release needs its own copy: without the file, the build works but shows test ads. To see which IDs a build has, run `plutil -extract GADApplicationIdentifier raw <app>/Info.plist`; the test ID starts with `ca-app-pub-3940256099942544`.
 6. **Publish `app-ads.txt`** at the root of the developer website linked from the App Store listing (`https://your-site/app-ads.txt`). AdMob shows the exact line under Apps → View all apps → app-ads.txt; it looks like this:
 
    ```
@@ -36,6 +36,7 @@ Google limits ads for new apps until it has found the store listing and `app-ads
 
 ## How it works
 
+- **TestFlight shows Google's test ads**, although its builds have the live IDs: `AdMobService` reads from the app's receipt that it's a test version and asks for Google's test ad unit. Testers can tap those safely. Apple's reviewers get the same receipt, so they see test ads too. The App Store version always uses the live unit.
 - `AdGate` (Domain) is what the app needs from an ad network. `AdMobService` implements it, and `AdMobCard` draws the ad inside Google's own view, which is how AdMob counts it. Another network means replacing those two.
 - `AdBannerViewModel` never contacts the network for people who bought Remove Ads. For everyone else it asks for consent first, then loads an ad, and a new one every five minutes (`AdRefreshPolicy`).
 - Google's consent form is a card on the permissions screen (`AdConsentGate`), below Apple's tracking prompt, and only there if Google says it's needed. The app doesn't look at the country itself: Google asks apps not to work it out in another way. The card stays afterwards, because the answer must be changeable. **It never shows until step 4 is done**: without a published message Google says no consent is needed. Someone who hasn't seen the screen gets the form before the first ad.

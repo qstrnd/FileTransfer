@@ -9,7 +9,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 ### Core
 
 **Finding devices**
-- Nearby devices running the app appear automatically as bubbles around your own (no pairing or sign-in). It works on a shared Wi-Fi network and, with Wi-Fi on, directly between devices without one.
+- Nearby devices running the app appear automatically as bubbles around your own (no pairing or sign-in). In portrait the first row sits halfway between your own bubble and the history below, or the ad above it. It works on a shared Wi-Fi network and, with Wi-Fi on, directly between devices without one.
 - The list shows only devices that are online. It rescans every 20 seconds, so a device whose app was closed disappears even if the system never reported it leaving. A device that changed its name replaces its old entry.
 - What a device announces to find others changes every time and says nothing lasting about it, so it can't be recognized by that later. The name you chose is visible to devices nearby while the app is open.
 - If the app can't confirm Local Network access, it explains why no devices appear and links to Settings.
@@ -54,7 +54,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - Save photos and videos to Photos, save files to Files, share them to other apps, or copy text.
 - A folder opens in the app: look through it and its subfolders, open any file, or share it whole. "Save to Files" keeps it a folder.
 - "Keep in History" in the alert changes how long all transfers are kept, or leaves out just this one.
-- A toast shows what's arriving: how many items, or the percentage for a single large one. Transfers that arrive together are announced one after the other.
+- A toast shows what's arriving: how many items, or the percentage for a single large one. On the Mac, iPad in landscape and the open foldable it sits above your own bubble, clear of the history. Transfers that arrive together are announced one after the other.
 - If nothing arrives for 2 minutes, the app says the sender paused, keeps what's there and continues when more comes. If the sender cancels, what arrived is deleted.
 
 **Browser access** (devices without the app)
@@ -114,7 +114,7 @@ Each device appears as an emoji and a name. Open the app on two devices, tap the
 - On iPhone and iPad, one small ad above the curtain, at the bottom of the screen while the history is open (under the devices in landscape), from Google AdMob, labelled as an ad. It only appears when one has loaded: offline there's no ad and no empty space. The Mac app has no ads.
 - iOS asks once whether the app may track. Only people who agree get personalized ads; for everyone else ads are requested as non-personalized. Where the law requires it, Google's consent form comes after that; someone who refused there before being asked about tracking isn't asked. Google decides that by where the user is (the EEA, the UK, Switzerland and some US states). The form has a card of its own among the permissions, which also reopens it to change the answer.
 - A one-time Remove Ads purchase, with the same question on the ✕ beside the ad and in the ⋯ menu, above Restore Purchases. People who bought it never contact the ad network.
-- Debug builds show Google's test ads. Release builds show live ones when the app's AdMob IDs are there, in a file git ignores (see [docs/ads.md](docs/ads.md)).
+- Debug builds and TestFlight show Google's test ads. The App Store version shows live ones when the app's AdMob IDs are there, in a file git ignores (see [docs/ads.md](docs/ads.md)).
 
 ### Built but switched off
 

@@ -10,6 +10,9 @@ nonisolated struct PortraitPeerSpacing: Equatable {
     let columnWidth: CGFloat
     /// Between a name and the circle below it.
     let rowGap: CGFloat
+    /// From the hero's name to the first row, which sits halfway between the
+    /// hero and the curtain (or the ad). The other rows follow below it.
+    let topGap: CGFloat
 
     private static let labelHeight: CGFloat = 27
     /// Circle to screen edge, so the outer peers don't look pushed out.
@@ -20,10 +23,12 @@ nonisolated struct PortraitPeerSpacing: Equatable {
     /// How much of the next row stays in sight above the curtain, as the hint
     /// that there is more to scroll to.
     private static let peek: CGFloat = 44
+    /// Where even one row is too tall to be centred.
+    private static let minTopGap: CGFloat = 8
 
     /// - Parameters:
     ///   - width: The width the two columns share.
-    ///   - height: From the top of the first row to the curtain (or the ad).
+    ///   - height: From the hero's name to the collapsed curtain (or the ad).
     init(cellSize: CGFloat, width: CGFloat, height: CGFloat) {
         self.cellSize = cellSize
         // Never less than an even split, which is wider than the limit on
@@ -34,7 +39,9 @@ nonisolated struct PortraitPeerSpacing: Equatable {
         let sideSpace = (width - 2 * cellSize - gap) / 2
         columnWidth = max(cellSize, cellSize + min(gap, 2 * (sideSpace - 8)))
 
-        let spare = height - (cellSize + Self.labelHeight) - Self.peek
+        let free = height - (cellSize + Self.labelHeight)
+        topGap = max(Self.minTopGap, (free / 2).rounded(.down))
+        let spare = free - topGap - Self.peek
         rowGap = min(max(spare, Self.rowGaps.lowerBound), Self.rowGaps.upperBound).rounded(.down)
     }
 
