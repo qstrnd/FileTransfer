@@ -229,8 +229,9 @@ public final class SearchViewModel {
     /// Peers the user explicitly disconnected from this session.
     /// Auto-reconnect is suppressed for these peers until handleForeground resets the session.
     private var manuallyDisconnectedPeers: Set<Peer.ID> = []
-    /// Peers that disconnected on purpose. This device doesn't connect to them
-    /// by itself until they went away and came back.
+    /// Peers that disconnected on purpose, or whose version doesn't fit. This
+    /// device doesn't connect to them by itself until they went away and came
+    /// back.
     private var goodbyes: Set<Peer.ID> = []
     /// The ID a device was first shown under. Its place on screen goes by it,
     /// so it doesn't blink when it turns out who it is.
@@ -1303,6 +1304,25 @@ extension SearchViewModel: PeerSessionEvents {
         log.info("didSayGoodbye — \(peer.displayName, privacy: .private(mask: .hash))")
         goodbyes.insert(peer.id)
         setAsideTransfers(from: peer)
+    }
+
+    public func peerIncompatible(_ peer: Peer, _ compatibility: PeerCompatibility) {
+        log.info("didFindIncompatible — \(peer.displayName, privacy: .private(mask: .hash)) \(String(describing: compatibility), privacy: .public)")
+        settlePendingDisconnect(of: peer)
+        // Trying again by itself would only show this again.
+        goodbyes.insert(peer.id)
+        // Where this device asked, the end of the request is felt already.
+        if peerStates[peer] != .connecting { haptics.heavy() }
+        switch compatibility {
+        case .compatible: break
+        case .needsUpdateHere:
+            let text = String(localized: "Update FileTransfer on this device to connect to \(peer.displayName)", comment: "The placeholder is a device name. The app here is too old for the one there")
+            toastCenter.show(id: "incompatible", duration: 6) { WarningToastCapsule(text: text) }
+        case .needsUpdateThere:
+            toastCenter.show(id: "incompatible", duration: 6) {
+                PeerToastCapsule(peer: peer, message: String(localized: "needs a newer version of FileTransfer to connect", comment: "Follows a device name in a toast: its app is too old for the one here"))
+            }
+        }
     }
 
     public func peerDisconnected(_ peer: Peer) {

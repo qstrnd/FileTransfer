@@ -42,7 +42,7 @@ struct HostileDataTests {
     @Test func messages() throws {
         var dice = Dice(state: 1), understood = 0
         let all: [PeerMessage] = [
-            .hello(PeerIntroduction(name: "🦊 Fox"), isReconnect: true), .accepted(PeerIntroduction(name: "🐟")), .renamed("🐺"), .declined,
+            .hello(PeerIntroduction(name: "🦊 Fox"), isReconnect: true), .accepted(PeerIntroduction(name: "🐟")), .incompatible(PeerIntroduction(name: "🐟")), .renamed("🐺"), .declined,
             .cancelled, .bye, .text("héllo"), .contact(Data([0, 255])), .ping, .pong, .uploadToken("t"), .abandoned(transferID: "x"),
             .received(itemKey: "a/0/regular", bytes: 5), .upload,
         ]

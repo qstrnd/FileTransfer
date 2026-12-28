@@ -6,7 +6,7 @@ import Testing
 struct PeerMessageTests {
     @Test func messagesSurviveTheTrip() throws {
         let all: [PeerMessage] = [
-            .hello(PeerIntroduction(name: "🦊 Fox"), isReconnect: true), .accepted(PeerIntroduction(name: "🐟")), .renamed("🐺"),
+            .hello(PeerIntroduction(name: "🦊 Fox"), isReconnect: true), .accepted(PeerIntroduction(name: "🐟")), .incompatible(PeerIntroduction(name: "🐟")), .renamed("🐺"),
             .declined, .cancelled, .bye, .text("héllo\n👋"), .contact(Data([0, 255])), .ping, .pong,
             .uploadToken("t"), .abandoned(transferID: "x"), .upload,
         ]

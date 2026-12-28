@@ -22806,6 +22806,136 @@
         }
       }
     },
+    "needs a newer version of FileTransfer to connect": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "braucht zum Verbinden eine neuere Version von FileTransfer"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "necesita una versión más reciente de FileTransfer para conectarse"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a besoin d’une version plus récente de FileTransfer pour se connecter"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ha bisogno di una versione più recente di FileTransfer per connettersi"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "precisa de uma versão mais recente do FileTransfer para se conectar"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "— там нужно обновить FileTransfer, чтобы подключиться"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "と接続するには、相手のFileTransferのアップデートが必要です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기의 FileTransfer를 업데이트해야 연결할 수 있습니다"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要更新 FileTransfer 才能连接"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "يحتاج إلى إصدار أحدث من FileTransfer للاتصال"
+          }
+        }
+      }
+    },
+    "Update FileTransfer on this device to connect to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisiere FileTransfer auf diesem Gerät, um dich mit %@ zu verbinden"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actualiza FileTransfer en este dispositivo para conectarte a %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mettez à jour FileTransfer sur cet appareil pour vous connecter à %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aggiorna FileTransfer su questo dispositivo per connetterti a %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Atualize o FileTransfer neste dispositivo para se conectar a %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Обновите FileTransfer на этом устройстве, чтобы подключиться к %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@と接続するには、このデバイスのFileTransferをアップデートしてください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에 연결하려면 이 기기의 FileTransfer를 업데이트하세요"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新此设备上的 FileTransfer，以连接到 %@"
+          }
+        },
+        "ar": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "حدّث FileTransfer على هذا الجهاز للاتصال بـ %@"
+          }
+        }
+      }
+    },
     "Anonymous Usage Data": {
       "extractionState": "manual",
       "localizations": {

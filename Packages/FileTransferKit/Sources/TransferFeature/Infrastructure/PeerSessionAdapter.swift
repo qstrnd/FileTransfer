@@ -13,6 +13,8 @@ protocol PeerSessionEvents: AnyObject {
     func peerDisconnected(_ peer: Peer)
     /// `peer` disconnected on purpose; `peerDisconnected` follows.
     func peerSaidGoodbye(_ peer: Peer)
+    /// One of the two needs an update before they can connect.
+    func peerIncompatible(_ peer: Peer, _ compatibility: PeerCompatibility)
     func invitationReceived(from peer: Peer)
     /// Called when a reconnect-flagged invitation arrives; should auto-accept if peer is in history.
     func reconnectInvitationReceived(from peer: Peer)
@@ -58,6 +60,7 @@ final class PeerSessionAdapter: NearbySessionServiceDelegate {
     func didConnect(peer: Peer)                     { events?.peerConnected(peer) }
     func didDisconnect(peer: Peer)                  { events?.peerDisconnected(peer) }
     func didSayGoodbye(peer: Peer)                  { events?.peerSaidGoodbye(peer) }
+    func didFindIncompatible(peer: Peer, _ compatibility: PeerCompatibility) { events?.peerIncompatible(peer, compatibility) }
     func didReceiveInvitation(from peer: Peer)      { events?.invitationReceived(from: peer) }
     func didReceiveReconnectInvitation(from peer: Peer) { events?.reconnectInvitationReceived(from: peer) }
     func didCancelInvitation(from peer: Peer)       { events?.invitationCancelled(by: peer) }

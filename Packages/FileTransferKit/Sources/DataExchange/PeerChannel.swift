@@ -159,7 +159,7 @@ nonisolated enum PeerChannel {
         guard length <= (await limit()) else { throw Failure.tooLong }
         let message = PeerMessage(body: try await exactly(length, on: stream, over: connection))
         switch message {
-        case .hello, .accepted: return Received(message: message, key: try keyFingerprint(of: connection))
+        case .hello, .accepted, .incompatible: return Received(message: message, key: try keyFingerprint(of: connection))
         default: return Received(message: message, key: nil)
         }
     }

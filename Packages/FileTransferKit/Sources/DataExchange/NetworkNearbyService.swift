@@ -35,6 +35,8 @@ public final class NetworkNearbyService: NearbySessionService {
     /// This device's.
     private var deviceID: UUID { certificate?.deviceID ?? UUID() }
     private var displayName = ""
+    private let introduce: (_ name: String) -> PeerIntroduction
+    private var introduction: PeerIntroduction { introduce(displayName) }
     private var discovery: [Task<Void, Never>] = []
     /// Puts the current name into the running announcement.
     private var advertise: (() -> Void)?
@@ -92,10 +94,13 @@ public final class NetworkNearbyService: NearbySessionService {
         requestTimeout: Duration = .seconds(ConnectionPolicy.requestTimeout + 2),
         introductionTime: Duration = .seconds(5),
         questionTime: Duration = .seconds(10),
+        // Tests pretend to be another version.
+        introduce: @escaping (_ name: String) -> PeerIntroduction = { PeerIntroduction(name: $0) },
         keepScreenOn: @escaping @MainActor (Bool) -> Void = { ScreenAwakeKeeper.shared.keepAwake($0, for: .connection) }
     ) {
         self.introductionTime = introductionTime
         self.questionTime = questionTime
+        self.introduce = introduce
         self.keepScreenOn = keepScreenOn
         source = certificate
         self.knownDevices = knownDevices
@@ -294,7 +299,7 @@ public final class NetworkNearbyService: NearbySessionService {
             do {
                 let control = try await connection.openStream()
                 try await PeerChannel.using(control, over: connection) {
-                    try await PeerChannel.send(.hello(PeerIntroduction(name: self.displayName), isReconnect: isReconnect), on: control, over: connection)
+                    try await PeerChannel.send(.hello(self.introduction, isReconnect: isReconnect), on: control, over: connection)
                     link.startWriting(on: control, over: connection)
                     link.run(Task { [weak self] in await self?.receiveStreams(of: link, over: connection) })
                     try await self.converse(on: control, over: connection, with: link)
@@ -354,7 +359,7 @@ public final class NetworkNearbyService: NearbySessionService {
             Task { self.delegate?.didDisconnect(peer: peer) }
             return
         }
-        link.post(.accepted(PeerIntroduction(name: displayName)))
+        link.post(.accepted(introduction))
         connected(link)
     }
 
@@ -371,6 +376,15 @@ public final class NetworkNearbyService: NearbySessionService {
         identify(deviceID)
         link.peer = Peer(displayName: name, deviceID: deviceID, keyFingerprint: key)
         link.introduction = introduction
+        let compatibility = self.introduction.compatibility(with: introduction)
+        guard compatibility == .compatible else {
+            Self.log.info("asked by a version that doesn't fit: \(String(describing: compatibility), privacy: .public)")
+            // Never listed, so nothing else is reported about it. The
+            // conversation goes on until they have heard it.
+            link.close(saying: .incompatible(self.introduction))
+            delegate?.didFindIncompatible(peer: link.peer, compatibility)
+            return true
+        }
         if let current = links[link.peer.id] {
             switch current.phase {
             case .dialing:
@@ -379,7 +393,7 @@ public final class NetworkNearbyService: NearbySessionService {
                 guard self.deviceID.uuidString < deviceID.uuidString else { return true }
                 current.shut()
                 links[link.peer.id] = link
-                link.post(.accepted(PeerIntroduction(name: displayName)))
+                link.post(.accepted(self.introduction))
                 connected(link)
                 return true
             case .asking:
@@ -568,7 +582,7 @@ public final class NetworkNearbyService: NearbySessionService {
         case (_, .declined), (_, .cancelled), (_, .bye):
             return false
 
-        case (.dialing, .accepted(let introduction)):
+        case (.dialing, .accepted(let introduction)), (.dialing, .incompatible(let introduction)):
             guard let key, let id = UUID(deviceKey: key), let announcement = link.announcement, announcement.isFrom(id) else {
                 Self.log.warning("someone else answered — refusing")
                 refuse(link)
@@ -578,6 +592,18 @@ public final class NetworkNearbyService: NearbySessionService {
             link.introduction = introduction
             let clean = PeerMessage.cleanName(introduction.name)
             link.peer = Peer(displayName: clean.isEmpty ? link.peer.displayName : clean, deviceID: id, keyFingerprint: key)
+            let compatibility = self.introduction.compatibility(with: introduction)
+            guard compatibility == .compatible else {
+                Self.log.info("answered by a version that doesn't fit: \(String(describing: compatibility), privacy: .public)")
+                links.removeValue(forKey: link.peer.id)
+                // For an app that accepted without comparing versions.
+                link.close(saying: .bye)
+                delegate?.didFindIncompatible(peer: link.peer, compatibility)
+                delegate?.didDisconnect(peer: link.peer)
+                return true
+            }
+            // They refused for a reason this version doesn't see.
+            guard case .accepted = message else { return false }
             connected(link)
 
         case (.connected, .renamed(let name)):

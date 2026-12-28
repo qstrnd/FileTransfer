@@ -74,7 +74,8 @@ struct ToastHost: UIViewRepresentable {
 
             let safeAreaTop = view.window?.safeAreaInsets.top ?? 50
             let screenWidth = scene.screen.bounds.width
-            let windowHeight: CGFloat = 80
+            // Room for a text of several lines.
+            let windowHeight: CGFloat = 160
 
             let window = UIWindow(windowScene: scene)
             window.windowLevel = .toast
