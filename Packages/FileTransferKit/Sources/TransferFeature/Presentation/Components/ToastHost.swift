@@ -4,7 +4,8 @@ import SwiftUI
 import UIKit
 
 /// Renders whatever `ToastCenter.shared` is currently showing, anchored just
-/// below the safe area like a navigation-bar title.
+/// below the safe area like a navigation-bar title, or above the hero bubble
+/// where that doesn't sit in the middle of the screen.
 ///
 /// Each distinct toast (a new `id`) is presented in a brand-new `UIWindow` —
 /// presentations are never reused or mutated in place. The window sits at the
@@ -15,8 +16,11 @@ import UIKit
 /// on the root view); every `ToastPresenting.show(...)` call anywhere in the
 /// app is rendered by this single host.
 struct ToastHost: UIViewRepresentable {
-    /// Space at the top of an upright screen that something else uses.
+    /// Space at the top that something else uses.
     var topInset: CGFloat = 0
+    /// The hero bubble's top centre in the window, in layouts with two columns.
+    /// A toast in the middle of the screen would cover both of them there.
+    var heroTop: CGPoint? = nil
 
     // Reading `ToastCenter.shared.current` here creates the Observation
     // dependency that makes SwiftUI call `updateUIView` whenever a toast changes.
@@ -30,7 +34,7 @@ struct ToastHost: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: UIView, context: Context) {
-        context.coordinator.move(to: topInset)
+        context.coordinator.move(to: ToastAnchor(topInset: topInset, heroTop: heroTop), in: uiView.window)
         if let current {
             context.coordinator.show(current, anchoredTo: uiView)
         } else {
@@ -44,47 +48,51 @@ struct ToastHost: UIViewRepresentable {
         private var window: UIWindow?
         private var host: UIHostingController<AnyView>?
         private var shownID: AnyHashable?
-        private var topInset: CGFloat = 0
-
-        private func top(of window: UIWindow, safeAreaTop: CGFloat) -> CGFloat {
-            let bounds = window.windowScene?.screen.bounds.size ?? .zero
-            return safeAreaTop + (bounds.height > bounds.width ? topInset : 0)
-        }
+        private var anchor = ToastAnchor()
 
         /// Also moves a toast that's on screen.
-        func move(to topInset: CGFloat) {
-            guard topInset != self.topInset else { return }
-            let before = window.map { top(of: $0, safeAreaTop: 0) } ?? 0
-            self.topInset = topInset
-            guard let window else { return }
-            let distance = top(of: window, safeAreaTop: 0) - before
-            UIView.animate(withDuration: 0.3) { window.center.y += distance }
+        func move(to anchor: ToastAnchor, in appWindow: UIWindow?) {
+            guard anchor != self.anchor else { return }
+            self.anchor = anchor
+            guard let window, let appWindow else { return }
+            UIView.animate(withDuration: 0.3) { self.place(window, over: appWindow) }
+        }
+
+        /// Not through `frame`, which means nothing while the toast slides.
+        private func place(_ window: UIWindow, over appWindow: UIWindow) {
+            // Not the screen's size: on the Mac and iPad a window is smaller.
+            #if targetEnvironment(macCatalyst)
+            let titleBarIsFree = true
+            #else
+            let titleBarIsFree = false
+            #endif
+            let frame = anchor.frame(
+                in: appWindow.bounds.size, safeAreaTop: appWindow.safeAreaInsets.top, titleBarIsFree: titleBarIsFree
+            )
+            window.bounds.size = frame.size
+            window.center = CGPoint(x: frame.midX, y: frame.midY)
         }
 
         func show(_ toast: ToastCenter.Toast, anchoredTo view: UIView) {
             // Same toast still showing (e.g. a progress capsule ticking up) —
             // update its content in place rather than restarting the window.
             if let host, shownID == toast.id {
-                host.rootView = toast.content
+                host.rootView = content(of: toast)
                 return
             }
 
-            guard let scene = view.window?.windowScene else { return }
+            guard let appWindow = view.window, let scene = appWindow.windowScene else { return }
             hide()
-
-            let safeAreaTop = view.window?.safeAreaInsets.top ?? 50
-            let screenWidth = scene.screen.bounds.width
-            let windowHeight: CGFloat = 80
 
             let window = UIWindow(windowScene: scene)
             window.windowLevel = .toast
             window.backgroundColor = .clear
             window.isUserInteractionEnabled = false   // pass every gesture through
-            window.frame = CGRect(x: 0, y: top(of: window, safeAreaTop: safeAreaTop), width: screenWidth, height: windowHeight)
-            window.transform = CGAffineTransform(translationX: 0, y: -(safeAreaTop + windowHeight + 20))
+            place(window, over: appWindow)
+            window.transform = CGAffineTransform(translationX: 0, y: -(window.frame.maxY + 20))
             window.alpha = 0
 
-            let newHost = UIHostingController(rootView: toast.content)
+            let newHost = UIHostingController(rootView: content(of: toast))
             newHost.view.backgroundColor = .clear
             window.rootViewController = newHost
             window.isHidden = false
@@ -101,6 +109,12 @@ struct ToastHost: UIViewRepresentable {
             self.window = window
             self.host = newHost
             self.shownID = toast.id
+        }
+
+        /// See `ToastAnchor.frame`.
+        private func content(of toast: ToastCenter.Toast) -> AnyView {
+            guard anchor.heroTop != nil else { return toast.content }
+            return AnyView(toast.content.frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea())
         }
 
         func hide() {

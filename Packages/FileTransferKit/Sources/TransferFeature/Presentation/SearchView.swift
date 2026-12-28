@@ -50,10 +50,15 @@ public struct SearchView: View {
     /// included; the peer area keeps clear of it.
     @State private var portraitCurtainCover: CGFloat = 224
     /// Bottom of the portrait hero (circle and name), from the top of the
-    /// safe area. Peers start just below it and scroll up behind it.
+    /// safe area. Peers sit below it and scroll up behind it.
     @State private var portraitHeroBottom: CGFloat = 255
     /// The same as `portraitCurtainCover`, for the open Duo's landscape curtain.
     @State private var landscapeCurtainCover: CGFloat = 208
+    /// The hero's top centre in the window while it has a column of its own.
+    /// The layouts without one clear it when they appear; clearing it when the
+    /// column goes would undo what the next layout has already set.
+    @State private var columnHeroTop: CGPoint?
+    @State private var sendsAreBelowPeers = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -122,7 +127,11 @@ public struct SearchView: View {
                     }
             }
         }
-        .background(ToastHost(topInset: viewModel.sendStatuses.isEmpty ? 0 : SendsCapsule.height + 6))
+        .background(ToastHost(
+            // An open Duo has its sends elsewhere.
+            topInset: viewModel.sendStatuses.isEmpty || sendsAreBelowPeers ? 0 : SendsCapsule.height + 6,
+            heroTop: columnHeroTop
+        ))
         .onChange(of: viewModel.sends.all.isEmpty) { viewModel.closeSendsWhenEmpty() }
         .background(PinnedWindow(
             content: InvitationAlert(
@@ -480,9 +489,8 @@ public struct SearchView: View {
         ZStack {
             Color(.systemGroupedBackground).ignoresSafeArea()
 
-            // Peers fill the whole screen behind the hero: the first row starts
-            // right below it, so the space above the collapsed curtain holds as
-            // many peers as possible, and rows scrolled up fade out under it.
+            // Peers fill the whole screen behind the hero, so rows scrolled up
+            // fade out under it.
             ZStack {
                 if viewModel.discoveredPeers.isEmpty {
                     emptyStateContent()
@@ -491,9 +499,8 @@ public struct SearchView: View {
                 } else {
                     SearchPeerGrid(
                         viewModel: viewModel,
-                        topPadding: portraitHeroBottom + 24,
                         curtainCover: portraitCurtainCover,
-                        fadeUnderHeroBottom: portraitHeroBottom
+                        heroBottom: portraitHeroBottom
                     )
                     .transition(.opacity)
                 }
@@ -509,6 +516,7 @@ public struct SearchView: View {
                     .onGeometryChange(for: CGFloat.self) { proxy in
                         proxy.frame(in: .named(Self.portraitSpace)).maxY
                     } action: { portraitHeroBottom = $0 }
+                    .onAppear { columnHeroTop = nil; sendsAreBelowPeers = false }
                 Spacer(minLength: 0)
             }
         }
@@ -547,7 +555,7 @@ public struct SearchView: View {
                     // Hero centred vertically between the top edge and the curtain peek.
                     VStack(spacing: 0) {
                         Spacer()
-                        SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
+                        columnHero(sendsBelowPeers: true)
                         Spacer()
                         Color.clear.frame(height: landscapeCurtainCover)
                     }
@@ -604,7 +612,7 @@ public struct SearchView: View {
         return VStack(spacing: 0) {
             switch style {
             case .wide:
-                SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
+                columnHero(sendsBelowPeers: false)
                     .padding(.top, 48)
                     // Its rings spread over the peers below.
                     .zIndex(1)
@@ -654,6 +662,18 @@ public struct SearchView: View {
         .ignoresSafeArea(.container, edges: .bottom)
     }
 
+    /// The hero in one of two columns. Toasts go above it.
+    private func columnHero(sendsBelowPeers: Bool) -> some View {
+        SearchHeroSection(viewModel: viewModel, namespace: namespace, showRings: showRings)
+            .onGeometryChange(for: CGPoint.self) { proxy in
+                let frame = proxy.frame(in: .global)
+                return CGPoint(x: frame.midX, y: frame.minY)
+            } action: {
+                columnHeroTop = $0
+                sendsAreBelowPeers = sendsBelowPeers
+            }
+    }
+
     /// An iPhone in landscape is low, so the hero shrinks into a bar level with
     /// the ⋯ button and the peers get everything below it.
     private var phoneHeroBar: some View {
@@ -672,6 +692,7 @@ public struct SearchView: View {
         // Clear of the buttons at the other end of the bar.
         .padding(.trailing, 66 + (viewModel.browserAccess == nil ? 0 : Self.barButtonSize + Self.barButtonSpacing))
         .padding(.top, LandscapeStyle.phoneTopMargin)
+        .onAppear { columnHeroTop = nil; sendsAreBelowPeers = false }
     }
 
     /// Items shared in from another app, waiting for devices; nil otherwise.

@@ -22,13 +22,25 @@ struct PortraitPeerSpacingTests {
     }
 
     @Test func `taller space moves rows apart but keeps the next row in sight`() {
-        #expect(spacing(375, 130).rowGap == 32)
-        #expect(spacing(402, 210).rowGap == 39)
-        #expect(spacing(440, 255).rowGap == 56)
+        #expect(spacing(375, 154).rowGap == 32)
+        #expect(spacing(402, 293).rowGap == 39)
+        #expect(spacing(440, 340).rowGap == 56)
+    }
+
+    /// From a small iPhone with the ad to an iPad without it.
+    @Test(arguments: [150, 234, 310, 374, 700] as [CGFloat])
+    func `the first row sits halfway between the hero and the curtain`(height: CGFloat) {
+        let result = spacing(402, height)
+        let below = height - result.topGap - 127
+        #expect(abs(result.topGap - below) <= 1)
+    }
+
+    @Test func `a row too tall to be centred still keeps clear of the hero`() {
+        #expect(spacing(375, 120).topGap == 8)
     }
 
     @Test func `the last peer is centred only when it has a row to itself`() {
-        let result = spacing(402, 210)
+        let result = spacing(402, 293)
         let three = result.centers(count: 3, width: 402)
         #expect(three[0].x + three[1].x == 402)
         #expect(three[0].y == three[1].y)
