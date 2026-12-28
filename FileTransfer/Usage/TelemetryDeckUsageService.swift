@@ -12,6 +12,7 @@ final class TelemetryDeckUsageService: UsageGate {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     private static let log = Logger(subsystem: "com.qstrnd.FileTransfer", category: "Usage")
+    private static let isOnKey = "ft.sharesUsage"
     private static let waitingKey = "ft.usageWaiting"
     private static let milestonesKey = "ft.usageMilestones"
     /// The app is often used without internet, so events wait. Beyond this
@@ -37,6 +38,7 @@ final class TelemetryDeckUsageService: UsageGate {
         version: String,
         device: String,
         isTest: Bool,
+        startsOn: Bool,
         defaults: UserDefaults = .standard,
         now: @escaping () -> Date = { .now },
         transport: @escaping Transport = { try await URLSession.shared.data(for: $0) }
@@ -49,6 +51,8 @@ final class TelemetryDeckUsageService: UsageGate {
         self.defaults = defaults
         self.now = now
         self.transport = transport
+        // Settled once: a change of region later mustn't turn it on by itself.
+        if defaults.object(forKey: Self.isOnKey) == nil { defaults.set(startsOn, forKey: Self.isOnKey) }
         waiting = defaults.array(forKey: Self.waitingKey) as? [[String: String]] ?? []
     }
 
@@ -70,11 +74,24 @@ final class TelemetryDeckUsageService: UsageGate {
         #endif
         self.init(
             appID: appID, namespace: namespace,
-            version: info["CFBundleShortVersionString"] as? String ?? "?", device: device, isTest: isTest
+            version: info["CFBundleShortVersionString"] as? String ?? "?", device: device, isTest: isTest,
+            startsOn: UsageConsentPolicy.startsOn(region: Locale.current.region?.identifier)
         )
     }
 
+    var isOn: Bool {
+        get { defaults.bool(forKey: Self.isOnKey) }
+        set {
+            defaults.set(newValue, forKey: Self.isOnKey)
+            guard !newValue else { return }
+            sending?.cancel()
+            waiting = []
+            defaults.removeObject(forKey: Self.milestonesKey)
+        }
+    }
+
     func count(_ event: UsageEvent) {
+        guard isOn else { return }
         var entry = event.details
         entry["type"] = event.name
         entry["appID"] = appID
@@ -108,7 +125,7 @@ final class TelemetryDeckUsageService: UsageGate {
         sending = Task {
             // Ends when nothing is left, or at the first failure: the next
             // event tries again.
-            while !waiting.isEmpty, await deliver(waiting) {}
+            while !waiting.isEmpty, !Task.isCancelled, await deliver(waiting) {}
             sending = nil
         }
     }
@@ -119,7 +136,8 @@ final class TelemetryDeckUsageService: UsageGate {
         request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONEncoder().encode(batch)
         let status = (try? await transport(request)).flatMap { ($0.1 as? HTTPURLResponse)?.statusCode }
-        guard let status else { return false }
+        // Turned off meanwhile: nothing of this batch is waiting anymore.
+        guard !Task.isCancelled, let status else { return false }
         switch status {
         case 200..<300: break
         // It would be refused every time, and hold up the rest.
