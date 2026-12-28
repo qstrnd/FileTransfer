@@ -11,6 +11,9 @@ public nonisolated enum PeerMessage: Codable, Equatable, Sendable {
     case hello(PeerIntroduction, isReconnect: Bool)
     case accepted(PeerIntroduction)
     case declined
+    /// Instead of an answer to `hello`: the two versions can't talk. Says who
+    /// refuses, so the asking device can work out which one needs an update.
+    case incompatible(PeerIntroduction)
     /// The asking device withdrew before it got an answer.
     case cancelled
     /// The sender is closing the connection.

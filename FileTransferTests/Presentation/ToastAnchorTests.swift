@@ -35,7 +35,7 @@ struct ToastAnchorTests {
 
     @Test func `with one column it's in the middle, below what is at the top`() {
         let frame = frame(ToastAnchor(topInset: 50), 402, 874, safeAreaTop: 62)
-        #expect(frame == CGRect(x: 0, y: 112, width: 402, height: 80))
+        #expect(frame == CGRect(x: 0, y: 112, width: 402, height: 160))
     }
 
     @Test func `on a phone on its side the sends take no space from a toast`() {

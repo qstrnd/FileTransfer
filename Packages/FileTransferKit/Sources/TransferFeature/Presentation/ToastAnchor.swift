@@ -8,13 +8,13 @@ nonisolated struct ToastAnchor: Equatable {
     /// it sits in the middle, below the safe area.
     var heroTop: CGPoint?
 
-    static let height: CGFloat = 80
-    /// Two lines of text, the tallest there is.
-    private static let tallestToast: CGFloat = 58
+    /// Room for a text of several lines.
+    static let height: CGFloat = 160
+    /// Two short lines. A longer text reaches down over the hero.
+    private static let usualToast: CGFloat = 58
     private static let gap: CGFloat = 4
 
-    /// The space for the toast, which goes to its top above the hero and to
-    /// its middle otherwise.
+    /// The space for the toast, which goes to its top.
     ///
     /// - Parameter titleBarIsFree: On the Mac the middle of the safe area at
     ///   the top is empty; on iPad the time and the app's name are there.
@@ -26,7 +26,7 @@ nonisolated struct ToastAnchor: Equatable {
         // Better over the hero's edge than over what's above it.
         let top = topInset > 0
             ? safeAreaTop + topInset + Self.gap
-            : max(titleBarIsFree ? Self.gap : safeAreaTop, heroTop.y - Self.gap - Self.tallestToast)
+            : max(titleBarIsFree ? Self.gap : safeAreaTop, heroTop.y - Self.gap - Self.usualToast)
         // As wide as fits around the hero without leaving the window.
         let halfWidth = max(0, min(heroTop.x, window.width - heroTop.x))
         return CGRect(x: heroTop.x - halfWidth, y: top, width: 2 * halfWidth, height: Self.height)

@@ -35,7 +35,7 @@ struct NetworkNearbyServiceTests {
         let announcement: DeviceAnnouncement
 
         init(_ name: String, certificate: DeviceCertificate? = nil, timeout: Duration = .seconds(30), introductionTime: Duration = .seconds(5),
-             questionTime: Duration = .seconds(10)) {
+             questionTime: Duration = .seconds(10), introduce: @escaping (String) -> PeerIntroduction = { PeerIntroduction(name: $0) }) {
             self.name = name
             let own = certificate ?? DeviceCertificate(key: P256.Signing.PrivateKey(), name: "Test")!
             self.certificate = own
@@ -45,7 +45,7 @@ struct NetworkNearbyServiceTests {
             let screen = Screen()
             service = NetworkNearbyService(
                 certificate: own, knownDevices: { knows.device?.known ?? [] }, uploadAuthorizer: tokens, usesBonjour: false, requestTimeout: timeout, introductionTime: introductionTime,
-                questionTime: questionTime,
+                questionTime: questionTime, introduce: introduce,
                 keepScreenOn: { screen.onChange($0) })
             screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
             knows.device = self
@@ -76,6 +76,7 @@ struct NetworkNearbyServiceTests {
         func didDisconnect(peer: Peer) { log("disconnected", peer) }
         var goodbyes: [Peer] = []
         func didSayGoodbye(peer: Peer) { goodbyes.append(peer) }
+        func didFindIncompatible(peer: Peer, _ compatibility: PeerCompatibility) { log("\(compatibility)", peer) }
         func didReceiveInvitation(from peer: Peer) { log("asked", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didReceiveReconnectInvitation(from peer: Peer) { log("reconnects", peer); if acceptsAll { service.acceptInvitation(from: peer) } }
         func didCancelInvitation(from peer: Peer) { log("cancelled", peer) }
@@ -280,6 +281,53 @@ struct NetworkNearbyServiceTests {
         await fox.finds(owl)
         fox.service.connect(to: owl.peer, isReconnect: false)
         #expect(await Self.wait { fox.events.last == "connected 🦉 Owl" })
+    }
+
+    // MARK: - Versions
+
+    private static func version(_ version: Int, talksTo minimum: Int?) -> (String) -> PeerIntroduction {
+        { PeerIntroduction(name: $0, version: version, minimumVersion: minimum) }
+    }
+
+    @Test(arguments: [true, false]) func versionsThatDontFit_areSaidOnBoth_beforeAnyoneIsAsked(newerOneAsks: Bool) async {
+        let old = Device("🦊 Fox", introduce: Self.version(2, talksTo: 2)), new = Device("🦉 Owl", introduce: Self.version(3, talksTo: 3))
+        defer { old.service.stop(); new.service.stop() }
+        let (asking, asked) = newerOneAsks ? (new, old) : (old, new)
+        asked.acceptsAll = true
+        await asking.finds(asked)
+        asking.service.connect(to: asked.peer, isReconnect: false)
+        #expect(await Self.wait { asking.events.last == "disconnected \(asked.name)" && !asked.events.isEmpty })
+        #expect(old.events.contains("needsUpdateHere 🦉 Owl") && new.events.contains("needsUpdateThere 🦊 Fox"))
+        #expect(asked.events.count == 1, "no request, and no end of one")
+        #expect(asking.events.count == 3, "found, incompatible, disconnected")
+        #expect(asking.tokens.outboundPass(for: asked.id) == nil && asked.tokens.outboundPass(for: asking.id) == nil)
+    }
+
+    @Test func aNewerVersionThatStillTalksToThisOne_connects() async {
+        let old = Device("🦊 Fox", introduce: Self.version(2, talksTo: nil)), new = Device("🦉 Owl", introduce: Self.version(3, talksTo: 2))
+        defer { old.service.stop(); new.service.stop() }
+        new.acceptsAll = true
+        await old.finds(new)
+        old.service.connect(to: new.peer, isReconnect: false)
+        #expect(await Self.wait { old.events.last == "connected 🦉 Owl" && new.events.last == "connected 🦊 Fox" })
+    }
+
+    /// Apps from before the check accept anyone.
+    @Test func anOldAppThatAcceptsWithoutComparing_isLeftAgain() async {
+        var isAccepting = false
+        let old = Device("🦊 Fox", introduce: { name in
+            // It looks at its own introduction once before it answers. Let that pass.
+            defer { isAccepting = true }
+            return PeerIntroduction(name: name, version: isAccepting ? 2 : 3, minimumVersion: nil)
+        })
+        let new = Device("🦉 Owl", introduce: Self.version(3, talksTo: 3))
+        defer { old.service.stop(); new.service.stop() }
+        old.acceptsAll = true
+        await new.finds(old)
+        new.service.connect(to: old.peer, isReconnect: false)
+        #expect(await Self.wait { new.events.last == "disconnected 🦊 Fox" && old.events.last == "disconnected 🦉 Owl" })
+        #expect(new.events == ["found 🦊 Fox", "needsUpdateThere 🦊 Fox", "disconnected 🦊 Fox"])
+        #expect(old.goodbyes == [new.peer], "so it doesn't try again by itself")
     }
 
     // MARK: - Identity
