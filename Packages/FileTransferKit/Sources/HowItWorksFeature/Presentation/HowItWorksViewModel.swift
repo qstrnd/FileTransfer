@@ -28,8 +28,9 @@ public final class HowItWorksViewModel {
     private let onFinish: () -> Void
     private let now: () -> Date
     private let usage: (any UsageGate)?
-    /// Going back to the story doesn't count again.
-    private var isStoryCounted = false
+    /// How the story ended the first time. Counted when the person leaves:
+    /// before that they haven't had the chance to turn counting off.
+    private var storyEnd: UsageEvent?
 
     /// - Parameter onStoryTold: The story is over and the permissions show.
     ///   Changing a permission in Settings makes the system quit the app, and
@@ -88,16 +89,14 @@ public final class HowItWorksViewModel {
     }
 
     private func showPermissions(skippedAt chapter: String? = nil) {
-        if !isReplay, !isStoryCounted {
-            isStoryCounted = true
-            usage?.count(.storyEnded(skippedAt: chapter))
-        }
+        if storyEnd == nil { storyEnd = .storyEnded(skippedAt: chapter) }
         isAtPermissions = true
         onStoryTold()
     }
 
     private func finish() {
         if !isReplay {
+            if let storyEnd { usage?.count(storyEnd) }
             switch permissions.localNetwork {
             case .on: usage?.count(.networkChecked(isReachable: true))
             case .off: usage?.count(.networkChecked(isReachable: false))

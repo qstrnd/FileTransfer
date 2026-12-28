@@ -15,9 +15,9 @@ struct TelemetryDeckUsageServiceTests {
         defaults = try #require(UserDefaults(suiteName: "TelemetryDeckUsageServiceTests-\(UUID().uuidString)"))
     }
 
-    private func service() -> TelemetryDeckUsageService {
+    private func service(startsOn: Bool = true) -> TelemetryDeckUsageService {
         TelemetryDeckUsageService(
-            appID: "APP", namespace: "com.example", version: "1.0", device: "iPhone", isTest: true, defaults: defaults,
+            appID: "APP", namespace: "com.example", version: "1.0", device: "iPhone", isTest: true, startsOn: startsOn, defaults: defaults,
             // 14:35:12
             now: { Date(timeIntervalSince1970: 1_798_382_112) }
         ) { [requests, status] request in
@@ -78,6 +78,39 @@ struct TelemetryDeckUsageServiceTests {
         service.count(.browserPageOpened)
         await service.sending?.value
         #expect(try sent.last?.map { $0["type"] } == ["Browser.pageOpened"])
+    }
+
+    @Test func whereItStartsOffNothingIsCountedUntilTurnedOn() async throws {
+        service(startsOn: false).count(.profileCreated)
+        #expect(requests.withLock { $0.isEmpty })
+        let abroad = service(startsOn: true)
+        #expect(!abroad.isOn, "another region doesn't turn it on")
+        abroad.isOn = true
+        abroad.count(.browserPageOpened)
+        await abroad.sending?.value
+        #expect(try sent.last?.map { $0["type"] } == ["Browser.pageOpened"])
+    }
+
+    @Test func startsOffWhereAYesIsNeeded() {
+        for region in ["DE", "AT", "BE", "NL", "PL", nil] { #expect(!UsageConsentPolicy.startsOn(region: region)) }
+        for region in ["FR", "ES", "IT", "GB", "CH", "US", "JP", "BR"] { #expect(UsageConsentPolicy.startsOn(region: region)) }
+    }
+
+    @Test func offCountsNothingAndKeepsNothing() async throws {
+        status.withLock { $0 = nil }
+        let service = service()
+        service.count(.profileCreated)
+        await service.sending?.value
+        service.isOn = false
+        status.withLock { $0 = 200 }
+        service.count(.browserPageOpened)
+        #expect(requests.withLock { $0.count } == 1)
+        #expect(!self.service().isOn, "the choice is kept")
+        #expect(defaults.stringArray(forKey: "ft.usageMilestones") == nil)
+        service.isOn = true
+        service.count(.removeAdsOpened)
+        await service.sending?.value
+        #expect(try sent.last?.map { $0["type"] } == ["RemoveAds.opened"])
     }
 
     @Test func keepsOnlySoManyWithoutInternet() async throws {

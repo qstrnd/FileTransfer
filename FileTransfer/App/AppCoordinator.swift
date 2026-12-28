@@ -249,6 +249,7 @@ final class AppCoordinator {
             trackingGate: trackingGate,
             consentGate: adBanner.map(AdBannerConsent.init),
             hasAds: { [adBanner] in adBanner?.offersRemoval ?? false },
+            usage: usage,
             wasNetworkAsked: wasNetworkAsked
         )
         Task {

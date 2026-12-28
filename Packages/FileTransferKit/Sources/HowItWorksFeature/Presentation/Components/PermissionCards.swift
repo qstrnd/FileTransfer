@@ -14,8 +14,12 @@ struct PermissionCards: View {
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            cards
-            ScrollView { cards }.scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 14) { cards; usageSwitch }
+            // The switch stays in view: below the edge nobody would know of it.
+            VStack(spacing: 14) {
+                ScrollView { cards }.scrollBounceBehavior(.basedOnSize)
+                usageSwitch
+            }
         }
         .dynamicTypeSize((isLarge ? .xxLarge : .xSmall)...)
         .frame(maxWidth: isLarge ? 560 : 460)
@@ -36,6 +40,13 @@ struct PermissionCards: View {
     }
 
     @ViewBuilder
+    private var usageSwitch: some View {
+        if let sharesUsage = Binding(Bindable(viewModel).sharesUsage) {
+            UsageSwitch(isOn: sharesUsage).padding(.horizontal, 2)
+        }
+    }
+
+    @ViewBuilder
     private func card(at index: Int) -> some View {
         if viewModel.permissions.indices.contains(index) {
             let permission = viewModel.permissions[index]
@@ -48,6 +59,26 @@ struct PermissionCards: View {
             )
             .id(permission)
         }
+    }
+}
+
+/// Not a system question like the cards, so it looks lighter and has no icon.
+private struct UsageSwitch: View {
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Anonymous Usage Data").font(.subheadline.weight(.semibold))
+                Text("Helps improve the app. Never used for ads.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .background(Color(.secondarySystemGroupedBackground), in: .rect(cornerRadius: 24))
     }
 }
 
