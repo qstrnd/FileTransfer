@@ -34,6 +34,8 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     private static let portKey = "transferServerPort"
     private let authorizer: any UploadAuthorizing
     private let certificate: () -> DeviceCertificate?
+    /// Tests put something in between, to stop an upload at a certain byte.
+    var wrapConnection: (any UploadConnection) -> any UploadConnection = { $0 }
 
     /// - Parameter defaults: remembers the port. An upload the sender's system is
     ///   still trying finds the server again when it comes back at the same one.
@@ -204,7 +206,7 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         guard isRunning else { return connection.cancel() }
         let queue = DispatchQueue(label: "com.qstrnd.FileTransfer.http-conn")
         let handler = HTTPConnectionHandler(
-            connection: connection,
+            connection: wrapConnection(connection),
             queue: queue,
             store: store,
             authorizer: authorizer,

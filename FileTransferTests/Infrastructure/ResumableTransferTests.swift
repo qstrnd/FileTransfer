@@ -63,15 +63,21 @@ struct ResumableTransferTests {
     private final class EndableUploads: FileUploadGate {
         private let real = BackgroundURLSessionUploadClient(configuration: .ephemeral)
         private var keys: Set<String> = []
+        /// An app that was ended doesn't try again either.
+        private var isEnded = false
         var events: (any FileUploadEvents)? { get { real.events } set { real.events = newValue } }
 
         func upload(_ request: FileUploadRequest) -> Progress {
+            guard !isEnded else { return Progress(totalUnitCount: max(1, request.expectedBytes)) }
             keys.insert(request.itemKey)
             return real.upload(request)
         }
         func cancelUploads(withPrefix transferID: String) { real.cancelUploads(withPrefix: transferID) }
-        func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer { await real.missingBytes(of: request) }
+        func missingBytes(of request: FileUploadRequest) async -> MissingBytesAnswer {
+            isEnded ? .failed(.cancelled) : await real.missingBytes(of: request)
+        }
         func endBySystem() {
+            isEnded = true
             for key in keys { events?.uploadFinished(itemKey: key, outcome: .cancelled) }
             real.cancelUploads(withPrefix: "")
         }
@@ -92,6 +98,9 @@ struct ResumableTransferTests {
         let resolver = FixedResolver()
         let direct: NetworkNearbyService
         let server: HTTPFileTransferServer
+        /// Where to interrupt what arrives here. Not in `onBytes`, which runs
+        /// whenever the main actor gets to it.
+        let reception = ReceptionHold()
         let service: HybridNearbyService
         let background = Background()
         var isConnected = false
@@ -126,6 +135,7 @@ struct ResumableTransferTests {
                     authorizer: tokens, store: UnfinishedSendStore(folder: identity.folder.appending(path: "out"))),
                 activityGate: nil, uploadAuthorizer: tokens, backgroundKeeper: background,
                 certificate: identity.certificate)
+            server.wrapConnection = { [reception] in reception.connection($0) }
             Self.known.append(identity.certificate.deviceID)
             screen.onChange = { [weak self] in self?.screenStaysOn = $0 }
             service.delegate = self
@@ -227,7 +237,7 @@ struct ResumableTransferTests {
         let film = try makeFile(300)
 
         // Closed at about a third.
-        owl.onBytes = { [owl] in if $0 > 100 << 20 { owl.end() } }
+        owl.reception.interrupt(after: 100 << 20) { [owl] in owl.end() }
         var results: [Result<Void, TransferSendError>] = []
         let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }[0]
         #expect(await Self.wait { progress.isPaused })
@@ -265,7 +275,7 @@ struct ResumableTransferTests {
         }
         await connect(fox, to: owl)
 
-        owl.onBytes = { [owl] in if $0 > size / 3 { owl.end() } }
+        owl.reception.interrupt(after: size / 3) { [owl] in owl.end() }
         var results: [Result<Void, TransferSendError>] = []
         let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }[0]
         #expect(await Self.wait(polls: 30_000) { progress.isPaused })
@@ -273,9 +283,10 @@ struct ResumableTransferTests {
         owl = Device(owlID)
         var firstAfterRestart: Int64?
         var wasCut = false
-        owl.onBytes = {
-            if firstAfterRestart == nil { firstAfterRestart = $0 }
-            if $0 > size * 2 / 3, !wasCut { wasCut = true; fox.service.disconnect(from: owlID.peer) }
+        owl.onBytes = { if firstAfterRestart == nil { firstAfterRestart = $0 } }
+        owl.reception.interrupt(after: size / 3, then: .breakOff) {
+            wasCut = true
+            fox.service.disconnect(from: owlID.peer)
         }
         await connect(fox, to: owl)
         #expect(await Self.wait(polls: 30_000) { wasCut && progress.isPaused })
@@ -295,12 +306,14 @@ struct ResumableTransferTests {
         await connect(fox!, to: owl)
         let film = try makeFile(300)
 
-        owl.onBytes = { [weak fox] in if $0 > 100 << 20 { fox?.end(); fox?.service.disconnect(from: owlID.peer) } }
+        owl.reception.interrupt(after: 100 << 20, then: .breakOff) { [weak fox] in
+            fox?.end()
+            fox?.service.disconnect(from: owlID.peer)
+        }
         let progress = fox!.service.sendFiles(files(film.url), to: owlID.peer) { _ in }[0]
         #expect(await Self.wait { progress.isPaused })
         // Its own copy is what counts from here.
         try FileManager.default.removeItem(at: film.url)
-        owl.onBytes = nil
         fox = nil
 
         let again = Device(foxID)
@@ -330,8 +343,7 @@ struct ResumableTransferTests {
         var results: [Result<Void, TransferSendError>] = []
         var isAway = false
         // The connection is still there when the uploads end.
-        owl.onBytes = { [weak fox] in
-            guard $0 > 100 << 20, !isAway else { return }
+        owl.reception.interrupt(after: 100 << 20, then: .breakOff) { [weak fox] in
             isAway = true
             uploads.endBySystem()
             fox?.end()
@@ -339,7 +351,6 @@ struct ResumableTransferTests {
         _ = fox!.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }
         #expect(await Self.wait { isAway })
         fox = nil
-        owl.onBytes = nil
         #expect(results.isEmpty, "nobody cancelled it")
 
         let again = Device(foxID)
@@ -351,9 +362,7 @@ struct ResumableTransferTests {
         #expect(again.service.resumeSends(to: owlID.peer) { results.append($0) }.count == 1)
         #expect(await Self.wait { !results.isEmpty })
         #expect(try digest(of: owl.received["film.mov"]) == film.digest)
-        // On a busy machine everything may have arrived before the cut took
-        // effect. Then nothing is sent again, and there is no first byte.
-        if let first { #expect(first > 90 << 20, "goes on where it was") }
+        #expect((first ?? 0) > 90 << 20, "goes on where it was")
         #expect(owl.abandoned == 0 && owl.started == 1)
     }
 
@@ -410,7 +419,7 @@ struct ResumableTransferTests {
         defer { fox.end(); owl.end() }
         await connect(fox, to: owl)
         let film = try makeFile(200)
-        owl.onBytes = { [owl] in if $0 > 50 << 20 { owl.end() } }
+        owl.reception.interrupt(after: 50 << 20) { [owl] in owl.end() }
         let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { _ in }[0]
         #expect(await Self.wait { progress.isPaused })
         progress.cancel()
@@ -496,12 +505,14 @@ struct ResumableTransferTests {
         defer { fox?.end(); owl.end() }
         await connect(fox!, to: owl)
         let trip = try makeFolder(300)
-        owl.onBytes = { [weak fox] in if $0 > 100 << 20 { fox?.end(); fox?.service.disconnect(from: owlID.peer) } }
+        owl.reception.interrupt(after: 100 << 20, then: .breakOff) { [weak fox] in
+            fox?.end()
+            fox?.service.disconnect(from: owlID.peer)
+        }
         let progress = fox!.service.sendFiles(
             [FileToSend(url: trip.url, name: "Trip", index: 0, total: 1, isFolder: true)], to: owlID.peer) { _ in }[0]
         #expect(await Self.wait { progress.isPaused })
         try FileManager.default.removeItem(at: trip.url)
-        owl.onBytes = nil
         fox = nil
 
         let again = Device(foxID)
@@ -592,7 +603,7 @@ struct ResumableTransferTests {
         defer { fox.end(); owl.end() }
         await connect(fox, to: owl, reachesServer: false)
         let film = try makeFile(300)
-        owl.onBytes = { [owl] in if $0 > 100 << 20 { owl.end() } }
+        owl.reception.interrupt(after: 100 << 20) { [owl] in owl.end() }
         var results: [Result<Void, TransferSendError>] = []
         let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }[0]
         #expect(await Self.wait { progress.isPaused })
@@ -620,9 +631,10 @@ struct ResumableTransferTests {
         let film = try makeFile(300)
         var results: [Result<Void, TransferSendError>] = []
         var isCut = false, first: Int64?
-        owl.onBytes = {
-            if isCut, first == nil { first = $0 }
-            if $0 > 100 << 20, !isCut { isCut = true; wifi.stop() }
+        owl.onBytes = { if isCut, first == nil { first = $0 } }
+        owl.reception.interrupt(after: 100 << 20) {
+            isCut = true
+            wifi.stop()
         }
         let progress = fox.service.sendFiles(files(film.url), to: owlID.peer) { results.append($0) }[0]
         #expect(await Self.wait { !results.isEmpty })
@@ -660,18 +672,21 @@ struct ResumableTransferTests {
         defer { fox.end(); owl.end() }
         await connect(fox, to: owl, reachesServer: false)
         let url = URL.temporaryDirectory.appending(path: "\(UUID().uuidString).bin")
-        // 4 GB that takes no space: far too much to finish before the cancel.
+        // 4 GB that takes no space.
         FileManager.default.createFile(atPath: url.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: url) }
         let handle = try FileHandle(forWritingTo: url)
         try handle.truncate(atOffset: 4 << 30)
         try handle.close()
+        owl.reception.stop(after: 10 << 20)
         var outcome: Result<Void, TransferSendError>?
         let progress = fox.service.sendFiles(files(url), to: owlID.peer) { outcome = $0 }[0]
         #expect(await Self.wait { owl.service.isReceiving && progress.completedUnitCount > 0 })
         #expect(fox.screenStaysOn && owl.screenStaysOn)
         progress.cancel()
-        #expect(await Self.wait { outcome != nil && owl.abandoned == 1 && !owl.service.isReceiving && !fox.screenStaysOn && !owl.screenStaysOn })
+        #expect(await Self.wait { outcome != nil })
+        owl.reception.letGo()
+        #expect(await Self.wait { owl.abandoned == 1 && !owl.service.isReceiving && !fox.screenStaysOn && !owl.screenStaysOn })
         guard case .failure(.cancelled) = outcome else { Issue.record("got \(String(describing: outcome))"); return }
         #expect(owl.received.isEmpty)
         let incoming = owlID.folder.appending(path: "in").path
@@ -755,8 +770,7 @@ struct ResumableTransferTests {
         await connect(fox, to: owl, reachesServer: false)
         let film = try makeFile(200)
         var wasCut = false, screenStayedOn = false
-        owl.onBytes = { [fox] in
-            guard $0 > 50 << 20, !wasCut else { return }
+        owl.reception.interrupt(after: 50 << 20) { [fox] in
             wasCut = true
             fox.direct.disconnect(from: owlID.peer)
             screenStayedOn = fox.screenStaysOn
@@ -783,8 +797,7 @@ struct ResumableTransferTests {
         let pass = try #require(fox.tokens.outboundPass(for: owlID.peer.deviceID!))
         let film = try makeFile(300)
         var isAway = false
-        owl.onBytes = { [fox, owl] in
-            guard $0 > 50 << 20, !isAway else { return }
+        owl.reception.interrupt(after: 50 << 20) { [fox, owl] in
             isAway = true
             fox.direct.stop()
             owl.service.forget(foxID.peer)
