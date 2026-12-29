@@ -23,6 +23,8 @@ public nonisolated enum TransferHTTPHeaders {
     public nonisolated static let senderID      = "X-FT-Sender-ID"
     /// Upload token issued by the receiver over the connection (see `UploadAuthorizing`).
     public nonisolated static let auth          = "X-FT-Auth"
+    /// Instead of the token when the upload isn't encrypted (see `UploadProof`).
+    public nonisolated static let proof         = "X-FT-Proof"
     /// Set by a sender that can go on where an upload broke off. The receiver
     /// refuses the whole file from such a sender when it has some of it (416).
     public nonisolated static let resumes       = "X-FT-Resumes"
@@ -39,6 +41,11 @@ public nonisolated enum TransferHTTPHeaders {
     /// The `X-FT-Auth` value, looked up case-insensitively.
     public nonisolated static func authToken(in rawHeaders: [String: String]) -> String? {
         rawHeaders.first { $0.key.caseInsensitiveCompare(auth) == .orderedSame }?.value
+    }
+
+    /// The `X-FT-Proof` value, looked up case-insensitively.
+    public nonisolated static func proof(in rawHeaders: [String: String]) -> String? {
+        rawHeaders.first { $0.key.caseInsensitiveCompare(proof) == .orderedSame }?.value
     }
 
     /// Who uploads. The name isn't in the headers: it's the one the device has

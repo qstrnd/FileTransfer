@@ -32,7 +32,7 @@ Without these steps nothing is counted.
 | `Browser.joined` | `Browser.system`: Windows, Android, iPhone, iPad, Mac, Linux, ChromeOS, other |
 | `Send.started` | `Send.kind`: text, link, media, files, folder; `Send.items`: 1, 2-10, 11+; `Send.to`: app, browser, both; `Send.from`: app, clipboard, history, shareSheet, shortcut |
 | `Send.ended` | Photos and files. `Send.result`: sent, failed, cancelled; `Send.size`: a range, for all devices together |
-| `Settings.changed` | `Settings.name`: history, autoConnect; `Settings.value` |
+| `Settings.changed` | `Settings.name`: history, autoConnect, encryption; `Settings.value` |
 | `RemoveAds.opened`, `RemoveAds.bought` | |
 
 Each event also has `App.version`, `App.device` (iPhone, iPad, Mac), the hour, and `App.isFirstTime`.

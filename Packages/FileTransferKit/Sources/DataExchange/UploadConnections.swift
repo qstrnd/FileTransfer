@@ -5,7 +5,11 @@ import Network
 /// A connection to the server.
 nonisolated final class ServerUploadConnection: UploadConnection {
     private let connection: NWConnection
-    init(_ connection: NWConnection) { self.connection = connection }
+    let isEncrypted: Bool
+    init(_ connection: NWConnection, isEncrypted: Bool = true) {
+        self.connection = connection
+        self.isEncrypted = isEncrypted
+    }
 
     let losesAnswers = true
     func start(on queue: DispatchQueue) { connection.start(queue: queue) }

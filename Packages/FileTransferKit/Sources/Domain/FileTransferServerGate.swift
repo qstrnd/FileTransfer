@@ -52,6 +52,10 @@ public protocol FileTransferServerGate: AnyObject {
     func start()
     /// Stops listening and cancels any in-flight receptions.
     func stop()
+    /// Also takes files without encryption, at a port of their own.
+    var takesPlainUploads: Bool { get set }
+    /// That port, or nil when there is none any more.
+    var onPlainPort: (@MainActor (UInt16?) -> Void)? { get set }
     /// Takes an upload that comes over the connection to its sender.
     func receive(_ connection: any UploadConnection)
     /// Uploads arriving right now.

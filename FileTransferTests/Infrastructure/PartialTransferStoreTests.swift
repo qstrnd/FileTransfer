@@ -22,7 +22,7 @@ struct PartialTransferStoreTests {
     ) throws -> PartialTransferStore.Reception {
         try store.begin(
             info, from: sender, sha256Hex: digest, size: size,
-            part: part.map { FilePart(range: $0, size: size, sha256Hex: digest) }, canResume: canResume, token: "token")
+            part: part.map { FilePart(range: $0, size: size, sha256Hex: digest) }, canResume: canResume, tokenDigest: UploadProof.digest(of: "token"))
     }
 
     /// Lets an item arrive in full.

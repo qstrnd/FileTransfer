@@ -118,6 +118,10 @@ public protocol NearbySessionService: AnyObject {
     func setAside(transferID: String) -> Bool
     /// The app left the screen or came back.
     func setInBackground(_ isInBackground: Bool)
+    /// Whether files between two devices with the app are encrypted on a shared
+    /// network. They are when either of the two wants it. Everything that goes
+    /// over the connection between them always is; a browser never can.
+    func setEncryptsFiles(_ encrypts: Bool)
     func sendContact(data: Data, to peer: Peer)
     func sendPing(to peer: Peer)
     func sendPong(to peer: Peer)
@@ -142,6 +146,7 @@ extension NearbySessionService {
     public func resumeSends(to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void) -> [Progress] { [] }
     public func setAside(transferID: String) -> Bool { false }
     public func setInBackground(_ isInBackground: Bool) {}
+    public func setEncryptsFiles(_ encrypts: Bool) {}
     public func sendContact(data: Data, to peer: Peer) {}
     public func sendPing(to peer: Peer) {}
     public func sendPong(to peer: Peer) {}

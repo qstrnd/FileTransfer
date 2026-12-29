@@ -420,8 +420,17 @@ public final class NetworkNearbyService: NearbySessionService {
 
     // MARK: - Connected
 
+    public var plainUploadPort: UInt16? {
+        didSet {
+            guard plainUploadPort != oldValue else { return }
+            for link in links.values where link.phase == .connected { link.post(.plainUploads(port: plainUploadPort)) }
+        }
+    }
+
     private func connected(_ link: PeerLink) {
         link.markConnected()
+        // Before the token, which starts what's waiting.
+        if let plainUploadPort { link.post(.plainUploads(port: plainUploadPort)) }
         if let id = link.peer.deviceID { link.post(.uploadToken(uploadAuthorizer.issueToken(for: id, name: link.peer.displayName))) }
         let peer = link.peer
         // Later, so it never arrives inside the call that caused it.
@@ -624,8 +633,15 @@ public final class NetworkNearbyService: NearbySessionService {
         case (.connected, .uploadToken(let token)):
             if let id = link.peer.deviceID, let key = link.peer.keyFingerprint {
                 uploadAuthorizer.storeOutboundPass(UploadPass(
-                    token: token, serverKey: key, takesLateChecksum: link.introduction?.has(.lateChecksum)), for: id)
+                    token: token, serverKey: key, takesLateChecksum: link.introduction?.has(.lateChecksum),
+                    plainPort: link.plainUploadPort), for: id)
                 delegate?.didBecomeReadyForUploads(peer: link.peer)
+            }
+        case (.connected, .plainUploads(let port)):
+            link.plainUploadPort = port
+            if let id = link.peer.deviceID, var pass = uploadAuthorizer.outboundPass(for: id) {
+                pass.plainPort = port
+                uploadAuthorizer.storeOutboundPass(pass, for: id)
             }
         case (.connected, .abandoned(let transferID)):
             delegate?.didAbandonTransfer(transferID: transferID, from: link.peer)

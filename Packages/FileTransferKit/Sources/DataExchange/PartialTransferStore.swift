@@ -70,7 +70,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
     /// - Parameter part: nil when the body is the whole file.
     public func begin(
         _ info: IncomingTransferItemInfo, from sender: TransferHTTPHeaders.Sender,
-        sha256Hex: String?, size: Int64, part: FilePart?, canResume: Bool, token: String?
+        sha256Hex: String?, size: Int64, part: FilePart?, canResume: Bool, tokenDigest: String?
     ) throws -> Reception {
         try lock.withLock {
             let key = Self.key(info.transferID, sender.deviceID)
@@ -98,7 +98,7 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
                 guard FileManager.default.createFile(atPath: url.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
             }
             transfer.items[info.itemKey] = item
-            if let token { transfer.tokens.insert(Self.digest(token)) }
+            if let tokenDigest { transfer.tokens.insert(tokenDigest) }
             transfer.lastChange = .now
 
             // A Live Photo's video belongs to its photo, which announces the batch.
@@ -229,7 +229,12 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
 
     public func isAuthorized(token: String?, for transferID: String, from senderID: UUID) -> Bool {
         guard let token else { return false }
-        return lock.withLock { transfers[Self.key(transferID, senderID)]?.tokens.contains(Self.digest(token)) ?? false }
+        return lock.withLock { transfers[Self.key(transferID, senderID)]?.tokens.contains(UploadProof.digest(of: token)) ?? false }
+    }
+
+    /// What's left of the tokens the batch was sent with, see `UploadProof`.
+    func tokenDigests(for transferID: String, from senderID: UUID) -> Set<String> {
+        lock.withLock { transfers[Self.key(transferID, senderID)]?.tokens ?? [] }
     }
 
     /// Its name when the batch began, for when it isn't connected.
@@ -309,9 +314,6 @@ public nonisolated final class PartialTransferStore: @unchecked Sendable {
         "\(senderID.uuidString)_\(transferIDOrItemKey.prefix { $0 != "/" })"
     }
 
-    private static func digest(_ token: String) -> String {
-        SHA256.hash(data: Data(token.utf8)).map { String(format: "%02x", $0) }.joined()
-    }
 
     private func place(_ key: String) -> URL { folder.appending(path: key, directoryHint: .isDirectory) }
 

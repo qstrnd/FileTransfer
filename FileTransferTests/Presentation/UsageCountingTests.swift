@@ -129,6 +129,7 @@ struct UsageCountingTests {
         settings.historyRetention = settings.historyRetention
         settings.historyRetention = .week
         settings.autoConnect = .off
-        #expect(usage.events == [.historyChanged(.week), .autoConnectChanged(.off)])
+        settings.encryptsFiles = true
+        #expect(usage.events == [.historyChanged(.week), .autoConnectChanged(.off), .encryptionChanged(true)])
     }
 }

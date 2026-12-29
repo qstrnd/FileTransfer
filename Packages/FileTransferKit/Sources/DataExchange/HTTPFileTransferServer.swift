@@ -32,6 +32,7 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     private let store: PartialTransferStore
     private let defaults: UserDefaults?
     private static let portKey = "transferServerPort"
+    private static let plainPortKey = "transferServerPlainPort"
     private let authorizer: any UploadAuthorizing
     private let certificate: () -> DeviceCertificate?
     /// Tests put something in between, to stop an upload at a certain byte.
@@ -63,13 +64,22 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         return parameters
     }
 
+    /// The same without encryption, for senders that got `plainPort`.
+    nonisolated static func plainParameters() -> NWParameters {
+        let parameters = NWParameters.tcp
+        parameters.allowLocalEndpointReuse = true
+        parameters.prohibitedInterfaceTypes = [.cellular]
+        return parameters
+    }
+
     // MARK: - FileTransferServerGate
 
     public func start() {
         guard !isRunning, let certificate = certificate() else { return }
         isRunning = true
         store.removeExpired()
-        listen(on: usualPort, with: certificate)
+        listen(on: usualPort(Self.portKey), with: certificate)
+        listenPlainly(on: usualPort(Self.plainPortKey))
         // Arrived in full just before the app was ended.
         for items in store.takeLeftOver() {
             guard let first = items.first else { continue }
@@ -77,8 +87,8 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         }
     }
 
-    private var usualPort: NWEndpoint.Port? {
-        (defaults?.integer(forKey: Self.portKey)).flatMap(UInt16.init(exactly:)).flatMap { $0 > 0 ? NWEndpoint.Port(rawValue: $0) : nil }
+    private func usualPort(_ key: String) -> NWEndpoint.Port? {
+        (defaults?.integer(forKey: key)).flatMap(UInt16.init(exactly:)).flatMap { $0 > 0 ? NWEndpoint.Port(rawValue: $0) : nil }
     }
 
     private func listen(on usualPort: NWEndpoint.Port?, with certificate: DeviceCertificate) {
@@ -122,12 +132,65 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         Self.log.info("server starting")
     }
 
+    // MARK: - Without encryption
+
+    public var takesPlainUploads = false {
+        didSet {
+            guard takesPlainUploads != oldValue else { return }
+            if takesPlainUploads { listenPlainly(on: usualPort(Self.plainPortKey)) } else { stopListeningPlainly() }
+        }
+    }
+    public var onPlainPort: (@MainActor (UInt16?) -> Void)?
+    private var plainListener: NWListener?
+    private var openPlain: [NWConnection] = []
+    /// Nil while it doesn't listen.
+    private(set) var plainPort: UInt16? { didSet { if plainPort != oldValue { onPlainPort?(plainPort) } } }
+
+    /// Not announced on the network: connected devices are told the port.
+    private func listenPlainly(on usualPort: NWEndpoint.Port?) {
+        guard isRunning, takesPlainUploads, plainListener == nil else { return }
+        guard let listener = try? usualPort.map({ try NWListener(using: Self.plainParameters(), on: $0) }) ?? NWListener(using: Self.plainParameters()) else {
+            Self.log.error("no unencrypted listener — files stay encrypted")
+            return
+        }
+        listener.stateUpdateHandler = { [weak self, weak listener] state in
+            Task { @MainActor in
+                guard let self, let listener, self.plainListener === listener else { return }
+                switch state {
+                case .ready:
+                    self.plainPort = listener.port?.rawValue
+                    self.defaults?.set(Int(self.plainPort ?? 0), forKey: Self.plainPortKey)
+                case .failed:
+                    self.stopListeningPlainly()
+                    // Someone else has the port now: any other will do.
+                    if usualPort != nil { self.listenPlainly(on: nil) }
+                default: break
+                }
+            }
+        }
+        listener.newConnectionHandler = { [weak self] connection in
+            Task { @MainActor [weak self] in self?.accept(connection, isEncrypted: false) }
+        }
+        listener.start(queue: .main)
+        plainListener = listener
+    }
+
+    /// What's arriving breaks off; the sender goes on with the rest, encrypted.
+    private func stopListeningPlainly() {
+        plainPort = nil
+        plainListener?.cancel()
+        plainListener = nil
+        openPlain.forEach { $0.cancel() }
+        openPlain = []
+    }
+
     public func stop() {
         guard isRunning || !handlerRefs.isEmpty else { return }
         isRunning = false
         Self.log.info("server stopping — cancelling \(self.handlerRefs.count) connection(s)")
         listener?.cancel()
         listener = nil
+        stopListeningPlainly()
         for handler in handlerRefs.values { handler.cancel() }
         handlerRefs.removeAll()
         bodyStartedIDs.removeAll()
@@ -183,6 +246,7 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
     private var open: [NWConnection] = []
 
     private func forgetClosed() {
+        openPlain.removeAll { $0.state == .cancelled }
         open.removeAll { connection in
             switch connection.state {
             case .cancelled, .failed: limit.remove(connection.endpoint)
@@ -192,14 +256,15 @@ public final class HTTPFileTransferServer: FileTransferServerGate {
         }
     }
 
-    private func accept(_ connection: NWConnection) {
+    private func accept(_ connection: NWConnection, isEncrypted: Bool = true) {
         forgetClosed()
-        guard listener != nil, limit.add(connection.endpoint) else {
+        guard (isEncrypted ? listener : plainListener) != nil, limit.add(connection.endpoint) else {
             Self.log.warning("too many connections — refusing one")
             return connection.cancel()
         }
         open.append(connection)
-        receive(ServerUploadConnection(connection))
+        if !isEncrypted { openPlain.append(connection) }
+        receive(ServerUploadConnection(connection, isEncrypted: isEncrypted))
     }
 
     public func receive(_ connection: any UploadConnection) {

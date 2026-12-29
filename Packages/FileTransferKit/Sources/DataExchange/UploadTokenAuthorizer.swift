@@ -47,6 +47,10 @@ public nonisolated final class UploadTokenAuthorizer: UploadAuthorizing, @unchec
         return Self.constantTimeEquals(token, expected)
     }
 
+    public func tokenDigest(for peerDeviceID: UUID) -> String? {
+        lock.withLock { inbound[peerDeviceID] }.map(UploadProof.digest)
+    }
+
     public func revoke(peerDeviceID: UUID) {
         lock.withLock {
             inbound.removeValue(forKey: peerDeviceID)

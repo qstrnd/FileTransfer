@@ -52,6 +52,7 @@ struct FrozenProtocolTests {
         .declined, .cancelled, .bye, .renamed("🐺 Wolf"), .text("hi 👋"), .contact(Data([0, 255])), .ping, .pong,
         .uploadToken("secret"), .abandoned(transferID: "t1"), .received(itemKey: "t1/0/regular", bytes: 5_000_000_000),
         .compareKeys(commitment: Data([1, 2, 3])), .keyNonce(Data([4, 5, 6])), .keysMatch(true), .upload,
+        .plainUploads(port: 5000),
     ]
 
     /// Without a default, so a new message has to be written down too. Add it
@@ -76,6 +77,7 @@ struct FrozenProtocolTests {
         case .keyNonce: #"{"keyNonce":{"_0":"BAUG"}}"#
         case .keysMatch: #"{"keysMatch":{"_0":true}}"#
         case .upload: #"{"upload":{}}"#
+        case .plainUploads: #"{"plainUploads":{"port":5000}}"#
         }
     }
 

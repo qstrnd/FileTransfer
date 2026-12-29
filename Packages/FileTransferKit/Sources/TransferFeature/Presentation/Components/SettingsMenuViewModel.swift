@@ -39,6 +39,18 @@ public final class SettingsMenuViewModel {
         }
     }
 
+    /// Whether files to other devices with the app are encrypted on the way.
+    /// Browsers can't take part in it.
+    var encryptsFiles: Bool {
+        didSet {
+            guard encryptsFiles != oldValue else { return }
+            defaults.set(encryptsFiles, forKey: Self.encryptsFilesKey)
+            applyEncryption(encryptsFiles)
+            usage?.count(.encryptionChanged(encryptsFiles))
+        }
+    }
+
+    private let applyEncryption: (Bool) -> Void
     private let historyStore: any TransferHistoryStoring
     private let attachmentCache: any AttachmentCacheGate
     private let defaults: UserDefaults
@@ -46,6 +58,7 @@ public final class SettingsMenuViewModel {
 
     static let retentionKey = "ft.historyRetentionDays"
     public static let autoConnectKey = "ft.autoConnect"
+    static let encryptsFilesKey = "ft.encryptsFiles"
     /// On or off, before there were trusted devices.
     static let formerAutoConnectKey = "ft.autoConnectOnStartup"
 
@@ -53,8 +66,10 @@ public final class SettingsMenuViewModel {
         historyStore: any TransferHistoryStoring,
         attachmentCache: any AttachmentCacheGate,
         defaults: UserDefaults = .standard,
-        usage: (any UsageGate)? = nil
+        usage: (any UsageGate)? = nil,
+        applyEncryption: @escaping (Bool) -> Void = { _ in }
     ) {
+        self.applyEncryption = applyEncryption
         self.historyStore = historyStore
         self.attachmentCache = attachmentCache
         self.defaults = defaults
@@ -66,6 +81,8 @@ public final class SettingsMenuViewModel {
         historyRetention = stored.flatMap(HistoryRetention.init(rawValue:)) ?? .month
         autoConnect = defaults.string(forKey: Self.autoConnectKey).flatMap(AutoConnect.init(rawValue:)).map(AutoConnect.effective)
             ?? (defaults.object(forKey: Self.formerAutoConnectKey) as? Bool == false ? .off : .known)
+        encryptsFiles = defaults.bool(forKey: Self.encryptsFilesKey)
+        applyEncryption(encryptsFiles)
         historyStore.isRecordingEnabled = historyRetention.isRecordingEnabled
         cleanHistory()
     }
