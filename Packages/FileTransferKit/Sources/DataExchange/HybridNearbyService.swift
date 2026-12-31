@@ -68,6 +68,7 @@ public final class HybridNearbyService: NearbySessionService {
         direct.delegate = self
         direct.onUpload = { [server] in server.receive($0) }
         server.delegate = self
+        server.onPlainPort = { [direct] in direct.plainUploadPort = $0 }
         self.httpSender.onIdle = { [weak self] in
             self?.transferStackActivityChanged()
         }
@@ -207,6 +208,11 @@ public final class HybridNearbyService: NearbySessionService {
         Self.log.info("stop deferred — transfers in flight (sendsIdle=\(self.httpSender.isIdle) receptions=\(self.server.activeReceptionCount))")
         stopDeferred = true
         backgroundKeeper.hasActiveWork = true
+    }
+
+    public func setEncryptsFiles(_ encrypts: Bool) {
+        httpSender.encryptsFiles = encrypts
+        server.takesPlainUploads = !encrypts
     }
 
     public func setInBackground(_ isInBackground: Bool) { httpSender.setInBackground(isInBackground) }

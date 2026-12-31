@@ -47,6 +47,14 @@ Not chosen: Wi-Fi Aware (needs its own pairing step, and doesn't cover the Mac a
 
 If background uploads turn out to fail on real devices because of that question, the way out is to encrypt the file contents with a key sent over the connection, and upload over HTTP.
 
+## Files without encryption
+
+With Encrypt Files off (the default since 2026-12-29), the server also listens on a second port without TLS. It isn't announced on the network: connected devices get the port in `plainUploads`, before their token. A sender uses it only when its own setting is off as well, so one device that wants encryption is enough, and older versions never use it.
+
+The token never goes over that port. Each request carries an `X-FT-Proof` instead: a keyed hash of its headers and length, which cover the checksums. So others on the network can read the files, but can't change them unnoticed or upload anything. The receiver's answers aren't signed: someone who can change traffic could make a sender believe a file arrived.
+
+Measured on a Mac over loopback, one connection with the same checksum work (1 GB, four alternating rounds): 1,120 to 1,180 MB/s with TLS, 1,760 without. Both are far above what Wi-Fi carries, so a slow transfer probably has another reason. Not measured between real devices.
+
 ## What the test program showed
 
 Two separate programs on one Mac, over QUIC with both identities checked:

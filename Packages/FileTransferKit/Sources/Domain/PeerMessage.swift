@@ -27,6 +27,9 @@ public nonisolated enum PeerMessage: Codable, Equatable, Sendable {
     case pong
     /// The secret for uploading to the sender's file server.
     case uploadToken(String)
+    /// The port where the sender also takes files without encryption, nil when
+    /// it doesn't. Goes out before `uploadToken`, and again when it changes.
+    case plainUploads(port: UInt16?)
     /// The sender gave up on a batch.
     case abandoned(transferID: String)
     /// How much of an item has arrived so far, for the sender's progress bar.

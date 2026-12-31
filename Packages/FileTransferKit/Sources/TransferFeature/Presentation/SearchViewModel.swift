@@ -306,7 +306,8 @@ public final class SearchViewModel {
         self.shareHandoffUseCase = ShareHandoffUseCase(inbox: shareInbox)
         // Owns the retention setting and the launch-time / on-change history clean.
         self.settings = SettingsMenuViewModel(
-            historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults, usage: usage
+            historyStore: historyStore, attachmentCache: attachmentCache, defaults: settingsDefaults, usage: usage,
+            applyEncryption: { service.setEncryptsFiles($0) }
         )
         self.receivedHistory = ReceivedHistoryViewModel(
             settings: settings, historyStore: historyStore, attachmentCache: attachmentCache

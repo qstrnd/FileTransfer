@@ -23,6 +23,8 @@ final class PeerLink {
     var isReconnect = false
     /// Set once they said who they are.
     var introduction: PeerIntroduction?
+    /// Where it takes files without encryption, if it does.
+    var plainUploadPort: UInt16?
     private(set) var connection: PeerChannel.Connection?
 
     /// How far working out a code with the other device has got.

@@ -195,10 +195,8 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         // Only peers with a live, user-accepted connection hold a token;
         // anyone else on the network is refused before a byte is stored.
         // Whoever began a batch may also finish it after that connection ended.
-        let token = TransferHTTPHeaders.authToken(in: head.headers)
         let senderID = decoded.senderID
-        guard authorizer.isAuthorized(token: token, from: senderID)
-            || store.isAuthorized(token: token, for: decoded.item.transferID, from: senderID) else {
+        guard let tokenDigest = provenToken(of: head, senderID, decoded.item.transferID) else {
             finish(.failed("unauthorized upload"), response: .forbidden)
             return
         }
@@ -258,7 +256,7 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         do {
             let reception = try store.begin(
                 decoded.item, from: from, sha256Hex: decoded.sha256Hex, size: fileSize, part: part,
-                canResume: resumes, token: token)
+                canResume: resumes, tokenDigest: tokenDigest)
             switch reception {
             case .alreadyComplete:
                 Self.log.info("duplicate item \(itemKey, privacy: .public) — responding 409")
@@ -301,6 +299,22 @@ nonisolated final class HTTPConnectionHandler: @unchecked Sendable {
         } else {
             receiveBody()
         }
+    }
+
+    /// The digest of the token the sender showed, or proved to have without
+    /// showing it. Nil when it's not a valid one.
+    private func provenToken(of head: HTTPRequestHead, _ senderID: UUID, _ transferID: String) -> String? {
+        if let proof = TransferHTTPHeaders.proof(in: head.headers) {
+            let size = isQuestion ? head.headers[TransferHTTPHeaders.size.lowercased()].flatMap(Int64.init) : head.contentLength
+            guard let size else { return nil }
+            let known = store.tokenDigests(for: transferID, from: senderID).union([authorizer.tokenDigest(for: senderID)].compactMap(\.self))
+            return known.first { UploadProof.isRight(proof, tokenDigest: $0, headers: head.headers, bytes: size) }
+        }
+        // Everyone on the network could have read it.
+        guard connection.isEncrypted, let token = TransferHTTPHeaders.authToken(in: head.headers),
+              authorizer.isAuthorized(token: token, from: senderID) || store.isAuthorized(token: token, for: transferID, from: senderID)
+        else { return nil }
+        return UploadProof.digest(of: token)
     }
 
     // MARK: - Body

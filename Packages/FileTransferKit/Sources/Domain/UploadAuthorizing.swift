@@ -9,8 +9,12 @@ public nonisolated struct UploadPass: Codable, Sendable, Equatable {
     public let serverKey: String
     /// See `PeerAbility.lateChecksum`. Optional so that kept ones still decode.
     public var takesLateChecksum: Bool?
+    /// Where the peer also takes files without encryption. Nil when it wants
+    /// them encrypted, or is of a version that always does.
+    public var plainPort: UInt16?
 
-    public init(token: String, serverKey: String, takesLateChecksum: Bool? = nil) {
+    public init(token: String, serverKey: String, takesLateChecksum: Bool? = nil, plainPort: UInt16? = nil) {
+        self.plainPort = plainPort
         self.takesLateChecksum = takesLateChecksum
         self.token = token
         self.serverKey = serverKey
@@ -36,6 +40,8 @@ public nonisolated protocol UploadAuthorizing: Sendable {
     func outboundPass(for peerDeviceID: UUID) -> UploadPass?
     /// True only for the exact token most recently issued to `peerDeviceID`.
     func isAuthorized(token: String?, from peerDeviceID: UUID) -> Bool
+    /// What's left of that token for checking an `UploadProof`.
+    func tokenDigest(for peerDeviceID: UUID) -> String?
     /// Forgets both directions for one peer (session ended).
     func revoke(peerDeviceID: UUID)
     func revokeAll()

@@ -49,6 +49,11 @@ struct SettingsMenu: View {
                            selection: $viewModel.autoConnect) {
                     ForEach(AutoConnect.available, id: \.self) { Text(Self.title(of: $0)).tag($0) }
                 }
+                choiceMenu("Encrypt Files", systemImage: "lock",
+                           current: Self.encryptionTitle(viewModel.encryptsFiles),
+                           selection: $viewModel.encryptsFiles) {
+                    ForEach([true, false], id: \.self) { Text(Self.encryptionTitle($0)).tag($0) }
+                }
                 choiceMenu("Keep History", systemImage: "clock.arrow.circlepath",
                            current: viewModel.historyRetention.title,
                            selection: $viewModel.historyRetention) {
@@ -108,6 +113,12 @@ struct SettingsMenu: View {
             Text(current)
             Image(systemName: systemImage)
         }
+    }
+
+    /// Says between whom, because browsers can't take part in it.
+    private static func encryptionTitle(_ isOn: Bool) -> String {
+        isOn ? String(localized: "Between Devices with the App", comment: "Encrypt Files choice: files are encrypted when both devices use the app, not when one of them uses a browser")
+            : String(localized: "Off")
     }
 
     /// Says what it connects to instead of "On".
