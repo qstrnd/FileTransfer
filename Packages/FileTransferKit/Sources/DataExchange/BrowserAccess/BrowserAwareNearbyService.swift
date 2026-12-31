@@ -85,6 +85,7 @@ public final class BrowserAwareNearbyService: NearbySessionService {
         to peer: Peer, onItemCompleted: @escaping @MainActor (Result<Void, TransferSendError>) -> Void
     ) -> [Progress] { nearby.resumeSends(to: peer, onItemCompleted: onItemCompleted) }
     public func setAside(transferID: String) -> Bool { nearby.setAside(transferID: transferID) }
+    public func setEncryptsFiles(_ encrypts: Bool) { nearby.setEncryptsFiles(encrypts) }
     public func setInBackground(_ isInBackground: Bool) { nearby.setInBackground(isInBackground) }
     public func connect(to peer: Peer, isReconnect: Bool) { nearby.connect(to: peer, isReconnect: isReconnect) }
     public func cancelConnection(to peer: Peer) { nearby.cancelConnection(to: peer) }

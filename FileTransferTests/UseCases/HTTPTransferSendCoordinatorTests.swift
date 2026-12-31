@@ -43,6 +43,7 @@ private final class FakeEndpointResolver: PeerEndpointResolving {
 
 @MainActor
 private final class FakeLink: PeerTransferLink {
+    var plainUploadPort: UInt16?
     let gate = FakeUploadGate()
     var uploads: any FileUploadGate { gate }
     var onUpload: (@MainActor (any UploadConnection) -> Void)?

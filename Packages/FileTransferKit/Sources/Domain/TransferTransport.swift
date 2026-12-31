@@ -4,8 +4,13 @@ import Foundation
 public nonisolated struct PeerEndpoint: Codable, Sendable, Equatable {
     public let host: String
     public let port: UInt16
+    /// Set when what's sent there isn't encrypted. Optional so that kept ones
+    /// still decode.
+    private let isPlain: Bool?
+    public var isEncrypted: Bool { isPlain != true }
 
-    public init(host: String, port: UInt16) {
+    public init(host: String, port: UInt16, isEncrypted: Bool = true) {
+        isPlain = isEncrypted ? nil : true
         self.host = host
         self.port = port
     }
@@ -22,7 +27,7 @@ public nonisolated struct PeerEndpoint: Codable, Sendable, Equatable {
             // and the address doesn't need.
             urlHost = String(host.prefix { $0 != "%" })
         }
-        return URL(string: "https://\(urlHost):\(port)")
+        return URL(string: "\(isEncrypted ? "https" : "http")://\(urlHost):\(port)")
     }
 }
 

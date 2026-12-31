@@ -214,6 +214,8 @@ AR_T = {
     "Too many wrong codes. The code has changed. Try again in {time}.": "عدد كبير من الرموز الخاطئة. تغيّر الرمز. حاول مجددًا بعد {time}.",
     "Connected": "متصل",
     "Send files": "إرسال ملفات",
+    "Encrypt Files": "تشفير الملفات",
+    "Between Devices with the App": "بين الأجهزة التي عليها التطبيق",
     "needs a newer version of FileTransfer to connect": "يحتاج إلى إصدار أحدث من FileTransfer للاتصال",
     "Update FileTransfer on this device to connect to %@": "حدّث FileTransfer على هذا الجهاز للاتصال بـ %@",
     "Anonymous Usage Data": "بيانات استخدام مجهولة الهوية",

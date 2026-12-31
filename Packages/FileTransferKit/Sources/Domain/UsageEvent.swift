@@ -20,6 +20,7 @@ public nonisolated enum UsageEvent: Equatable, Sendable {
     case sendEnded(SendOutcome, bytes: Double)
     case historyChanged(HistoryRetention)
     case autoConnectChanged(AutoConnect)
+    case encryptionChanged(Bool)
     case removeAdsOpened
     case removeAdsBought
 
@@ -38,7 +39,7 @@ public nonisolated enum UsageEvent: Equatable, Sendable {
         case .browserJoined: "Browser.joined"
         case .sendStarted: "Send.started"
         case .sendEnded: "Send.ended"
-        case .historyChanged, .autoConnectChanged: "Settings.changed"
+        case .historyChanged, .autoConnectChanged, .encryptionChanged: "Settings.changed"
         case .removeAdsOpened: "RemoveAds.opened"
         case .removeAdsBought: "RemoveAds.bought"
         }
@@ -58,6 +59,7 @@ public nonisolated enum UsageEvent: Equatable, Sendable {
         case .historyChanged(let retention):
             ["Settings.name": "history", "Settings.value": retention == .disabled ? "off" : retention == .forever ? "forever" : "\(retention.rawValue) days"]
         case .autoConnectChanged(let choice): ["Settings.name": "autoConnect", "Settings.value": choice.rawValue]
+        case .encryptionChanged(let isOn): ["Settings.name": "encryption", "Settings.value": isOn ? "on" : "off"]
         case .profileCreated, .browserPageOpened, .removeAdsOpened, .removeAdsBought: [:]
         }
     }
@@ -71,6 +73,7 @@ public nonisolated enum UsageEvent: Equatable, Sendable {
         case .sendEnded(let outcome, _): "\(name).\(outcome.rawValue)"
         case .historyChanged: "\(name).history"
         case .autoConnectChanged: "\(name).autoConnect"
+        case .encryptionChanged: "\(name).encryption"
         }
     }
 

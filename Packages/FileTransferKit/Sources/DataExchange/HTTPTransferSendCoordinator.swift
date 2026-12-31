@@ -45,6 +45,7 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
     private static let partsAtOnce = 3
     private static let partsAtOnceInBackground = 64
     private var isInBackground = false
+    var encryptsFiles = true
 
     private var localIdentity: UUID?
 
@@ -426,11 +427,18 @@ final class HTTPTransferSendCoordinator: HTTPTransferSending {
         guard let pass = livePass(of: batch) ?? batch.pass else { return nil }
         batch.pass = pass
         var headers = TransferHTTPHeaders.encode(item: item.info, senderID: localIdentity, sha256Hex: item.sha256Hex)
-        headers[TransferHTTPHeaders.auth] = pass.token
         if store != nil { headers[TransferHTTPHeaders.resumes] = "1" }
         headers.merge(extra) { $1 }
+        var endpoint = batch.endpoint
+        // Only while it's connected: it can have changed its mind since.
+        if let host = endpoint?.host, !encryptsFiles, let port = livePass(of: batch)?.plainPort {
+            endpoint = PeerEndpoint(host: host, port: port, isEncrypted: false)
+            headers[TransferHTTPHeaders.proof] = UploadProof.make(token: pass.token, headers: headers, bytes: bytes)
+        } else {
+            headers[TransferHTTPHeaders.auth] = pass.token
+        }
         return FileUploadRequest(
-            endpoint: batch.endpoint, serverKey: pass.serverKey, fileURL: file,
+            endpoint: endpoint, serverKey: pass.serverKey, fileURL: file,
             headers: headers, itemKey: key, expectedBytes: bytes)
     }
 

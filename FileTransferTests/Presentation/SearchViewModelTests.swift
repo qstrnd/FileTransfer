@@ -419,6 +419,19 @@ struct SearchViewModelTests {
         SettingsMenuViewModel(historyStore: store, attachmentCache: cache, defaults: isolatedDefaults())
     }
 
+    @Test func encryptingFilesIsOffAtFirst_andRemembered() {
+        let defaults = isolatedDefaults()
+        var applied: [Bool] = []
+        func settings() -> SettingsMenuViewModel {
+            SettingsMenuViewModel(historyStore: TransferHistoryStore.preview, attachmentCache: SpyAttachmentCache(), defaults: defaults) { applied.append($0) }
+        }
+        let first = settings()
+        #expect(!first.encryptsFiles)
+        first.encryptsFiles = true
+        #expect(settings().encryptsFiles)
+        #expect(applied == [false, true, true])
+    }
+
     @Test func turningHistoryOff_asksAboutPastTransfersAndKeepsThemUntilAnswered() {
         let store = TransferHistoryStore.preview
         _ = record(store)

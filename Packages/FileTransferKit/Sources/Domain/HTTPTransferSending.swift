@@ -24,6 +24,9 @@ public protocol HTTPTransferSending: AnyObject {
     /// Bytes of everything that's being sent, and how many arrived.
     var bytesOnTheWay: (sent: Int64, total: Int64) { get }
 
+    /// Encrypts files even for devices that take them without. Those on their
+    /// way already finish as they are.
+    var encryptsFiles: Bool { get set }
     /// The app may be suspended soon: hands the system as much as it can.
     func setInBackground(_ isInBackground: Bool)
     /// `peer` is connected and accepts uploads: paused batches go on.
@@ -57,6 +60,7 @@ public protocol HTTPTransferSending: AnyObject {
 }
 
 extension HTTPTransferSending {
+    public var encryptsFiles: Bool { get { true } set {} }
     public var hasPausedSends: Bool { false }
     public var onWake: (@MainActor () -> Void)? { get { nil } set {} }
     public var bytesOnTheWay: (sent: Int64, total: Int64) { (0, 0) }
@@ -76,6 +80,9 @@ public protocol PeerTransferLink: AnyObject {
     var uploads: any FileUploadGate { get }
     /// Someone uploads to this device over the connection.
     var onUpload: (@MainActor (any UploadConnection) -> Void)? { get set }
+    /// Where this device takes files without encryption, for connected devices
+    /// to know. Nil when it doesn't.
+    var plainUploadPort: UInt16? { get set }
     /// Tells `peer` the sender gave up on `transferID`, so it drops the items
     /// it already has instead of waiting for the rest.
     func abandonTransfer(_ transferID: String, to peer: Peer)
