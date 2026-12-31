@@ -48,6 +48,11 @@ SwiftUI, split into Swift packages with one module per feature. To build it, ope
 
 [Build and test it](docs/development.md) · [Module map](docs/modules.md) · [Roadmap](ROADMAP.md)
 
+## License
+
+[All rights reserved](LICENSE). You're welcome to read the code, but using it in any form needs written permission. For a
+commercial license, [get in touch](https://iakovlev.blog/filetransfer/#feedback) first.
+
 ---
 
 [Privacy Policy](https://iakovlev.blog/filetransfer/privacy/)
