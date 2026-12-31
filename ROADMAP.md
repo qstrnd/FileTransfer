@@ -1,6 +1,6 @@
 # Roadmap
 
-A proposal for what to build next, based on the features in [README.md](README.md). Each item is ranked by:
+A proposal for what to build next, based on the features in [docs/features.md](docs/features.md). Each item is ranked by:
 
 - **Reach**: how many people it helps, and how often.
 - **Fit**: how directly it serves the core job, which is getting something from this device to the one next to it.
