@@ -5,8 +5,15 @@ name: Tests
 on:
   push:
     branches: [main]
+    # Text and its pictures can't break a test. A change that also touches
+    # anything else still runs them.
+    paths-ignore: &text-only
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
   # Also for pull requests on top of another branch.
   pull_request:
+    paths-ignore: *text-only
   workflow_dispatch:
 
 concurrency:

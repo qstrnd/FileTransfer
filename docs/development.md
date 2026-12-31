@@ -14,7 +14,7 @@ You need Xcode 27; the app runs on iOS 26 or later. Open `FileTransfer.xcodeproj
 
 ## Unit tests
 
-CI runs the unit tests on every pull request and push to `main`, with Xcode 27.3, and must pass before merging. `scripts/test.sh` runs the same tests locally when that's quicker.
+CI runs the unit tests on every pull request and push to `main`, with Xcode 27.3, and must pass before merging. Changes to nothing but Markdown files, `docs/` and `LICENSE` skip them. `scripts/test.sh` runs the same tests locally when that's quicker.
 
 ## Snapshot tests
 
